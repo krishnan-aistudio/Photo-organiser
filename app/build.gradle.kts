@@ -35,6 +35,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    // One APK per phone chip type keeps the download small; the universal APK works on any phone.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
