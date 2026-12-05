@@ -76,14 +76,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- folders ----------
 
-    fun setAllFolders(v: Boolean) { allFolders = v; prefs.allFolders = v }
+    fun useWholePhone(v: Boolean) { allFolders = v; prefs.allFolders = v }
 
     fun toggleFolder(path: String) {
         val s = selectedFolders.toMutableSet()
         if (!s.remove(path)) s.add(path)
         selectedFolders = s
         prefs.folders = s
-        if (s.isNotEmpty()) setAllFolders(false)
+        if (s.isNotEmpty()) useWholePhone(false)
     }
 
     /** Folder picked with the system file picker, e.g. tree id "primary:DCIM/Camera". */
@@ -94,7 +94,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         s.add(rel)
         selectedFolders = s
         prefs.folders = s
-        setAllFolders(rel.isEmpty())
+        useWholePhone(rel.isEmpty())
     }
 
     // ---------- settings ----------

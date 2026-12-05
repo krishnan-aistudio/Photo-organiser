@@ -462,7 +462,7 @@ private fun FoldersScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Text("Whole phone", fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("Organise every photo and video on the phone", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Switch(checked = vm.allFolders, onCheckedChange = { vm.setAllFolders(it) })
+                    Switch(checked = vm.allFolders, onCheckedChange = { vm.useWholePhone(it) })
                 }
                 OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.fillMaxWidth()) {
                     Text("Pick a folder path…")
