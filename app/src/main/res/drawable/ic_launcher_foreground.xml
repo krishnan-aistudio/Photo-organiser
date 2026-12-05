@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- three photo frames, fanned -->
+    <path android:fillColor="#5B8FB9" android:pathData="M30,38h30v24h-30z" />
+    <path android:fillColor="#E8B26A" android:pathData="M40,44h30v24h-30z" />
+    <path android:fillColor="#F3F1EA" android:pathData="M50,50h28v22h-28z" />
+    <path android:fillColor="#2F5D3A" android:pathData="M50,72l9,-9 6,5 5,-4 8,8z" />
+    <!-- grease-pencil circle -->
+    <path
+        android:pathData="M54,32a24,22 0,1 1,-0.1 0"
+        android:strokeWidth="4"
+        android:strokeColor="#D62D20"
+        android:fillColor="#00000000" />
+</vector>

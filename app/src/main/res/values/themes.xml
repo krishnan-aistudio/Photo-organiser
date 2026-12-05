@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.PromptPhotos" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/film</item>
+        <item name="android:statusBarColor">@color/film</item>
+    </style>
+    <color name="film">#17181A</color>
+    <color name="red">#D62D20</color>
+</resources>
