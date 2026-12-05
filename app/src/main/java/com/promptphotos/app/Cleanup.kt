@@ -85,16 +85,19 @@ object Cleanup {
     private fun bestShot(list: List<Photo>): Photo =
         list.maxWith(compareBy<Photo>({ it.media.width.toLong() * it.media.height }, { it.media.size }))
 
-    fun sha256(resolver: ContentResolver, uri: Uri): String? = try {
-        val digest = MessageDigest.getInstance("SHA-256")
-        resolver.openInputStream(uri)?.use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val n = input.read(buf)
-                if (n < 0) break
-                digest.update(buf, 0, n)
+    fun sha256(resolver: ContentResolver, uri: Uri): String? {
+        return try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val input = resolver.openInputStream(uri) ?: return null
+            input.use {
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = it.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
             }
-        } ?: return null
-        digest.digest().joinToString("") { "%02x".format(it) }
-    } catch (_: Exception) { null }
+            digest.digest().joinToString("") { b -> "%02x".format(b) }
+        } catch (_: Exception) { null }
+    }
 }
