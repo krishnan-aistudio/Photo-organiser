@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import java.io.File
@@ -22,7 +23,18 @@ object MediaRepo {
         return out
     }
 
-    private fun queryCollection(ctx: Context, base: Uri, out: MutableList<MediaItem>) {
+    /** Items in the system recycle bin (Android 11+). They are deleted for good after about 30 days. */
+    fun queryTrashed(ctx: Context): List<MediaItem> {
+        if (Build.VERSION.SDK_INT < 30) return emptyList()
+        val out = ArrayList<MediaItem>()
+        val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_ONLY) }
+        queryCollection(ctx, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, out, args)
+        queryCollection(ctx, MediaStore.Video.Media.EXTERNAL_CONTENT_URI, out, args)
+        out.sortByDescending { it.dateTaken }
+        return out
+    }
+
+    private fun queryCollection(ctx: Context, base: Uri, out: MutableList<MediaItem>, args: Bundle? = null) {
         val modern = Build.VERSION.SDK_INT >= 29
         val projection = arrayOf(
             "_id", "_display_name", "bucket_display_name", "datetaken", "date_modified",
@@ -31,7 +43,9 @@ object MediaRepo {
         )
         val root = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/') + "/"
         try {
-            ctx.contentResolver.query(base, projection, null, null, "datetaken DESC")?.use { c ->
+            val cursor = if (args != null && Build.VERSION.SDK_INT >= 30) ctx.contentResolver.query(base, projection, args, null)
+            else ctx.contentResolver.query(base, projection, null, null, "datetaken DESC")
+            cursor?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
                     val name = c.getString(1) ?: ""

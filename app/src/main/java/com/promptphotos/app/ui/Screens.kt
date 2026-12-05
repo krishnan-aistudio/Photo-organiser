@@ -3,6 +3,7 @@
 package com.promptphotos.app.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,6 +47,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -52,6 +57,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -90,7 +98,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.promptphotos.app.Album
 import com.promptphotos.app.AppViewModel
+import com.promptphotos.app.DupGroup
 import com.promptphotos.app.Photo
+import com.promptphotos.app.formatBytes
 import java.text.DateFormat
 import java.util.Date
 
@@ -111,6 +121,13 @@ private val PRESETS = listOf(
     "Show photos of my pets",
 )
 
+/** Notification permission lets the background scan show its progress. Asked together, not required. */
+private fun extraPermissions(): Array<String> = when {
+    Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+    Build.VERSION.SDK_INT <= 28 -> arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+    else -> emptyArray()
+}
+
 private fun mediaPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
@@ -130,29 +147,53 @@ fun AppRoot(vm: AppViewModel) {
     BackHandler(enabled = stack.size > 1) { pop() }
 
     val perms = remember { mediaPermissions() }
+    val askFor = remember { perms + extraPermissions() }
     fun granted() = perms.any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.onPermission(granted())
     }
     LaunchedEffect(Unit) {
-        if (granted()) vm.onPermission(true) else permLauncher.launch(perms)
+        if (granted()) vm.onPermission(true) else permLauncher.launch(askFor)
     }
 
-    // Keep the screen awake while scanning so Android doesn't pause the work.
-    val view = LocalView.current
-    DisposableEffect(vm.scanning) {
-        view.keepScreenOn = vm.scanning
-        onDispose { view.keepScreenOn = false }
+    // Android's own "Allow this app to delete / move to bin?" dialog.
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        vm.onConsentResult(it.resultCode == Activity.RESULT_OK)
     }
+    LaunchedEffect(vm.consentRequest) {
+        vm.consentRequest?.let { consentLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+    }
+
+    var tab by remember { mutableStateOf(0) }
 
     when (val s = stack.last()) {
-        Screen.Home -> HomeScreen(
-            vm,
-            onAskPermission = { permLauncher.launch(perms) },
-            onFolders = { push(Screen.Folders) },
-            onSettings = { push(Screen.Settings) },
-            onAlbum = { push(Screen.AlbumView(it)) },
-        )
+        Screen.Home -> Scaffold(
+            bottomBar = {
+                NavigationBar {
+                    listOf("Organise" to Icons.Default.Search, "Clean up" to Icons.Default.Delete, "Settings" to Icons.Default.Settings)
+                        .forEachIndexed { i, (label, icon) ->
+                            NavigationBarItem(
+                                selected = tab == i, onClick = { tab = i },
+                                icon = { Icon(icon, contentDescription = null) }, label = { Text(label) },
+                            )
+                        }
+                }
+            },
+        ) { outer ->
+            Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
+                when (tab) {
+                    0 -> HomeScreen(
+                        vm,
+                        onAskPermission = { permLauncher.launch(askFor) },
+                        onFolders = { push(Screen.Folders) },
+                        onBrowseAll = { push(Screen.AlbumView(it)) },
+                        onAlbum = { push(Screen.AlbumView(it)) },
+                    )
+                    1 -> CleanupScreen(vm, onPhoto = { push(Screen.PhotoView(it)) })
+                    else -> SettingsScreen(vm, onBack = null)
+                }
+            }
+        }
         Screen.Folders -> FoldersScreen(vm, onBack = { pop() })
         Screen.Settings -> SettingsScreen(vm, onBack = { pop() })
         is Screen.AlbumView -> AlbumScreen(s.album, onBack = { pop() }, onPhoto = { push(Screen.PhotoView(it)) })
@@ -167,20 +208,16 @@ private fun HomeScreen(
     vm: AppViewModel,
     onAskPermission: () -> Unit,
     onFolders: () -> Unit,
-    onSettings: () -> Unit,
+    onBrowseAll: (Album) -> Unit,
     onAlbum: (Album) -> Unit,
 ) {
     val photos = remember(vm.media, vm.indexVersion, vm.allFolders, vm.selectedFolders) { vm.photosInScope() }
     val scanned = remember(photos) { vm.scannedCount(photos) }
+    val needScan = remember(photos) { photos.count { it.info == null || (it.info.dhash == null && !it.media.isVideo) } }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Photo Organiser", fontWeight = FontWeight.Bold) },
-                actions = {
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
-                },
-            )
+            TopAppBar(title = { Text("Photo Organiser", fontWeight = FontWeight.Bold) })
         }
     ) { pad ->
         LazyColumn(
@@ -205,7 +242,8 @@ private fun HomeScreen(
                         val scope = if (vm.allFolders || vm.selectedFolders.isEmpty()) "All folders"
                         else "${vm.selectedFolders.size} folder${if (vm.selectedFolders.size == 1) "" else "s"} selected"
                         Text(
-                            if (vm.loading) "Reading your library…" else "${photos.size} items · $scope",
+                            if (vm.loading) "Reading your library…"
+                            else "${photos.size} items · ${formatBytes(photos.sumOf { it.media.size })} · $scope",
                             color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold, fontSize = 18.sp,
                         )
                         Text(
@@ -218,16 +256,22 @@ private fun HomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                "Scanning ${vm.scanDone} of ${vm.scanTotal}. Keep the app open.",
+                                if (vm.scanTotal == 0) "Starting scan…"
+                                else "Scanning ${vm.scanDone} of ${vm.scanTotal}. It keeps going if you leave the app.",
                                 color = MaterialTheme.colorScheme.onSecondary, fontSize = 14.sp,
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = onFolders) {
                                 Text("Choose folders", color = MaterialTheme.colorScheme.onSecondary)
                             }
+                            OutlinedButton(onClick = {
+                                onBrowseAll(Album("All items", "", photos.sortedByDescending { it.media.dateTaken }))
+                            }, enabled = photos.isNotEmpty()) {
+                                Text("Browse all", color = MaterialTheme.colorScheme.onSecondary)
+                            }
                             if (vm.scanning) Button(onClick = { vm.stopScan() }) { Text("Stop") }
-                            else Button(onClick = { vm.startScan() }, enabled = scanned < photos.size) {
+                            else Button(onClick = { vm.startScan() }, enabled = needScan > 0) {
                                 Text(if (scanned == 0) "Scan photos" else "Scan new")
                             }
                         }
@@ -345,7 +389,7 @@ private fun AlbumCard(a: Album, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun Thumb(p: Photo, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun Thumb(p: Photo, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
     Box(modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick)) {
         AsyncImage(
@@ -497,13 +541,16 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 // ------------------------------------------------------------------ Settings
 
 @Composable
-private fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
+private fun SettingsScreen(vm: AppViewModel, onBack: (() -> Unit)?) {
     var key by remember { mutableStateOf(vm.apiKey) }
     var model by remember { mutableStateOf(vm.model) }
     var videos by remember { mutableStateOf(vm.includeVideos) }
+    var theme by remember { mutableStateOf(vm.theme) }
     val ctx = LocalContext.current
 
-    Scaffold(topBar = { BackBar("Settings", onBack) }) { pad ->
+    Scaffold(topBar = {
+        if (onBack != null) BackBar("Settings", onBack) else TopAppBar(title = { Text("Settings", fontWeight = FontWeight.Bold) })
+    }) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -524,10 +571,16 @@ private fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Text("Include videos", modifier = Modifier.weight(1f), fontWeight = FontWeight.Bold)
                 Switch(checked = videos, onCheckedChange = { videos = it })
             }
+            Text("Theme", fontWeight = FontWeight.Bold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Follow phone", "Light", "Dark").forEachIndexed { i, t ->
+                    FilterChip(selected = theme == i, onClick = { theme = i }, label = { Text(t) })
+                }
+            }
             Button(onClick = {
-                vm.saveSettings(key, model, videos)
+                vm.saveSettings(key, model, videos, theme)
                 Toast.makeText(ctx, "Saved", Toast.LENGTH_SHORT).show()
-                onBack()
+                onBack?.invoke()
             }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
             HorizontalDivider()
             OutlinedButton(onClick = {
@@ -535,7 +588,7 @@ private fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Toast.makeText(ctx, "Scan data cleared. Your photos were not touched.", Toast.LENGTH_SHORT).show()
             }) { Text("Clear scan data") }
             Text(
-                "This app only reads your files. It never moves, renames, copies or deletes them. Albums are views inside the app.",
+                "Organising never moves, renames or copies your files; albums are views inside the app. Files are only removed when you choose Delete in Clean up and confirm in Android's own dialog. On Android 11 and newer they go to the recycle bin first.",
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

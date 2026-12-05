@@ -23,7 +23,8 @@ class IndexStore(ctx: Context) {
                     val p = la.getJSONArray(it)
                     p.getString(0) to p.getDouble(1).toFloat()
                 }
-                map[k] = IndexInfo(labels, o.optString("t"), o.optLong("a"))
+                val h = if (o.has("h")) o.optLong("h") else null
+                map[k] = IndexInfo(labels, o.optString("t"), o.optLong("a"), h)
             }
         } catch (_: Exception) {
             // Corrupt or old file: start fresh.
@@ -36,10 +37,34 @@ class IndexStore(ctx: Context) {
         for ((k, v) in map) {
             val la = JSONArray()
             v.labels.forEach { la.put(JSONArray().put(it.first).put(it.second.toDouble())) }
-            items.put(k, JSONObject().put("l", la).put("t", v.text).put("a", v.indexedAt))
+            val o = JSONObject().put("l", la).put("t", v.text).put("a", v.indexedAt)
+            v.dhash?.let { o.put("h", it) }
+            items.put(k, o)
         }
         val tmp = File(file.parentFile, "index.tmp")
         tmp.writeText(JSONObject().put("v", 1).put("items", items).toString())
+        tmp.renameTo(file)
+    }
+
+    fun clear() { file.delete() }
+}
+
+/** Remembers full-file fingerprints (SHA-256) keyed by "uri|size", so files are only read once. */
+class ShaStore(ctx: Context) {
+    private val file = File(ctx.filesDir, "sha.json")
+
+    fun load(): Map<String, String> = try {
+        if (!file.exists()) emptyMap() else {
+            val o = JSONObject(file.readText())
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }
+    } catch (_: Exception) { emptyMap() }
+
+    fun save(map: Map<String, String>) {
+        val o = JSONObject()
+        map.forEach { (k, v) -> o.put(k, v) }
+        val tmp = File(file.parentFile, "sha.tmp")
+        tmp.writeText(o.toString())
         tmp.renameTo(file)
     }
 
@@ -69,6 +94,11 @@ class Prefs(ctx: Context) {
     var folders: Set<String>
         get() = p.getStringSet("folders", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("folders", v).apply()
+
+    /** 0 = follow the phone, 1 = light, 2 = dark */
+    var theme: Int
+        get() = p.getInt("theme", 0)
+        set(v) = p.edit().putInt("theme", v).apply()
 
     var savedViews: List<SavedView>
         get() = try {

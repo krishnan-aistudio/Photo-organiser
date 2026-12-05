@@ -20,17 +20,37 @@ Albums are views inside the app; every photo stays in its original folder.
 Without an API key the app still works with simple keyword matching and grouping by
 date, month, year, folder or event.
 
+## Clean up (merged from SnapSort)
+
+- **Storage summary** – total size, split into photos, videos and screenshots.
+- **Exact copies** – files are grouped by size first; only same-size files are read and
+  fingerprinted (SHA-256, remembered between runs). Videos are included. The best copy
+  (camera folder, then oldest) is kept; the rest are pre-selected.
+- **Similar shots** – a 64-bit difference hash is made during the scan. Photos taken within
+  30 minutes of each other are compared and grouped (no 600-photo limit). Nothing is
+  pre-selected; the sharpest-looking shot is marked "Best".
+- **Safe delete** – Android's own confirmation dialog every time. On Android 11+ items go to
+  the system recycle bin and can be restored from the Clean up tab for about 30 days.
+
+## Background scan
+
+The scan runs in WorkManager as a foreground job with a progress notification
+(`mediaProcessing` on Android 15+, `dataSync` on 10–14), so it continues if you leave the app.
+New photos are picked up automatically, and files deleted elsewhere are forgotten.
+
 ## Settings
 
 - **Claude API key** – from console.anthropic.com. Stored only on the phone.
 - **Model** – defaults to `claude-haiku-5-5`.
 - **Include videos** – on by default.
+- **Theme** – follow phone, light or dark.
 
 ## Permissions
 
-Read-only media access (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or
-`READ_EXTERNAL_STORAGE` on Android 12 and older) and internet for the Claude call.
-No write, move or delete permission is requested.
+Media read access (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or `READ_EXTERNAL_STORAGE`
+on Android 12 and older), notifications and foreground service for the background scan,
+`WRITE_EXTERNAL_STORAGE` on Android 8–9 only (for deleting), and internet for the Claude call.
+Organising never moves or renames files.
 
 ## Building
 
