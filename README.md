@@ -1,62 +1,194 @@
-# Photo Organiser
+# Photo-Organiser – Photo Organiser & Cleaner
 
-An Android app that organises your photos and videos from a plain-language prompt
-("Group by trip", "Find receipts", "Separate screenshots") **without moving any files**.
-Albums are views inside the app; every photo stays in its original folder.
+*Find, Clean, Organise Your Photos Easily.*
 
-## How it works
+An Android app that finds duplicate, similar, large and blurred photos, shows where your
+storage goes, and organises photos into albums. Everything is analysed **on the phone**:
+photos are never uploaded, and nothing is deleted until you review your choice and confirm
+in Android's own dialog.
 
-1. **Choose folders** – the whole phone, folders ticked from a list, or any path picked
-   with the system folder picker. Subfolders are included.
-2. **Scan** – Google ML Kit runs on the phone (free, offline) and records labels
-   (dog, food, beach, sky…) and any readable text for each photo. Results are saved in the
-   app's private storage, so each photo is only scanned once. Tap *Scan new* later to pick up new photos.
-3. **Prompt** – your prompt plus a *text summary* of the library (labels, folders, dates,
-   counts) goes to Claude, which returns an organising plan. The plan is applied on the phone.
-   Photos themselves are never uploaded.
-4. **Browse** – albums show as rows; tap one for a grid, tap a photo for details,
-   *Open in Gallery* or *Share*. *Save view* keeps a prompt so it re-runs on new photos.
+Kotlin · Jetpack Compose (Material 3) · MVVM + repository · Room · WorkManager · MediaStore ·
+Android 10 (API 29) and newer.
 
-Without an API key the app still works with simple keyword matching and grouping by
-date, month, year, folder or event.
+## Features
 
-## Clean up (merged from SnapSort)
+| Area | What it does |
+|---|---|
+| Splash, onboarding, permission | Brand splash, 3 onboarding pages (Next / Skip / Get Started), a clear explanation of what is read. Handles Android 13+ granular permissions, Android 14+ *selected photos only*, denial, "don't ask again" (opens Settings) and revocation (re-checked every time the app returns). |
+| Home | Phone storage ring (used / total / free from the system), photo, video and media-size counts, scan status, **Clean Up Now**, quick cards for duplicates, similar, large and blurred, recently added photos. All numbers come from the device. |
+| Duplicates | Files with the same byte size are hashed with SHA-256 (streamed in 64 KB chunks). Only matching hashes count as copies, never names or sizes. Groups show size and date, a suggested keeper with the reason, **Select all except best copy**, and the space you can free. |
+| Similar photos | 64-bit difference hash from a thumbnail, compared only for photos taken within 30 min of each other with the same shape. Each group is labelled **Very similar** or **Possibly similar**. A **Compare** screen shows full previews, sharpness and % similarity, with **Keep this one**. Nothing is pre-selected. |
+| Large files | Sort by size or date, filter photos or videos, threshold 5–100 MB, with dimensions and video length shown. |
+| Blurred photos | Laplacian-variance sharpness estimate on a 360 px grey copy: *Potentially blurred*, *Low sharpness*, *Clear*. Clearly labelled as estimates. |
+| Screenshots | Found from folder and file name. |
+| Safe deletion | Review screen (thumbnails, count, size), an extra confirmation if every copy in a group is selected, then Android's dialog (`createTrashRequest` / `createDeleteRequest` on 11+, per-item consent on 10). Files are checked again before and after: the **receipt** reports deleted, already gone and not deleted. The database and storage figures refresh afterwards. Recycle bin with restore on Android 11+. |
+| Albums | Smart albums: People, Nature, Food, Travel, Pets, Documents, Screenshots and Videos, built from on-device ML Kit labels and metadata. **Your own albums**: create, rename, delete, add and remove photos, sort by date. They are virtual (references only) and files never move. **Organise with a prompt** (from v1) is kept and can save results as albums. |
+| Insights | Donut chart (photos, videos, screenshots, apps & other, free), photo insights, a potential clean-up summary that only promises what is certain, plus scan and clean-up history. |
+| Background scan | WorkManager with a progress notification. Two stages: copies first, then analysis. Results are written to Room in batches, so a stopped or killed scan resumes. Edited files are re-analysed, deleted files are forgotten, and there is an optional daily **Auto-scan** while charging. |
+| Settings | Theme, scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, optional Claude API key, privacy policy, ad privacy choices, photo access, help & support, version. |
+| Ads | AdMob banners on Home, Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
 
-- **Storage summary** – total size, split into photos, videos and screenshots.
-- **Exact copies** – files are grouped by size first; only same-size files are read and
-  fingerprinted (SHA-256, remembered between runs). Videos are included. The best copy
-  (camera folder, then oldest) is kept; the rest are pre-selected.
-- **Similar shots** – a 64-bit difference hash is made during the scan. Photos taken within
-  30 minutes of each other are compared and grouped (no 600-photo limit). Nothing is
-  pre-selected; the sharpest-looking shot is marked "Best".
-- **Safe delete** – Android's own confirmation dialog every time. On Android 11+ items go to
-  the system recycle bin and can be restored from the Clean up tab for about 30 days.
+## Project structure
 
-## Background scan
+```
+app/src/main/java/com/promptphotos/app/
+  App.kt                      Coil image loader with bounded memory + disk thumbnail cache
+  MainActivity.kt             Compose host; re-checks permissions on every resume
+  AppViewModel.kt             UI state, navigation stack, analysis, albums, deletion flow
+  data/
+    Library.kt                In-memory index backed by Room; resume / prune / change detection
+    LegacyImport.kt           One-time import of v1 JSON scan files into Room
+    MediaRepo.kt              MediaStore queries (read-only), recycle bin, existence checks
+    Prefs.kt                  Settings; DeviceInfo (StatFs, app data size)
+    db/Entities.kt            MediaItem, Album, AlbumMedia, ScanHistory, CleanupEvent
+    db/AppDatabase.kt         DAOs and the Room database
+  domain/
+    Model.kt                  MediaItem, Photo, IndexInfo, Scope, formatting
+    Detection.kt              Exact groups (SHA-256), similar groups (dHash), keep suggestion
+    ImageQuality.kt           Laplacian variance sharpness estimate
+    Insights.kt               Analysis, storage breakdown, smart albums, delete guard
+  work/
+    Analyzer.kt               Thumbnail → ML Kit labels/text, dHash, sharpness; SHA-256 streaming
+    ScanWorker.kt             Staged resumable scan, auto-scan worker, scheduler
+  permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
+  organise/                   Prompt organiser (Planner, Organizer) from v1
+  ads/Ads.kt                  AdMob + UMP consent + labelled banner
+  ui/
+    AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
+    theme/Theme.kt            Design system (colours, shapes, type)
+    components/Components.kt  Cards, storage ring, donut chart, selectable thumbnails, bars
+    screens/                  Intro, Home, Clean Up, Delete, Albums, Insights, Photo, Settings
+app/src/test/                 JVM unit tests
+app/src/androidTest/          Room, Library, WorkManager and Compose UI tests
+```
 
-The scan runs in WorkManager as a foreground job with a progress notification
-(`mediaProcessing` on Android 15+, `dataSync` on 10–14), so it continues if you leave the app.
-New photos are picked up automatically, and files deleted elsewhere are forgotten.
+## Metadata the app uses
 
-## Settings
+File name, size, date taken and modified, width and height, MIME type, folder (relative
+path), video length, and Android-made thumbnails (720 px for analysis, tile-sized for the UI).
+From the thumbnails it derives labels, readable text, a look-alike fingerprint and a sharpness
+value. A SHA-256 hash is computed only for files that share a byte size with another file.
+Everything is stored in the app's private database. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
-- **Claude API key** – from console.anthropic.com. Stored only on the phone.
-- **Model** – defaults to `claude-haiku-5-5`.
-- **Include videos** – on by default.
-- **Theme** – follow phone, light or dark.
+## Build
 
-## Permissions
+**From GitHub (no setup):** every push builds the app with GitHub Actions. Pushes to `main`
+publish `PhotoOrganiser.apk` (arm64) and `PhotoOrganiser-universal.apk` to
+**Releases → latest**. Other branches attach the APKs to the run as an artifact.
 
-Media read access (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, or `READ_EXTERNAL_STORAGE`
-on Android 12 and older), notifications and foreground service for the background scan,
-`WRITE_EXTERNAL_STORAGE` on Android 8–9 only (for deleting), and internet for the Claude call.
-Organising never moves or renames files.
+**Locally:**
 
-## Building
+1. Install Android Studio (Ladybug or newer) with JDK 17 and Android SDK 35.
+2. Open this folder and let Gradle sync.
+3. Run the `app` configuration on a phone or emulator with Android 10+.
 
-Every push to `main` builds the APK with GitHub Actions and attaches it to the
-**Releases → latest** page. To build locally, open the folder in Android Studio
-(JDK 17, Android SDK 35) and run the `app` configuration.
+Command line (Gradle 8.10+):
 
-The included `app/debug.keystore` is a throwaway signing key so that each new build
-installs over the previous one. Use your own key before publishing to the Play Store.
+```bash
+gradle testDebugUnitTest          # unit tests
+gradle assembleDebug              # debug APKs in app/build/outputs/apk/debug/
+gradle connectedDebugAndroidTest  # on-device tests (use an emulator, see below)
+```
+
+## Generate a release APK
+
+```bash
+gradle assembleRelease
+# app/build/outputs/apk/release/app-arm64-v8a-release.apk   most phones
+# app/build/outputs/apk/release/app-universal-release.apk    any phone
+```
+
+Release builds are shrunk with R8. They are signed with the throwaway `app/debug.keystore`
+kept in the repo, so each build installs over the previous one. **Before publishing to Google
+Play:**
+
+1. Create your own upload key (*Build → Generate Signed Bundle / APK* in Android Studio) and
+   keep it out of the repo.
+2. Point `signingConfigs` in `app/build.gradle.kts` at it, for example through
+   `local.properties` or CI secrets.
+3. Build an App Bundle: `gradle bundleRelease`.
+
+## Ads configuration
+
+All ad settings are at the top of `app/build.gradle.kts`:
+
+```kotlin
+val adsEnabled = true
+val admobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST app id
+val bannerAdUnitId = "ca-app-pub-3940256099942544/9214589741" // Google TEST banner
+```
+
+Replace both ids with your own from the AdMob console before release, or set `adsEnabled =
+false`. Set up the consent message in AdMob → *Privacy & messaging*. The Play *Data safety*
+form must declare the AdMob SDK.
+
+## Tests
+
+- **Unit (JVM, run in CI):** exact-duplicate rules (hash match required; same size, same name
+  or missing hash are not enough), similar grouping (time window, shape, distance, confidence,
+  exclusions), keep suggestions, dHash, Laplacian sharpness on synthetic sharp and blurred
+  images, storage maths, analysis on empty, one-photo and mixed libraries, the delete guard,
+  smart albums, scope filtering, the label codec and formatting.
+- **Instrumented:** Room operations (upsert, delete, albums with cascade, interrupted scans),
+  resume after interruption and change detection, prune protection with limited access,
+  `ScanWorker` without permission, permission sets per API level, onboarding navigation and
+  the delete review's extra confirmation.
+  Run with **Actions → Instrumented tests (emulator) → Run workflow** (API 29 and 34), or
+  `gradle connectedDebugAndroidTest` on an emulator. Don't run them on your own phone, because
+  they share the app's database.
+
+## Development checklist
+
+**Done**
+- [x] Gradle (minSdk 29, target 35), Room via KSP, BuildConfig, R8, per-chip APKs
+- [x] Design system in the Photo-Organiser blue style, new launcher icon, Android 12+ splash
+- [x] Splash, onboarding (3 pages), permission screen with limited / denied / revoked states
+- [x] Bottom navigation: Home, Albums, Clean Up, Insights
+- [x] Home dashboard with real device storage and scan-derived counts
+- [x] Duplicate finder (size → SHA-256), Select all except best copy, reclaimable space
+- [x] Similar photos with confidence, compare view, keep preferred, no pre-selection
+- [x] Large files (sort, filter, threshold, dimensions, duration)
+- [x] Blurred photos (Laplacian variance, three classes, labelled as estimates)
+- [x] Storage analysis donut, breakdown and clean-up summary
+- [x] Smart albums and user albums (create, rename, delete, add, remove, sort)
+- [x] Safe deletion: review, whole-group guard, Android consent, verified receipt, recycle bin
+- [x] Room database with indexes; one-time import of v1 scans
+- [x] Resumable staged WorkManager scan, progress notification, scan history, auto-scan
+- [x] AdMob banners with UMP consent and test ids, kept separate from app logic
+- [x] Settings, privacy policy (in app and in this repo), help, version
+- [x] Unit tests in CI; instrumented tests compiled in CI and runnable on emulators
+
+**Pending or deliberately different (see Limitations)**
+- [ ] Your own AdMob ids and consent message; Play Console listing and Data safety form
+- [ ] Your own release signing key
+- [ ] Hand-tuning the blur thresholds and similarity distance against a labelled set of your photos
+- [ ] Real-device testing on several Android versions and a 50,000-photo library
+
+## Limitations and choices
+
+- **Places album:** not included. It would need `ACCESS_MEDIA_LOCATION` and reverse
+  geocoding (usually a network service). It is listed under Ideas instead of being faked.
+- **People album:** uses labels such as selfie, smile and crowd. There is no face recognition,
+  as the brief asked.
+- **Blur detection** is a heuristic. Plain scenes (sky, night, white walls) can be flagged, so the
+  UI says "estimate" everywhere and never pre-selects.
+- **Similar photos** are compared only within 30 minutes of each other. This keeps 50,000-photo
+  libraries fast and avoids false matches across years. Photos edited much later may be missed.
+- **Duplicate groups are not stored in the database.** Hashes and fingerprints are stored, and
+  groups are rebuilt from them in well under a second. A stored group would go stale the moment
+  a file is deleted elsewhere. Scan history keeps the counts.
+- **Dependency injection:** a small manual setup (singletons for the database and library),
+  which the SnapSort plan allows for an MVP. Hilt can be added later without changing the
+  screens.
+- **Navigation:** a typed back stack in the view model rather than Navigation Compose. Screens
+  take real objects (an album, a group) instead of string routes, and the stack survives rotation.
+- **Rewarded ad:** not added. No feature is held back, so there is nothing honest to reward;
+  the brief marked it optional.
+- **Optional Claude prompts** send text (prompt plus a summary of labels, folder names and dates)
+  to Anthropic only if you add your own API key. Photos are never sent.
+
+## Ideas for later
+
+Places album (opt-in location), video duplicates from sampled frames, a one-time ad-free
+purchase, export or backup of albums, a "keep" list so photos you have reviewed are not
+suggested again, a home-screen widget showing free space, and more languages.
