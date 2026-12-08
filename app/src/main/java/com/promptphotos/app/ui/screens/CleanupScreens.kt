@@ -1,0 +1,493 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+
+package com.promptphotos.app.ui.screens
+
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.InsertDriveFile
+import androidx.compose.material.icons.filled.Screenshot
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.promptphotos.app.AppViewModel
+import com.promptphotos.app.Route
+import com.promptphotos.app.domain.Confidence
+import com.promptphotos.app.domain.DeleteGuard
+import com.promptphotos.app.domain.Detection
+import com.promptphotos.app.domain.DupGroup
+import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.formatBytes
+import com.promptphotos.app.domain.formatDuration
+import com.promptphotos.app.domain.plural
+import com.promptphotos.app.ui.AccessActions
+import com.promptphotos.app.ui.components.AppCard
+import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.Banner
+import com.promptphotos.app.ui.components.CategoryRow
+import com.promptphotos.app.ui.components.DeleteBar
+import com.promptphotos.app.ui.components.EmptyState
+import com.promptphotos.app.ui.components.SectionTitle
+import com.promptphotos.app.ui.components.SelectableThumb
+import com.promptphotos.app.ui.components.Thumb
+import com.promptphotos.app.ui.theme.Brand
+import java.text.DateFormat
+import java.util.Date
+
+private val shortDate: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
+
+private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size }
+
+// ------------------------------------------------------------------ Clean Up tab
+
+@Composable
+fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
+    val a = vm.analysis
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text("Clean Up", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { AccessBanner(vm, access) }
+            item { ScanCard(vm) }
+            item {
+                CategoryRow(
+                    Icons.Filled.ContentCopy, Brand.Purple, "Duplicate photos",
+                    "Byte-for-byte identical files", formatBytes(a.exactBytes),
+                ) { vm.openCleanup(Route.Duplicates) }
+            }
+            item {
+                CategoryRow(
+                    Icons.Filled.Collections, Brand.Blue, "Similar photos",
+                    "Bursts and retakes · ${plural(a.similar.size, "group")}", formatBytes(a.similarBytes),
+                ) { vm.openCleanup(Route.Similar) }
+            }
+            item {
+                CategoryRow(
+                    Icons.Filled.InsertDriveFile, Brand.Amber, "Large files",
+                    "${plural(a.large.size, "file")} of ${vm.largeThresholdMb} MB or more", formatBytes(a.largeBytes),
+                ) { vm.openCleanup(Route.LargeFiles) }
+            }
+            item {
+                CategoryRow(
+                    Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred photos",
+                    "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low sharpness (estimates)", formatBytes(a.blurredBytes),
+                ) { vm.openCleanup(Route.Blurred) }
+            }
+            item {
+                CategoryRow(
+                    Icons.Filled.Screenshot, Brand.Cyan, "Screenshots",
+                    plural(a.screenshots.size, "screenshot"), formatBytes(a.breakdown.screenshotBytes),
+                ) { vm.openCleanup(Route.Screenshots) }
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                item {
+                    CategoryRow(
+                        Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin",
+                        "Restore deleted items for about 30 days", if (vm.trashed.isEmpty()) "" else "${vm.trashed.size}",
+                    ) { vm.loadTrash(); vm.push(Route.RecycleBin) }
+                }
+            }
+            item {
+                Text(
+                    "Nothing is selected for you and nothing is deleted until you review your choice and confirm in Android's own dialog.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Duplicates & similar
+
+@Composable
+fun DuplicatesScreen(vm: AppViewModel) {
+    val a = vm.analysis
+    GroupsScreen(
+        vm, "Duplicate Photos", a.exact,
+        headline = "${plural(a.exactFiles, "extra copy", "extra copies")}",
+        sub = "${formatBytes(a.exactBytes)} can be freed",
+        pendingNote = if (a.pendingHash > 0) "${plural(a.pendingHash, "file")} of the same size still to check. Run a scan to finish." else null,
+        emptyTitle = "No identical copies found",
+        emptyBody = "Files count as duplicates only when their contents are exactly the same (checked with SHA-256), never by name or size alone.",
+    )
+}
+
+@Composable
+fun SimilarScreen(vm: AppViewModel) {
+    val a = vm.analysis
+    GroupsScreen(
+        vm, "Similar Photos", a.similar,
+        headline = "${plural(a.similarFiles, "similar photo")}",
+        sub = "Up to ${formatBytes(a.similarBytes)} if you keep one per group",
+        pendingNote = if (a.pendingScan > 0) "${plural(a.pendingScan, "photo")} not analysed yet. Run a scan to include them." else null,
+        emptyTitle = "No similar photos found",
+        emptyBody = "Photos taken within 30 minutes of each other that look almost the same are grouped here. They are suggestions, not exact copies.",
+    )
+}
+
+@Composable
+private fun GroupsScreen(
+    vm: AppViewModel, title: String, groups: List<DupGroup>, headline: String, sub: String,
+    pendingNote: String?, emptyTitle: String, emptyBody: String,
+) {
+    val exact = groups.firstOrNull()?.exact ?: title.startsWith("Dup")
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group")) },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+    ) { pad ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                Column {
+                    Text(headline, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(sub, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (pendingNote != null) item { Banner(pendingNote, Brand.Amber) }
+            if (!exact && groups.isNotEmpty()) {
+                item { Banner("Similar isn't identical: edits, crops and small changes matter. Compare before you choose.", Brand.Blue) }
+            }
+            if (groups.isEmpty()) {
+                item { EmptyState(Icons.Filled.TaskAlt, emptyTitle, emptyBody) }
+            } else {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { vm.select(groups.flatMap { DeleteGuard.allButBest(it) }) }) {
+                            Text(if (exact) "Select all except best copy" else "Select all except best")
+                        }
+                        if (vm.selection.isNotEmpty()) OutlinedButton(onClick = { vm.clearSelection() }) { Text("Clear") }
+                    }
+                }
+                itemsIndexed(groups, key = { _, g -> g.id }) { i, g -> GroupCard(vm, i + 1, g) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
+    val allSelected = g.items.all { it.media.uri in vm.selection }
+    AppCard(padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Group $number (${g.items.size} ${if (g.exact) "copies" else "photos"})", fontWeight = FontWeight.Bold)
+                Text(
+                    "${g.confidence.label} · ${formatBytes(g.totalBytes)}",
+                    fontSize = 13.sp,
+                    color = if (g.confidence == Confidence.POSSIBLE) Brand.Amber else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!g.exact) TextButton(onClick = { vm.push(Route.Compare(g.id)) }) { Text("Compare") }
+            TextButton(onClick = {
+                vm.deselect(g.items.map { it.media.uri })
+                vm.select(DeleteGuard.allButBest(g))
+            }) { Text("Keep best") }
+        }
+        Spacer(Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(g.items, key = { it.media.uri }) { p ->
+                Column(Modifier.width(104.dp)) {
+                    SelectableThumb(
+                        p, p.media.uri in vm.selection, Modifier.size(104.dp),
+                        badge = if (p === g.keep) "Keep" else null,
+                        onToggle = { vm.toggle(p.media.uri) },
+                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                    )
+                    Text(formatBytes(p.media.size), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(shortDate.format(Date(p.media.dateTaken)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(p.media.folderLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Suggested keep: ${g.keepReason.lowercase()}", fontSize = 12.sp, color = Brand.Green)
+        if (allSelected) {
+            Text("Every item in this group is selected — none would be kept.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
+        Text("Tap to select · press and hold to preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun CompareScreen(vm: AppViewModel, groupId: String) {
+    val g = vm.group(groupId)
+    if (g == null) {
+        LaunchedEffect(Unit) { vm.pop() }
+        return
+    }
+    val ctx = LocalContext.current
+    val pager = rememberPagerState { g.items.size }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar("Compare", { vm.pop() }, subtitle = "${pager.currentPage + 1} of ${g.items.size} · ${g.confidence.label}") },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad)) {
+            HorizontalPager(pager, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp) { i ->
+                val p = g.items[i]
+                val selected = p.media.uri in vm.selection
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(ctx).data(Uri.parse(p.media.uri)).size(1600).build(),
+                        contentDescription = p.media.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp)),
+                    )
+                    if (p === g.keep) Text("Suggested keep · ${g.keepReason}", color = Brand.Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text("${p.media.width} × ${p.media.height} · ${formatBytes(p.media.size)}", fontWeight = FontWeight.Bold)
+                    Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(p.media.dateTaken)), fontSize = 13.sp)
+                    val sharp = ImageQuality.classify(p.info?.sharpness)
+                    val sim = if (p.info?.dhash != null && g.keep.info?.dhash != null)
+                        " · ${(Detection.similarity(p.info.dhash, g.keep.info.dhash) * 100).toInt()}% like the suggested keep" else ""
+                    Text("Sharpness: ${sharp?.label ?: "not measured"}$sim", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            vm.deselect(listOf(p.media.uri))
+                            vm.select(g.items.filter { it !== p }.map { it.media.uri })
+                        }) { Text("Keep this one") }
+                        OutlinedButton(onClick = { vm.toggle(p.media.uri) }) { Text(if (selected) "Unselect" else "Select") }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+// ------------------------------------------------------------------ Grids: large, blurred, screenshots
+
+/** A selectable grid of photos with a header area and the delete bar. */
+@Composable
+private fun SelectGrid(
+    vm: AppViewModel, title: String, subtitle: String, items: List<Photo>,
+    empty: @Composable () -> Unit,
+    header: LazyGridScope.() -> Unit,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle) },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+    ) { pad ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(108.dp),
+            modifier = Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            header()
+            if (items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { empty() }
+            } else {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { vm.select(items.map { it.media.uri }) }) { Text("Select all ${items.size}") }
+                        if (vm.selection.isNotEmpty()) TextButton(onClick = { vm.clearSelection() }) { Text("Clear") }
+                    }
+                }
+                items(items, key = { it.media.uri }) { p ->
+                    Column {
+                        SelectableThumb(
+                            p, p.media.uri in vm.selection, Modifier.aspectRatio(1f),
+                            onToggle = { vm.toggle(p.media.uri) },
+                            onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                        )
+                        Text(
+                            formatBytes(p.media.size) + if (p.media.isVideo && p.media.durationMs > 0) " · ${formatDuration(p.media.durationMs)}" else "",
+                            fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                        )
+                        if (p.media.width > 0) {
+                            Text("${p.media.width}×${p.media.height}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LargeFilesScreen(vm: AppViewModel) {
+    var type by remember { mutableIntStateOf(0) } // 0 all, 1 photos, 2 videos
+    var sortBySize by remember { mutableStateOf(true) }
+    val base = vm.analysis.large
+    val items = remember(base, type, sortBySize) {
+        base.filter { type == 0 || (type == 1 && !it.media.isVideo) || (type == 2 && it.media.isVideo) }
+            .let { l -> if (sortBySize) l.sortedByDescending { it.media.size } else l.sortedByDescending { it.media.dateTaken } }
+    }
+    SelectGrid(
+        vm, "Large Files", "${plural(items.size, "file")} · ${formatBytes(items.sumOf { it.media.size })}", items,
+        empty = { EmptyState(Icons.Filled.TaskAlt, "No large files", "Nothing here is ${vm.largeThresholdMb} MB or bigger. Try a smaller size below.") },
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("All", "Photos", "Videos").forEachIndexed { i, t -> FilterChip(type == i, { type = i }, { Text(t) }) }
+                    FilterChip(sortBySize, { sortBySize = true }, { Text("Biggest first") })
+                    FilterChip(!sortBySize, { sortBySize = false }, { Text("Newest first") })
+                }
+                Text("Show files of at least", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 10, 25, 50, 100).forEach { mb ->
+                        FilterChip(vm.largeThresholdMb == mb, { vm.setLargeThreshold(mb) }, { Text("$mb MB") })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BlurredScreen(vm: AppViewModel) {
+    var low by remember { mutableStateOf(false) }
+    val a = vm.analysis
+    val items = if (low) a.lowSharpness else a.blurred
+    SelectGrid(
+        vm, "Blurred Photos", "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low · ${a.clearCount} clear", items,
+        empty = {
+            EmptyState(
+                Icons.Filled.TaskAlt, "Nothing flagged",
+                if (a.pendingScan > 0) "${plural(a.pendingScan, "photo")} not analysed yet. Run a scan from Clean Up."
+                else "No photos in this group.",
+            )
+        },
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Banner(
+                    "These are estimates from the amount of fine detail in each photo. Plain scenes like sky, " +
+                        "night shots or a white wall can be flagged even when in focus — check before deleting.",
+                    Brand.Amber,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!low, { low = false }, { Text("Potentially blurred (${a.blurred.size})") })
+                    FilterChip(low, { low = true }, { Text("Low sharpness (${a.lowSharpness.size})") })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ScreenshotsScreen(vm: AppViewModel) {
+    val items = vm.analysis.screenshots
+    SelectGrid(
+        vm, "Screenshots", "${plural(items.size, "screenshot")} · ${formatBytes(items.sumOf { it.media.size })}", items,
+        empty = { EmptyState(Icons.Filled.TaskAlt, "No screenshots", "Screenshots are found from their folder and file name.") },
+    ) {}
+}
+
+// ------------------------------------------------------------------ Recycle bin
+
+@Composable
+fun RecycleBinScreen(vm: AppViewModel) {
+    val items = vm.trashed
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar("Recycle bin", { vm.pop() }, subtitle = "${items.size} items · ${formatBytes(items.sumOf { it.size })}") },
+    ) { pad ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(100.dp),
+            modifier = Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Items you delete here go to Android's recycle bin and can be restored for about 30 days, then Android removes them for good.",
+                        fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    vm.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                    if (items.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { vm.restoreAll() }) { Text("Restore all") }
+                            OutlinedButton(onClick = { vm.emptyBin() }) { Text("Delete permanently") }
+                        }
+                    }
+                }
+            }
+            if (items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { EmptyState(Icons.Filled.DeleteSweep, "The bin is empty", "Nothing to restore.") }
+            }
+            items(items, key = { it.uri }) { m -> Thumb(Photo(m, null), Modifier.aspectRatio(1f)) }
+        }
+    }
+}

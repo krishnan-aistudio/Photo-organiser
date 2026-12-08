@@ -2,7 +2,8 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -23,8 +24,22 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build
+      - name: Unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Compile instrumented tests
+        run: gradle assembleDebugAndroidTest --stacktrace
+
+      - name: Build release APKs
         run: gradle assembleRelease --stacktrace
+
+      - name: Test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
+          if-no-files-found: ignore
 
       - name: Rename APKs
         run: |
@@ -37,13 +52,14 @@ jobs:
           name: PhotoOrganiser-apk
           path: PhotoOrganiser*.apk
 
-      # Puts the APK on the repo's Releases page so you can download it on your phone.
+      # Only builds from main go to the Releases page you download from on your phone.
       - name: Publish to Releases
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest PhotoOrganiser.apk PhotoOrganiser-universal.apk \
             --target "${GITHUB_SHA}" \
-            --title "Photo Organiser (latest build)" \
-            --notes "Download PhotoOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use PhotoOrganiser-universal.apk. Built from ${GITHUB_SHA::7}."
+            --title "Photo-Organiser (latest build)" \
+            --notes "Download PhotoOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use PhotoOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."

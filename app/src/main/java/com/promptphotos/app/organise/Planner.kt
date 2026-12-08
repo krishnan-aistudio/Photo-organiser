@@ -1,4 +1,6 @@
-package com.promptphotos.app
+package com.promptphotos.app.organise
+
+import com.promptphotos.app.domain.*
 
 import org.json.JSONArray
 import org.json.JSONObject
