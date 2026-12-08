@@ -1,0 +1,93 @@
+package com.promptphotos.app.data
+
+import android.content.Context
+import android.os.Environment
+import android.os.StatFs
+import com.promptphotos.app.domain.DeviceStorage
+import com.promptphotos.app.domain.SavedView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+class Prefs(ctx: Context) {
+    private val p = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var onboarded: Boolean
+        get() = p.getBoolean("onboarded", false)
+        set(v) = p.edit().putBoolean("onboarded", v).apply()
+
+    var apiKey: String
+        get() = p.getString("apiKey", "") ?: ""
+        set(v) = p.edit().putString("apiKey", v.trim()).apply()
+
+    var model: String
+        get() = p.getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL
+        set(v) = p.edit().putString("model", v.trim().ifEmpty { DEFAULT_MODEL }).apply()
+
+    var includeVideos: Boolean
+        get() = p.getBoolean("videos", true)
+        set(v) = p.edit().putBoolean("videos", v).apply()
+
+    /** true = every folder on the phone; false = only [folders]. */
+    var allFolders: Boolean
+        get() = p.getBoolean("allFolders", true)
+        set(v) = p.edit().putBoolean("allFolders", v).apply()
+
+    var folders: Set<String>
+        get() = p.getStringSet("folders", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("folders", v).apply()
+
+    /** 0 = follow the phone, 1 = light, 2 = dark. Light is the default design. */
+    var theme: Int
+        get() = p.getInt("theme", 1)
+        set(v) = p.edit().putInt("theme", v).apply()
+
+    /** Files at or above this size are listed under Large files. */
+    var largeThresholdMb: Int
+        get() = p.getInt("largeMb", 10)
+        set(v) = p.edit().putInt("largeMb", v).apply()
+
+    /** Scan new photos once a day while charging. */
+    var autoScan: Boolean
+        get() = p.getBoolean("autoScan", false)
+        set(v) = p.edit().putBoolean("autoScan", v).apply()
+
+    /** Android 11+: move to the recycle bin (restorable ~30 days) instead of deleting at once. */
+    var useRecycleBin: Boolean
+        get() = p.getBoolean("recycleBin", true)
+        set(v) = p.edit().putBoolean("recycleBin", v).apply()
+
+    var savedViews: List<SavedView>
+        get() = try {
+            val a = JSONArray(p.getString("views", "[]"))
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                SavedView(o.getString("prompt"), o.getString("plan"), o.getLong("at"))
+            }
+        } catch (_: Exception) { emptyList() }
+        set(v) {
+            val a = JSONArray()
+            v.forEach { a.put(JSONObject().put("prompt", it.prompt).put("plan", it.planJson).put("at", it.createdAt)) }
+            p.edit().putString("views", a.toString()).apply()
+        }
+
+    companion object {
+        const val DEFAULT_MODEL = "claude-haiku-5-5"
+    }
+}
+
+object DeviceInfo {
+    /** Total and free space of the phone's shared storage, as Android reports it. */
+    fun storage(): DeviceStorage? = try {
+        val s = StatFs(Environment.getDataDirectory().path)
+        DeviceStorage(s.totalBytes, s.availableBytes)
+    } catch (_: Exception) { null }
+
+    /** Space used by this app itself: its database, settings and thumbnail cache. */
+    fun appDataBytes(ctx: Context): Long =
+        listOfNotNull(ctx.filesDir, ctx.cacheDir, ctx.getDatabasePath("x").parentFile, ctx.codeCacheDir)
+            .sumOf { dirSize(it) }
+
+    private fun dirSize(f: File): Long =
+        if (!f.exists()) 0L else if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
+}

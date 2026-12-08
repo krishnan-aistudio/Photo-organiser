@@ -1,18 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Two stacked photo frames with a sun and mountains: the Photo-Organiser mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- three photo frames, fanned -->
-    <path android:fillColor="#5B8FB9" android:pathData="M30,38h30v24h-30z" />
-    <path android:fillColor="#E8B26A" android:pathData="M40,44h30v24h-30z" />
-    <path android:fillColor="#F3F1EA" android:pathData="M50,50h28v22h-28z" />
-    <path android:fillColor="#2F5D3A" android:pathData="M50,72l9,-9 6,5 5,-4 8,8z" />
-    <!-- grease-pencil circle -->
-    <path
-        android:pathData="M54,32a24,22 0,1 1,-0.1 0"
-        android:strokeWidth="4"
-        android:strokeColor="#D62D20"
-        android:fillColor="#00000000" />
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- back frame, tilted -->
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-10">
+        <path android:fillColor="#BFE3FF"
+            android:pathData="M33,34h34a5,5 0,0 1,5 5v26a5,5 0,0 1,-5 5h-34a5,5 0,0 1,-5 -5v-26a5,5 0,0 1,5 -5z" />
+    </group>
+    <!-- front frame -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M40,40h36a5,5 0,0 1,5 5v28a5,5 0,0 1,-5 5h-36a5,5 0,0 1,-5 -5v-28a5,5 0,0 1,5 -5z" />
+    <path android:fillColor="#1677F2"
+        android:pathData="M42,44h32a2,2 0,0 1,2 2v24a2,2 0,0 1,-2 2h-32a2,2 0,0 1,-2 -2v-24a2,2 0,0 1,2 -2z" />
+    <!-- sun -->
+    <path android:fillColor="#FFD54A"
+        android:pathData="M66,52m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <!-- mountains -->
+    <path android:fillColor="#7CE0B0" android:pathData="M40,70l11,-13 8,9 5,-5 12,11v0h-36z" />
 </vector>

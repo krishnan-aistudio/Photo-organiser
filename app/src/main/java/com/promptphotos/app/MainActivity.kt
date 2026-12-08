@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import com.promptphotos.app.ui.AppRoot
-import com.promptphotos.app.ui.AppTheme
+import com.promptphotos.app.ui.theme.AppTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -17,5 +19,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme(vm.theme) { AppRoot(vm) }
         }
+        // Permissions can be changed in system settings while the app is away: check on every return.
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onResume(owner: LifecycleOwner) {
+                if (vm.phase != Phase.SPLASH) vm.recheckAccess()
+            }
+        })
     }
 }
