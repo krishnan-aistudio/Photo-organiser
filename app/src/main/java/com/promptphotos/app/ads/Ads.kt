@@ -89,7 +89,7 @@ fun BannerAd(modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth(),
             factory = { ctx ->
                 AdView(ctx).apply {
-                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerSize(ctx, widthDp))
+                    setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
                     adUnitId = BuildConfig.BANNER_AD_UNIT_ID
                     loadAd(AdRequest.Builder().build())
                 }
