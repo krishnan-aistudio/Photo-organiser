@@ -2,8 +2,9 @@
 
 *Find, Clean, Organise Your Photos Easily.*
 
-An Android app that finds duplicate, similar, large and blurred photos, shows where your
-storage goes, and organises photos into albums. Everything is analysed **on the phone**:
+An Android app that organises your photos automatically (categories, smart albums,
+screenshot and receipt intelligence, text search) and finds duplicate, similar, large and
+blurred photos, and shows where your storage goes. Everything is analysed **on the phone**:
 photos are never uploaded, and nothing is deleted until you review your choice and confirm
 in Android's own dialog.
 
@@ -15,17 +16,22 @@ Android 10 (API 29) and newer.
 | Area | What it does |
 |---|---|
 | Splash, onboarding, permission | Brand splash, 3 onboarding pages (Next / Skip / Get Started), a clear explanation of what is read. Handles Android 13+ granular permissions, Android 14+ *selected photos only*, denial, "don't ask again" (opens Settings) and revocation (re-checked every time the app returns). |
-| Home | Phone storage ring (used / total / free from the system), photo, video and media-size counts, scan status, **Clean Up Now**, quick cards for duplicates, similar, large and blurred, recently added photos. All numbers come from the device. |
+| Home | Storage summary (used / total / free from the system, photo and video counts), **Smart Organisation** progress, smart album cards, recent photos, **cleanup recommendations** with the space they could free (each file counted once), and scan status. |
+| Smart categorisation | Every photo is sorted into one or more of: People & family, Nature, Food, Cars & vehicles, Pets & animals, Travel, Screenshots, Documents, Receipts & bills, Possible memes, Products, Social media, Other. Built from on-device ML Kit labels, text in the picture and file details, each with a confidence. Guesses below 60 % are hidden; 60–75 % are shown as "possibly". Categories are saved in Room and can be changed on any photo; your changes survive rescans. No face recognition. |
+| Screenshot intelligence | Screenshots found from folder/file name (or, as "possibly", a screen-shaped PNG full of text) and sorted into payments, shopping, travel & bookings, chats, social media and other information, from their file name and OCR text. |
+| Documents & receipts | Bills, shopping invoices, travel tickets, identity & other documents and general scanned documents. Merchant, date, total, currency and invoice/reference number are read from the text with simple rules and shown for **review and correction**; corrections are never overwritten. No numbers are read from identity documents. |
+| Search | Search tab: type everyday phrases ("car photos", "photos from December", "screenshots containing payment details", "train ticket", "large videos"), with filters for date, media type and category, suggestions and recent searches. It is keyword matching over categories, labels, OCR text, dates and names, and says so; the `PhotoSearcher` interface is ready for an on-device embedding search later. |
+| Best photo | Quality score from sharpness, brightness/exposure and resolution. Similar groups recommend one photo with a reason ("Recommended because this photo is sharper and better exposed."). A Best Photos album. Nothing is deleted automatically. |
 | Duplicates | Files with the same byte size are hashed with SHA-256 (streamed in 64 KB chunks). Only matching hashes count as copies, never names or sizes. Groups show size and date, a suggested keeper with the reason, **Select all except best copy**, and the space you can free. |
 | Similar photos | 64-bit difference hash from a thumbnail, compared only for photos taken within 30 min of each other with the same shape. Each group is labelled **Very similar** or **Possibly similar**. A **Compare** screen shows full previews, sharpness and % similarity, with **Keep this one**. Nothing is pre-selected. |
 | Large files | Sort by size or date, filter photos or videos, threshold 5–100 MB, with dimensions and video length shown. |
 | Blurred photos | Laplacian-variance sharpness estimate on a 360 px grey copy: *Potentially blurred*, *Low sharpness*, *Clear*. Clearly labelled as estimates. |
-| Screenshots | Found from folder and file name. |
 | Safe deletion | Review screen (thumbnails, count, size), an extra confirmation if every copy in a group is selected, then Android's dialog (`createTrashRequest` / `createDeleteRequest` on 11+, per-item consent on 10). Files are checked again before and after: the **receipt** reports deleted, already gone and not deleted. The database and storage figures refresh afterwards. Recycle bin with restore on Android 11+. |
-| Albums | Smart albums: People, Nature, Food, Travel, Pets, Documents, Screenshots and Videos, built from on-device ML Kit labels and metadata. **Your own albums**: create, rename, delete, add and remove photos, sort by date. They are virtual (references only) and files never move. **Organise with a prompt** (from v1) is kept and can save results as albums. |
-| Insights | Donut chart (photos, videos, screenshots, apps & other, free), photo insights, a potential clean-up summary that only promises what is certain, plus scan and clean-up history. |
-| Background scan | WorkManager with a progress notification. Two stages: copies first, then analysis. Results are written to Room in batches, so a stopped or killed scan resumes. Edited files are re-analysed, deleted files are forgotten, and there is an optional daily **Auto-scan** while charging. |
-| Settings | Theme, scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, optional Claude API key, privacy policy, ad privacy choices, photo access, help & support, version. |
+| Albums | Automatically maintained smart albums: Recently Added, Recently Viewed (photos opened in this app), Screenshots, Documents, Receipts, Travel, Food, Family, Videos, Large Files, Favourites (gallery favourites on Android 11+ plus ones marked here), Blurry, Similar and Best Photos, plus category albums, document collections and screenshot types. Each card shows count, thumbnail and total size; every album sorts by date, size or name. They are database queries over MediaStore references. **Your own albums**: create, rename, delete, add and remove photos. They are virtual (references only) and files never move. **Organise with a prompt** (from v1) is kept and can save results as albums. |
+| Storage insights | Donut chart (photos, videos, screenshots, apps & other, free), storage by type (photos, videos, screenshots, duplicate copies, similar photos, large files, documents & receipts), recommendations (review duplicates, large videos, old screenshots, blurry and similar photos) with an estimate of recoverable space that counts each file once, plus scan and clean-up history. Opened from Home or Clean. |
+| Background scan | WorkManager with a progress notification. Three stages: copies (SHA-256), analysis (labels, text, fingerprint, sharpness, brightness), organise (categories, screenshot type, document details; screenshots and photos with text get one extra text read at 1600 px). Incremental: only new, changed or older-method items are processed. Results are written to Room in batches, so a stopped or killed scan resumes. **New photos** are noticed with a WorkManager content-URI trigger even when the app is closed (on by default after the first scan), plus the optional daily **Auto-scan** while charging. |
+| Organisation screen | Scanned, categorised and pending counts, status, last scan, counts per category, and privacy controls: re-sort everything, clear labels/text/categories (keeps your edits), clear view history. |
+| Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, optional Claude API key, privacy policy, ad privacy choices, photo access, help & support, version. |
 | Ads | AdMob banners on Home, Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
 
 ## Project structure
@@ -34,22 +40,31 @@ Android 10 (API 29) and newer.
 app/src/main/java/com/promptphotos/app/
   App.kt                      Coil image loader with bounded memory + disk thumbnail cache
   MainActivity.kt             Compose host; re-checks permissions on every resume
-  AppViewModel.kt             UI state, navigation stack, analysis, albums, deletion flow
+  AppViewModel.kt             UI state, navigation stack, analysis, albums, search, deletion flow
   data/
     Library.kt                In-memory index backed by Room; resume / prune / change detection
     LegacyImport.kt           One-time import of v1 JSON scan files into Room
     MediaRepo.kt              MediaStore queries (read-only), recycle bin, existence checks
     Prefs.kt                  Settings; DeviceInfo (StatFs, app data size)
-    db/Entities.kt            MediaItem, Album, AlbumMedia, ScanHistory, CleanupEvent
-    db/AppDatabase.kt         DAOs and the Room database
+    LabelCodec.kt             Label text format stored in Room
+    db/Entities.kt            MediaItem, Album, AlbumMedia, ScanHistory, CleanupEvent,
+                              MediaCategory, DocInfo, View, Favourite
+    db/AppDatabase.kt         DAOs, the Room database and migrations (v1 → v2)
   domain/
     Model.kt                  MediaItem, Photo, IndexInfo, Scope, formatting
     Detection.kt              Exact groups (SHA-256), similar groups (dHash), keep suggestion
-    ImageQuality.kt           Laplacian variance sharpness estimate
-    Insights.kt               Analysis, storage breakdown, smart albums, delete guard
+    ImageQuality.kt           Sharpness, brightness/exposure, quality score, best-photo reasons
+    Insights.kt               Analysis, storage breakdown, storage insights, delete guard
+    Categories.kt             Categories, confidence and the categoriser          (categorisation)
+    ScreenshotIntel.kt        Screenshot detection and types                      (screenshots)
+    DocumentIntel.kt          Document types, collections and field extraction    (OCR)
+    SmartAlbums.kt            Automatic albums as queries, album sorting          (albums)
+    SmartSearch.kt            Query parser, keyword searcher, PhotoSearcher API   (search)
+    IndexPolicy.kt            Incremental scanning rules                          (scanner)
   work/
-    Analyzer.kt               Thumbnail → ML Kit labels/text, dHash, sharpness; SHA-256 streaming
-    ScanWorker.kt             Staged resumable scan, auto-scan worker, scheduler
+    Analyzer.kt               Thumbnail → ML Kit labels/text, dHash, sharpness, brightness;
+                              larger text read; SHA-256 streaming
+    ScanWorker.kt             Staged resumable scan, new-photo watcher, auto-scan, scheduler
   permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
   organise/                   Prompt organiser (Planner, Organizer) from v1
   ads/Ads.kt                  AdMob + UMP consent + labelled banner
@@ -57,17 +72,23 @@ app/src/main/java/com/promptphotos/app/
     AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
     theme/Theme.kt            Design system (colours, shapes, type)
     components/Components.kt  Cards, storage ring, donut chart, selectable thumbnails, bars
-    screens/                  Intro, Home, Clean Up, Delete, Albums, Insights, Photo, Settings
-app/src/test/                 JVM unit tests
-app/src/androidTest/          Room, Library, WorkManager and Compose UI tests
+    screens/                  Intro, Home, Albums, Search, Clean Up, Delete, Insights, Photo,
+                              Organisation and document review (SmartScreens), Settings
+app/src/test/                 JVM unit tests (categoriser, screenshots, OCR fields, search,
+                              albums, storage, incremental scanning, quality)
+app/src/androidTest/          Room + migration, Library, WorkManager, end-to-end pipeline on
+                              real MediaStore files, Compose UI and screenshot walkthrough
 ```
 
 ## Metadata the app uses
 
 File name, size, date taken and modified, width and height, MIME type, folder (relative
 path), video length, and Android-made thumbnails (720 px for analysis, tile-sized for the UI).
-From the thumbnails it derives labels, readable text, a look-alike fingerprint and a sharpness
-value. A SHA-256 hash is computed only for files that share a byte size with another file.
+From the thumbnails it derives labels, readable text, a look-alike fingerprint, sharpness and
+brightness values; screenshots and photos with text are read once more at 1600 px so small print
+is legible. From those it works out categories with confidence, a screenshot type, and document
+details (type, merchant, date, total, reference). It also keeps which photos you opened in the
+app (for Recently Viewed), favourites you mark here, and your last 10 searches. A SHA-256 hash is computed only for files that share a byte size with another file.
 Everything is stored in the app's private database. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 
 ## Build

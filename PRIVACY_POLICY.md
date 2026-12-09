@@ -24,7 +24,14 @@ From each thumbnail the app works out:
 - a 64-bit look-alike fingerprint
 - a sharpness estimate
 - descriptive labels from Google ML Kit, which runs offline on the phone
-- any readable text
+- any readable text (screenshots and photos with text are read once more from a larger copy,
+  still on the phone)
+- brightness and sharpness estimates
+- what it works out from those: categories with a confidence, the kind of screenshot, and for
+  documents and receipts the type, shop or organisation, date, total and reference number. No
+  numbers are read from identity documents.
+- which photos you opened in the app (for Recently Viewed), favourites you mark in the app, and
+  your last 10 searches
 
 For files that share a byte size with another file, it also calculates a SHA-256 fingerprint of
 the file contents to confirm identical copies.
@@ -32,8 +39,12 @@ the file contents to confirm identical copies.
 ## Where it is stored
 
 All of this is kept in the app's private database on your phone. It never contains copies of your
-photos. You can remove it at any time with **Settings → Clear scan data**, or by uninstalling the
-app.
+photos. You can remove it at any time with **Settings → Clear scan data**, remove just the labels,
+text, categories and document details with **Organisation → Clear derived data**, clear the viewed
+history there, or uninstall the app.
+
+When "Organise new photos automatically" is on, the app notices new photos through Android's media
+library and processes them in the background, on the phone, with a visible notification.
 
 ## Deleting
 
