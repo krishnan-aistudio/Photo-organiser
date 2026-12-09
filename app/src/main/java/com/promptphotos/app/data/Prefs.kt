@@ -57,6 +57,19 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("recycleBin", true)
         set(v) = p.edit().putBoolean("recycleBin", v).apply()
 
+    /** Organise new photos in the background as soon as they appear (after the first scan). */
+    var autoOrganise: Boolean
+        get() = p.getBoolean("autoOrganise", true)
+        set(v) = p.edit().putBoolean("autoOrganise", v).apply()
+
+    /** Last searches, newest first. Kept only on this phone. */
+    var recentSearches: List<String>
+        get() = try {
+            val a = JSONArray(p.getString("recentSearches", "[]"))
+            (0 until a.length()).map { a.getString(it) }
+        } catch (_: Exception) { emptyList() }
+        set(v) = p.edit().putString("recentSearches", JSONArray(v.take(MAX_RECENT_SEARCHES)).toString()).apply()
+
     var savedViews: List<SavedView>
         get() = try {
             val a = JSONArray(p.getString("views", "[]"))
@@ -73,6 +86,7 @@ class Prefs(ctx: Context) {
 
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"
+        const val MAX_RECENT_SEARCHES = 10
     }
 }
 

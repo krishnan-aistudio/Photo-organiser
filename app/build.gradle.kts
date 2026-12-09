@@ -21,8 +21,8 @@ android {
         applicationId = "com.promptphotos.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.0"
+        versionCode = 4
+        versionName = "2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
@@ -76,6 +76,8 @@ android {
 
 ksp {
     arg("room.generateKotlin", "true")
+    // Schema JSON per database version, used to write and test migrations.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

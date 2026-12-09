@@ -18,7 +18,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -30,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,7 +44,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
+import com.promptphotos.app.domain.Exposure
 import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.Sharpness
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.ui.components.AppCard
@@ -57,9 +65,26 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
     }
     val ctx = LocalContext.current
     val uri = Uri.parse(p.media.uri)
+    // Remembered for "Recently viewed" (only views inside this app can be known).
+    LaunchedEffect(uriString) { vm.recordView(uriString) }
+    val fav = vm.isFavourite(p)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar(p.media.name, { vm.pop() }) },
+        topBar = {
+            BackTopBar(p.media.name, { vm.pop() }) {
+                IconButton(
+                    onClick = { vm.toggleFavourite(p.media.uri) },
+                    enabled = !p.media.isFavorite,
+                    modifier = Modifier.testTag("favourite"),
+                ) {
+                    Icon(
+                        if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = if (fav) "Remove from favourites" else "Add to favourites",
+                        tint = if (fav) Brand.Red else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -77,13 +102,22 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 if (p.media.isVideo && p.media.durationMs > 0) Text("Length ${formatDuration(p.media.durationMs)}")
                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(p.media.dateTaken)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Folder: ${p.media.folderLabel}/", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ImageQuality.classify(p.info?.sharpness)?.let { s ->
+                p.quality?.let { q ->
+                    Text(
+                        "Quality estimate ${q.score}/100 · ${q.sharpness?.label ?: "sharpness not measured"}" + (q.exposure?.let { " · ${it.label.lowercase()}" } ?: ""),
+                        color = if (q.sharpness == Sharpness.CLEAR && q.exposure != Exposure.DARK && q.exposure != Exposure.BRIGHT) Brand.Green else Brand.Amber,
+                        fontSize = 14.sp,
+                    )
+                } ?: ImageQuality.classify(p.info?.sharpness)?.let { s ->
                     Text("Sharpness (estimate): ${s.label}", color = if (s.label == "Clear") Brand.Green else Brand.Amber, fontSize = 14.sp)
                 }
+                if (p.media.isFavorite) Text("Favourite in your gallery app", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            CategoriesSection(vm, p)
+            DocInfoSection(vm, p)
             val labels = p.info?.labels.orEmpty()
             if (labels.isNotEmpty()) {
-                Text("On-device labels", fontWeight = FontWeight.Bold)
+                Text("On-device labels (with confidence)", fontWeight = FontWeight.Bold)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     labels.forEach { (l, c) -> SuggestionChip(onClick = {}, label = { Text("$l ${(c * 100).toInt()}%") }) }
                 }

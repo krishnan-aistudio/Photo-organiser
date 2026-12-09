@@ -17,7 +17,7 @@ object MediaRepo {
     private val IMAGES: Uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     private val VIDEOS: Uri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
 
-    private val PROJECTION = arrayOf(
+    private val BASE_PROJECTION = arrayOf(
         MediaStore.MediaColumns._ID,
         MediaStore.MediaColumns.DISPLAY_NAME,
         MediaStore.MediaColumns.BUCKET_DISPLAY_NAME,
@@ -29,7 +29,12 @@ object MediaRepo {
         MediaStore.MediaColumns.SIZE,
         MediaStore.MediaColumns.RELATIVE_PATH,
         MediaStore.MediaColumns.DURATION,
+        MediaStore.MediaColumns.DATE_ADDED,
     )
+
+    /** Android 11+ also reports the gallery's favourite flag. */
+    private val PROJECTION: Array<String> =
+        if (Build.VERSION.SDK_INT >= 30) BASE_PROJECTION + MediaStore.MediaColumns.IS_FAVORITE else BASE_PROJECTION
 
     fun query(ctx: Context, includeVideos: Boolean): List<MediaItem> {
         val out = ArrayList<MediaItem>()
@@ -94,6 +99,8 @@ object MediaRepo {
                         size = c.getLong(8),
                         dateModified = modified,
                         durationMs = if (c.isNull(10)) 0L else c.getLong(10),
+                        dateAdded = if (c.isNull(11)) 0L else c.getLong(11) * 1000L,
+                        isFavorite = c.columnCount > 12 && !c.isNull(12) && c.getInt(12) == 1,
                     )
                 }
             }

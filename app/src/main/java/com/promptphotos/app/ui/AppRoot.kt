@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +43,7 @@ import androidx.core.app.ActivityCompat
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Phase
 import com.promptphotos.app.Route
+import com.promptphotos.app.Tabs
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
@@ -50,11 +53,13 @@ import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
 import com.promptphotos.app.ui.screens.CompareScreen
 import com.promptphotos.app.ui.screens.DuplicatesScreen
+import com.promptphotos.app.ui.screens.EditDocScreen
 import com.promptphotos.app.ui.screens.FoldersScreen
 import com.promptphotos.app.ui.screens.HomeTab
 import com.promptphotos.app.ui.screens.InsightsTab
 import com.promptphotos.app.ui.screens.LargeFilesScreen
 import com.promptphotos.app.ui.screens.OnboardingScreen
+import com.promptphotos.app.ui.screens.OrganisationScreen
 import com.promptphotos.app.ui.screens.OrganiseAlbumScreen
 import com.promptphotos.app.ui.screens.OrganiseScreen
 import com.promptphotos.app.ui.screens.PermissionScreen
@@ -65,6 +70,7 @@ import com.promptphotos.app.ui.screens.ReceiptScreen
 import com.promptphotos.app.ui.screens.RecycleBinScreen
 import com.promptphotos.app.ui.screens.ReviewDeleteScreen
 import com.promptphotos.app.ui.screens.ScreenshotsScreen
+import com.promptphotos.app.ui.screens.SearchTab
 import com.promptphotos.app.ui.screens.SettingsScreen
 import com.promptphotos.app.ui.screens.SimilarScreen
 import com.promptphotos.app.ui.screens.SplashScreen
@@ -150,6 +156,9 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Folders -> FoldersScreen(vm)
         Route.Settings -> SettingsScreen(vm)
         Route.Privacy -> PrivacyPolicyScreen(vm)
+        Route.Insights -> InsightsTab(vm, asScreen = true)
+        Route.Organisation -> OrganisationScreen(vm)
+        is Route.EditDoc -> EditDocScreen(vm, r.uri)
     }
 }
 
@@ -158,8 +167,9 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
     val tabs = listOf(
         Triple("Home", Icons.Filled.Home, Icons.Outlined.Home),
         Triple("Albums", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
-        Triple("Clean Up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
-        Triple("Insights", Icons.Filled.Insights, Icons.Outlined.Insights),
+        Triple("Search", Icons.Filled.Search, Icons.Outlined.Search),
+        Triple("Clean", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
+        Triple("Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -170,7 +180,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
                         selected = vm.tab == i,
                         onClick = { vm.tab = i },
                         icon = { Icon(if (vm.tab == i) on else off, contentDescription = null) },
-                        label = { Text(label) },
+                        label = { Text(label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -183,10 +193,11 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
     ) { outer ->
         Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
             when (vm.tab) {
-                0 -> HomeTab(vm, access)
-                1 -> AlbumsTab(vm)
-                2 -> CleanUpTab(vm, access)
-                else -> InsightsTab(vm)
+                Tabs.HOME -> HomeTab(vm, access)
+                Tabs.ALBUMS -> AlbumsTab(vm)
+                Tabs.SEARCH -> SearchTab(vm)
+                Tabs.CLEAN -> CleanUpTab(vm, access)
+                else -> SettingsScreen(vm, asTab = true)
             }
         }
     }

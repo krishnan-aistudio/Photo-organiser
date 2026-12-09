@@ -25,9 +25,20 @@ import com.promptphotos.app.data.db.AlbumMediaEntity
 import com.promptphotos.app.data.db.AlbumSummary
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.CleanupEventEntity
+import com.promptphotos.app.data.db.FavouriteEntity
+import com.promptphotos.app.data.db.ViewEntity
 import com.promptphotos.app.data.db.ScanHistoryEntity
 import com.promptphotos.app.domain.Album
+import com.promptphotos.app.domain.AlbumContext
 import com.promptphotos.app.domain.Analysis
+import com.promptphotos.app.domain.Category
+import com.promptphotos.app.domain.DocInfo
+import com.promptphotos.app.domain.KeywordSearcher
+import com.promptphotos.app.domain.PhotoSearcher
+import com.promptphotos.app.domain.QueryParser
+import com.promptphotos.app.domain.SearchFilters
+import com.promptphotos.app.domain.StorageInsights
+import com.promptphotos.app.domain.StorageReport
 import com.promptphotos.app.domain.DeviceStorage
 import com.promptphotos.app.domain.DupGroup
 import com.promptphotos.app.domain.MediaItem
@@ -73,7 +84,31 @@ sealed interface Route {
     data object Settings : Route
     data object Privacy : Route
     data object RecycleBin : Route
+    data object Insights : Route
+    data object Organisation : Route
+    data class EditDoc(val uri: String) : Route
 }
+
+/** Bottom navigation tabs. */
+object Tabs {
+    const val HOME = 0
+    const val ALBUMS = 1
+    const val SEARCH = 2
+    const val CLEAN = 3
+    const val SETTINGS = 4
+}
+
+/** Progress of smart organisation over the chosen folders. */
+data class OrgStats(
+    val total: Int = 0,
+    val analysed: Int = 0,
+    val categorised: Int = 0,
+    /** New, changed or not fully processed items. */
+    val pending: Int = 0,
+    val byCategory: Map<Category, Int> = emptyMap(),
+    val documents: Int = 0,
+    val screenshots: Int = 0,
+)
 
 sealed interface AlbumRef {
     data class Smart(val key: String) : AlbumRef
@@ -125,6 +160,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var smartAlbums by mutableStateOf<Map<String, List<Photo>>>(emptyMap())
     var device by mutableStateOf<DeviceStorage?>(null)
     var appDataBytes by mutableStateOf(0L)
+    var storage by mutableStateOf<StorageReport?>(null)
+    var orgStats by mutableStateOf(OrgStats())
+    /** Photos opened in this app: uri → time. */
+    var viewed by mutableStateOf<Map<String, Long>>(emptyMap())
+    var favourites by mutableStateOf<Set<String>>(emptySet())
     var scanHistory by mutableStateOf<List<ScanHistoryEntity>>(emptyList())
     var cleanupHistory by mutableStateOf<List<CleanupEventEntity>>(emptyList())
 
@@ -138,6 +178,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var largeThresholdMb by mutableStateOf(prefs.largeThresholdMb)
     var autoScan by mutableStateOf(prefs.autoScan)
     var useRecycleBin by mutableStateOf(prefs.useRecycleBin)
+    var autoOrganise by mutableStateOf(prefs.autoOrganise)
+
+    // ---------- search ----------
+    var searchText by mutableStateOf("")
+        private set
+    var searchFilters by mutableStateOf(SearchFilters())
+        private set
+    var searchQuery by mutableStateOf(QueryParser.parse(""))
+        private set
+    var searchResults by mutableStateOf<List<Photo>>(emptyList())
+        private set
+    var searching by mutableStateOf(false)
+        private set
+    var recentSearches by mutableStateOf(prefs.recentSearches)
+        private set
+    /** Keyword search today; an on-device embedding searcher can be swapped in here later. */
+    private val searcher: PhotoSearcher = KeywordSearcher
+    val searchUnderstandsImages: Boolean get() = searcher.understandsImages
+    private val searchTrigger = MutableStateFlow(0)
 
     // ---------- scanning ----------
     var scanning by mutableStateOf(false)
@@ -200,6 +259,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        viewModelScope.launch { searchLoop() }
+        viewModelScope.launch {
+            db.activity().observeViews(SmartAlbums.VIEWED_LIMIT).collect { list -> viewed = list.associate { it.mediaUri to it.viewedAt }; invalidate() }
+        }
+        viewModelScope.launch { db.activity().observeFavourites().collect { list -> favourites = list.mapTo(HashSet()) { it.mediaUri }; invalidate() } }
         viewModelScope.launch { db.history().observeScans(20).collect { scanHistory = it } }
         viewModelScope.launch { db.history().observeCleanups(20).collect { cleanupHistory = it } }
         viewModelScope.launch { db.albums().observeAlbums().collect { albums = it } }
@@ -282,18 +346,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val m = media
             val all = allFolders; val folders = selectedFolders; val videos = includeVideos
             val threshold = largeThresholdMb * ScanWorker.MB
-            val (p, a, smart) = withContext(Dispatchers.Default) {
-                val ps = Scope.filter(m, all, folders, videos).map { Photo(it, lib[it.uri]) }
-                Triple(
-                    ps,
-                    Analysis.compute(ps, lib::shaFor, threshold),
-                    SmartAlbums.ALL.associate { sa -> sa.key to ps.filter(sa.matches).sortedByDescending { it.media.dateTaken } },
+            val seen = viewed; val favs = favourites
+            val r = withContext(Dispatchers.Default) {
+                val ps = Scope.filter(m, all, folders, videos).map { lib.photo(it) }
+                val a = Analysis.compute(ps, lib::shaFor, threshold)
+                Computed(
+                    ps, a,
+                    SmartAlbums.buildAll(ps, AlbumContext(a, seen, favs)),
+                    StorageInsights.compute(ps, a, threshold),
+                    stats(ps),
                 )
             }
-            photos = p
-            analysis = a
-            smartAlbums = smart
+            photos = r.photos
+            analysis = r.analysis
+            smartAlbums = r.albums
+            storage = r.storage
+            orgStats = r.stats
+            searchTrigger.value = searchTrigger.value + 1
         }
+    }
+
+    private class Computed(
+        val photos: List<Photo>, val analysis: Analysis, val albums: Map<String, List<Photo>>,
+        val storage: StorageReport, val stats: OrgStats,
+    )
+
+    private fun stats(ps: List<Photo>): OrgStats {
+        val byCat = HashMap<Category, Int>()
+        var analysed = 0; var categorised = 0; var pending = 0; var docs = 0; var shots = 0
+        for (p in ps) {
+            if (p.info != null) analysed++
+            if (lib.isCategorised(p.media.uri)) categorised++
+            if (lib.needsIndex(p.media) || lib.needsSmart(p.media)) pending++
+            for (h in p.categories) byCat.merge(h.category, 1, Int::plus)
+            if (p.inCategory(Category.DOCUMENTS) || p.inCategory(Category.RECEIPTS)) docs++
+            if (p.inCategory(Category.SCREENSHOTS)) shots++
+        }
+        return OrgStats(ps.size, analysed, categorised, pending, byCat, docs, shots)
     }
 
     private var byUriCache: Pair<List<MediaItem>, Map<String, MediaItem>>? = null
@@ -305,7 +394,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return m.associateBy { it.uri }.also { byUriCache = m to it }
     }
 
-    fun photoByUri(uri: String): Photo? = mediaByUri()[uri]?.let { Photo(it, lib[it.uri]) }
+    fun photoByUri(uri: String): Photo? = mediaByUri()[uri]?.let { lib.photo(it) }
 
     // ---------- folders & settings ----------
 
@@ -340,6 +429,85 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun saveClaude(key: String, mdl: String) {
         prefs.apiKey = key; apiKey = prefs.apiKey
         prefs.model = mdl; model = prefs.model
+    }
+
+    fun setAutoOrganise(v: Boolean) {
+        autoOrganise = v; prefs.autoOrganise = v
+        ScanScheduler.watchNewMedia(getApplication(), v)
+    }
+
+    /** Privacy control: forgets labels, text, automatic categories and document details. Keeps copy fingerprints and your own edits. */
+    fun clearDerived() {
+        stopScan()
+        viewModelScope.launch(Dispatchers.IO) { lib.clearDerived(); refreshDevice() }
+    }
+
+    /** Sorts every photo into categories again with the current rules, then scans. */
+    fun recategoriseAll() {
+        viewModelScope.launch(Dispatchers.IO) {
+            lib.resetCategories()
+            withContext(Dispatchers.Main) { startScan() }
+        }
+    }
+
+    // ---------- smart organisation: per-photo actions ----------
+
+    fun recordView(uri: String) {
+        viewModelScope.launch(Dispatchers.IO) { db.activity().recordView(ViewEntity(uri, System.currentTimeMillis())) }
+    }
+
+    fun clearViewHistory() { viewModelScope.launch(Dispatchers.IO) { db.activity().clearViews() } }
+
+    fun isFavourite(p: Photo) = p.media.isFavorite || p.media.uri in favourites
+
+    /** Favourites marked here are kept in the app. The gallery's own favourites are shown but not changed. */
+    fun toggleFavourite(uri: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (uri in favourites) db.activity().removeFavourite(uri)
+            else db.activity().addFavourite(FavouriteEntity(uri, System.currentTimeMillis()))
+        }
+    }
+
+    /** The user adds or removes a category. Kept across scans. */
+    fun setCategory(uri: String, c: Category, add: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) { lib.setManualCategory(uri, c, add) }
+    }
+
+    /** Saves the user's corrections to a document's details. */
+    fun saveDoc(uri: String, doc: DocInfo) {
+        viewModelScope.launch(Dispatchers.IO) { lib.updateDoc(uri, doc) }
+    }
+
+    // ---------- search ----------
+
+    fun setSearch(text: String) { searchText = text; searchTrigger.value = searchTrigger.value + 1 }
+    fun setFilters(f: SearchFilters) { searchFilters = f; searchTrigger.value = searchTrigger.value + 1 }
+
+    /** Remembers a search the user ran (on this phone only). */
+    fun commitSearch(text: String = searchText) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        val list = listOf(t) + recentSearches.filter { !it.equals(t, ignoreCase = true) }
+        recentSearches = list.take(Prefs.MAX_RECENT_SEARCHES)
+        prefs.recentSearches = recentSearches
+    }
+
+    fun clearRecentSearches() { recentSearches = emptyList(); prefs.recentSearches = emptyList() }
+
+    @OptIn(FlowPreview::class)
+    private suspend fun searchLoop() {
+        searchTrigger.debounce(200).collectLatest {
+            val text = searchText; val f = searchFilters; val ps = photos
+            val threshold = largeThresholdMb * ScanWorker.MB
+            searching = true
+            val (q, res) = withContext(Dispatchers.Default) {
+                val q = QueryParser.parse(text)
+                q to if (q.isEmpty && f == SearchFilters()) emptyList() else searcher.search(q, ps, f, threshold)
+            }
+            searchQuery = q
+            searchResults = res
+            searching = false
+        }
     }
 
     /** Removes the app's own scan data. Your photos are not touched. */
@@ -420,7 +588,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun userItems(id: Long): List<Photo> {
         val byUri = mediaByUri()
-        return albumLinks[id].orEmpty().mapNotNull { byUri[it] }.map { Photo(it, lib[it.uri]) }
+        return albumLinks[id].orEmpty().mapNotNull { byUri[it] }.map { lib.photo(it) }
     }
 
     suspend fun createAlbum(name: String): Long {

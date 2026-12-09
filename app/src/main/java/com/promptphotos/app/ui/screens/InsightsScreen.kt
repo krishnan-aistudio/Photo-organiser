@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
+import com.promptphotos.app.Tabs
+import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.plural
@@ -52,7 +54,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun InsightsTab(vm: AppViewModel) {
+fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
     val a = vm.analysis
     val b = a.breakdown
     val d = vm.device
@@ -70,8 +72,9 @@ fun InsightsTab(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text("Storage Analysis", fontWeight = FontWeight.Bold) },
+            if (asScreen) BackTopBar("Storage Insights", { vm.pop() })
+            else TopAppBar(
+                title = { Text("Storage Insights", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -125,29 +128,26 @@ fun InsightsTab(vm: AppViewModel) {
                 }
             }
 
-            // Potential clean-up, without over-promising: only identical copies are certain.
-            item {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.GreenSoft)
-                        .clickable { vm.tab = 2 }.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconBadge(Icons.Filled.CleaningServices, Brand.Green, 44.dp)
-                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            // Storage by type. These overlap (a screenshot can also be a document), so they are not added up.
+            vm.storage?.let { r ->
+                item { SectionTitle("Storage by type") }
+                item {
+                    AppCard {
+                        LegendRow(Brand.ChartPhotos, "Photos", formatBytes(r.photoBytes))
+                        LegendRow(Brand.ChartVideos, "Videos", formatBytes(r.videoBytes))
+                        LegendRow(Brand.ChartShots, "Screenshots", formatBytes(r.screenshotBytes))
+                        LegendRow(Brand.Purple, "Duplicate copies (extra)", formatBytes(r.duplicateBytes))
+                        LegendRow(Brand.Blue, "Similar photos (not recommended)", formatBytes(r.similarBytes))
+                        LegendRow(Brand.Amber, "Large files", formatBytes(r.largeBytes))
+                        LegendRow(Brand.Cyan, "Documents & receipts", formatBytes(r.documentBytes))
                         Text(
-                            if (a.exactBytes > 0) "You can free ${formatBytes(a.exactBytes)} safely"
-                            else "No identical copies to remove",
-                            fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                        )
-                        Text(
-                            "by removing extra identical copies" +
-                                if (a.similarBytes + a.blurredBytes > 0) ", and up to ${formatBytes(a.similarBytes + a.blurredBytes)} more if you review similar and blurred photos." else ".",
-                            fontSize = 13.sp,
+                            "These groups overlap, so they don't add up to a total.",
+                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                         )
                     }
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Open Clean Up", tint = Brand.Green)
                 }
             }
+            item { RecommendationsCard(vm, vm.storage) }
 
             item { SectionTitle("Scan history") }
             if (vm.scanHistory.isEmpty()) {
