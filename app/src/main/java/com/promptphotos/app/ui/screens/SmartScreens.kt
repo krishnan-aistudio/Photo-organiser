@@ -173,8 +173,8 @@ fun OrganisationCard(vm: AppViewModel) {
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatPill("%,d".format(s.screenshots), "Screenshots", Modifier.weight(1f))
-                StatPill("%,d".format(s.documents), "Documents", Modifier.weight(1f))
+                StatPill("%,d".format(s.screenshots), "Screens", Modifier.weight(1f))
+                StatPill("%,d".format(s.documents), "Docs", Modifier.weight(1f))
                 StatPill("%,d".format(s.byCategory[Category.PEOPLE] ?: 0), "People", Modifier.weight(1f))
             }
         }

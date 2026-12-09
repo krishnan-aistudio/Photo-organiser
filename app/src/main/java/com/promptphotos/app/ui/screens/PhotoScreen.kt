@@ -44,6 +44,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
+import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.Exposure
 import com.promptphotos.app.domain.ImageQuality
 import com.promptphotos.app.domain.Sharpness
@@ -102,13 +103,15 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 if (p.media.isVideo && p.media.durationMs > 0) Text("Length ${formatDuration(p.media.durationMs)}")
                 Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(p.media.dateTaken)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Folder: ${p.media.folderLabel}/", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                p.quality?.let { q ->
+                // Pages and screenshots are meant to be bright and flat, so a photo-quality score would mislead.
+                val textual = p.inCategory(Category.DOCUMENTS) || p.inCategory(Category.RECEIPTS) || p.inCategory(Category.SCREENSHOTS)
+                p.quality?.takeUnless { textual }?.let { q ->
                     Text(
                         "Quality estimate ${q.score}/100 · ${q.sharpness?.label ?: "sharpness not measured"}" + (q.exposure?.let { " · ${it.label.lowercase()}" } ?: ""),
                         color = if (q.sharpness == Sharpness.CLEAR && q.exposure != Exposure.DARK && q.exposure != Exposure.BRIGHT) Brand.Green else Brand.Amber,
                         fontSize = 14.sp,
                     )
-                } ?: ImageQuality.classify(p.info?.sharpness)?.let { s ->
+                } ?: ImageQuality.classify(p.info?.sharpness)?.takeUnless { textual }?.let { s ->
                     Text("Sharpness (estimate): ${s.label}", color = if (s.label == "Clear") Brand.Green else Brand.Amber, fontSize = 14.sp)
                 }
                 if (p.media.isFavorite) Text("Favourite in your gallery app", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

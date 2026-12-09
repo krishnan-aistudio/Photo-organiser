@@ -37,6 +37,7 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           # Keep the app installed after the tests so the UI screenshots can be pulled, then fail if tests failed.
           script: |
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch /tmp/tests-failed

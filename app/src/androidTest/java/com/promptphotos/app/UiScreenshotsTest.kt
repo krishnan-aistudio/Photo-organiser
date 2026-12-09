@@ -5,10 +5,14 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -104,6 +108,22 @@ class UiScreenshotsTest {
             shot("09_photo_receipt_details")
             rule.onNodeWithTag("reviewDoc").performClick()
             shot("10_review_receipt")
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+
+            tab(Tabs.HOME)
+            rule.onNodeWithText("Smart Organisation").performClick()
+            rule.onNodeWithTag("orgStatus").assertExists()
+            shot("11_organisation")
+            androidx.test.espresso.Espresso.pressBack()
+            rule.onNodeWithText("Storage insights").performClick()
+            shot("12_storage_insights")
+            androidx.test.espresso.Espresso.pressBack()
+
+            tab(Tabs.ALBUMS)
+            // The albums list is lazy: scroll the list itself until the section is composed.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
+            shot("13_albums_documents")
         }
     }
 }
