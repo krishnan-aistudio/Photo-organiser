@@ -431,7 +431,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.model = mdl; model = prefs.model
     }
 
-    fun setAutoOrganise(v: Boolean) {
+    fun updateAutoOrganise(v: Boolean) {
         autoOrganise = v; prefs.autoOrganise = v
         ScanScheduler.watchNewMedia(getApplication(), v)
     }

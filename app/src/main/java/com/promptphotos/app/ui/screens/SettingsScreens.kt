@@ -120,7 +120,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                     "Organise new photos automatically",
                     "When a photo is taken or saved, sort it in the background (after your first scan). Runs on this phone only.",
                     vm.autoOrganise,
-                ) { vm.setAutoOrganise(it) }
+                ) { vm.updateAutoOrganise(it) }
                 LinkRow("Organisation status", "Scanned, categorised and pending photos; clear or redo the results") { vm.push(Route.Organisation) }
             }
 
