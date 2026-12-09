@@ -4,6 +4,9 @@ name: Instrumented tests (emulator)
 # Start it by hand from the Actions tab; it takes 15-25 minutes.
 on:
   workflow_dispatch:
+  # Also runs for the smart-organisation branch while it is in review.
+  push:
+    branches: [smart-organisation]
 
 jobs:
   emulator:
