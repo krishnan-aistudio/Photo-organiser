@@ -113,7 +113,9 @@ class Library private constructor(ctx: Context) {
     /** True if categories and document details must be worked out (no image is read). */
     fun needsSmart(m: MediaItem): Boolean = IndexPolicy.needsSmart(state(rows[m.uri]), m)
 
-    fun needsDeepText(m: MediaItem): Boolean = IndexPolicy.needsDeepText(state(rows[m.uri]), m, infos[m.uri]?.text.orEmpty())
+    fun needsDeepText(m: MediaItem): Boolean = IndexPolicy.needsDeepText(
+        state(rows[m.uri]), m, infos[m.uri]?.text.orEmpty(), infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first },
+    )
 
     fun putIndex(m: MediaItem, info: IndexInfo) {
         val old = rows[m.uri]

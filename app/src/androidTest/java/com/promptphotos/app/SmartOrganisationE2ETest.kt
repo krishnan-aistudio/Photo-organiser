@@ -57,7 +57,7 @@ class SmartOrganisationE2ETest {
 
         // The receipt: OCR found the text and the totals.
         val receipt = photos.getValue("receipt")
-        assertTrue(receipt.info!!.text, receipt.info.text.contains("Grand Total", ignoreCase = true))
+        assertTrue("receipt text: " + receipt.info!!.text.replace("\n", " | "), receipt.info.text.contains("Grand Total", ignoreCase = true))
         assertTrue(receipt.inCategory(Category.RECEIPTS))
         assertTrue(receipt.docType == DocType.INVOICE || receipt.docType == DocType.RECEIPT)
         assertEquals("567.00", receipt.doc?.amount)
@@ -66,11 +66,11 @@ class SmartOrganisationE2ETest {
         // The screenshot: found from its name and folder, sorted as a payment by its text.
         val pay = photos.getValue("payment")
         assertTrue(pay.inCategory(Category.SCREENSHOTS))
-        assertEquals(ScreenshotType.PAYMENT, pay.screenshotType)
+        assertEquals("screenshot text: " + pay.info?.text?.replace("\n", " | "), ScreenshotType.PAYMENT, pay.screenshotType)
 
         // The ticket: a travel document.
         val ticket = photos.getValue("ticket")
-        assertEquals(DocCollection.TICKETS, ticket.docType?.collection)
+        assertEquals("ticket text: " + ticket.info?.text?.replace("\n", " | "), DocCollection.TICKETS, ticket.docType?.collection)
 
         // The plain picture: has quality measurements and is not a document.
         val photo = photos.getValue("photo")

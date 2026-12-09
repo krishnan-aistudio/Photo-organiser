@@ -95,8 +95,11 @@ class StorageAndPolicyTest {
 
     @Test fun deepTextOnlyForScreenshotsAndTextAndOnlyOnce() {
         assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(1, path = "Pictures/Screenshots/"), ""))
-        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(2), "x".repeat(IndexPolicy.DEEP_TEXT_MIN_CHARS)))
-        assertFalse(IndexPolicy.needsDeepText(state(), Fx.media(3), "a few words"))
+        // Even a few garbled letters from the small thumbnail are worth a larger read.
+        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(2), "4MM PHIILL"))
+        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(4), "", labels = listOf("Paper")))
+        assertFalse(IndexPolicy.needsDeepText(state(), Fx.media(3), ""))
+        assertFalse(IndexPolicy.needsDeepText(state(), Fx.media(3), "i -"))
         assertFalse(IndexPolicy.needsDeepText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), ""))
     }
 
