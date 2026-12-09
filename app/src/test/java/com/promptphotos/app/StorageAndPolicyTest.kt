@@ -1,0 +1,131 @@
+package com.promptphotos.app
+
+import com.promptphotos.app.domain.Analysis
+import com.promptphotos.app.domain.BestPhoto
+import com.promptphotos.app.domain.Categoriser
+import com.promptphotos.app.domain.Detection
+import com.promptphotos.app.domain.Exposure
+import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.IndexInfo
+import com.promptphotos.app.domain.IndexPolicy
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.QualityScore
+import com.promptphotos.app.domain.StorageInsights
+import com.promptphotos.app.domain.StoredState
+import com.promptphotos.app.domain.brightness
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class StorageAndPolicyTest {
+    private val MB = 1024L * 1024
+    private val DAY = 24 * 60 * 60 * 1000L
+
+    // ---------------------------------------------------------------- storage
+
+    @Test fun recoverableStorageCountsEachFileOnce() {
+        val now = 1_800_000_000_000L
+        // Two old screenshots that are exact copies: one is in two suggestions but counted once.
+        val shotA = Photo(Fx.media(1, size = 2 * MB, path = "Pictures/Screenshots/", date = now - 200 * DAY), IndexInfo(emptyList(), "", 1, 0L, 10.0))
+        val shotB = Photo(Fx.media(2, size = 2 * MB, path = "Pictures/Screenshots/", date = now - 201 * DAY), IndexInfo(emptyList(), "", 1, 0L, 10.0))
+        val video = Photo(Fx.media(3, size = 200 * MB, mime = "video/mp4", date = now), null)
+        val blurry = Photo(Fx.media(4, size = 3 * MB, date = now), IndexInfo(emptyList(), "", 1, 0L, 10.0))
+        val photos = listOf(shotA, shotB, video, blurry)
+        val sha = mapOf(shotA.media.uri to "same", shotB.media.uri to "same")
+        val a = Analysis.compute(photos, { sha[it.uri] }, 100 * MB)
+        val r = StorageInsights.compute(photos, a, 100 * MB, now)
+
+        val byKey = r.recommendations.associateBy { it.key }
+        assertEquals(1, byKey.getValue("duplicates").count)
+        assertEquals(2, byKey.getValue("old_screenshots").count)
+        assertEquals(1, byKey.getValue("blurry").count) // screenshots are never judged on sharpness
+        assertEquals(1, byKey.getValue("large_videos").count)
+        // Sum of the suggestions would be 2 + 4 + 3 + 200 MB; the union is 2 + 2 + 3 + 200 MB.
+        assertEquals(207 * MB, r.recoverableBytes)
+        assertEquals(4, r.recoverableCount)
+        assertEquals(4 * MB, r.screenshotBytes)
+        assertEquals(2 * MB, r.duplicateBytes)
+    }
+
+    @Test fun noSuggestionsMeansNothingRecoverable() {
+        val p = Photo(Fx.media(1), null)
+        val r = StorageInsights.compute(listOf(p), Analysis.compute(listOf(p), { null }, 100 * MB), 100 * MB)
+        assertTrue(r.recommendations.isEmpty())
+        assertEquals(0L, r.recoverableBytes)
+    }
+
+    // ---------------------------------------------------------------- incremental scanning
+
+    private fun state(
+        indexed: Long = 5, modified: Long = 1_700_000_001, fp: Boolean = true, sharp: Boolean = true, bright: Boolean = true,
+        algo: Int = Detection.ALGORITHM_VERSION, smart: Int = Categoriser.VERSION, deep: Long = 0,
+    ) = StoredState(indexed, modified, fp, sharp, bright, algo, smart, deep)
+
+    @Test fun newItemsAreProcessedOnce() {
+        val m = Fx.media(1) // dateModified = 1_700_000_001
+        assertTrue(IndexPolicy.needsIndex(null, m))
+        assertTrue(IndexPolicy.needsFullIndex(null, m))
+        // After processing, nothing is done again.
+        assertFalse(IndexPolicy.needsIndex(state(), m))
+        assertFalse(IndexPolicy.needsSmart(state(), m))
+    }
+
+    @Test fun changedFilesAreProcessedAgain() {
+        val m = Fx.media(1)
+        val s = state(modified = 1_600_000_000)
+        assertTrue(IndexPolicy.needsIndex(s, m))
+        assertTrue(IndexPolicy.needsFullIndex(s, m))
+        assertFalse(IndexPolicy.needsSmart(s, m)) // waits for the fresh analysis first
+    }
+
+    @Test fun olderMethodsOnlyRedoTheMissingPart() {
+        val m = Fx.media(1)
+        val old = state(bright = false, algo = 2)
+        assertTrue(IndexPolicy.needsIndex(old, m))
+        assertFalse(IndexPolicy.needsFullIndex(old, m)) // labels and text are kept
+        assertTrue(IndexPolicy.needsSmart(state(smart = 0), m))
+    }
+
+    @Test fun videosDoNotNeedPhotoFingerprints() {
+        val v = Fx.media(1, mime = "video/mp4")
+        assertFalse(IndexPolicy.needsIndex(state(fp = false, sharp = false, bright = false), v))
+        assertFalse(IndexPolicy.needsDeepText(state(), v, "x".repeat(100)))
+    }
+
+    @Test fun deepTextOnlyForScreenshotsAndTextAndOnlyOnce() {
+        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(1, path = "Pictures/Screenshots/"), ""))
+        // Even a few garbled letters from the small thumbnail are worth a larger read.
+        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(2), "4MM PHIILL"))
+        assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(4), "", labels = listOf("Paper")))
+        assertFalse(IndexPolicy.needsDeepText(state(), Fx.media(3), ""))
+        assertFalse(IndexPolicy.needsDeepText(state(), Fx.media(3), "i -"))
+        assertFalse(IndexPolicy.needsDeepText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), ""))
+    }
+
+    // ---------------------------------------------------------------- quality
+
+    @Test fun brightnessAndExposure() {
+        val (mean, clipped) = ImageQuality.brightness(intArrayOf(0, 0, 255, 255))
+        assertEquals(127.5, mean, 0.01); assertEquals(1.0, clipped, 0.001)
+        assertEquals(Exposure.DARK, QualityScore.exposure(30.0, 0.0))
+        assertEquals(Exposure.BRIGHT, QualityScore.exposure(230.0, 0.0))
+        assertEquals(Exposure.GOOD, QualityScore.exposure(120.0, 0.05))
+        assertEquals(Exposure.BRIGHT, QualityScore.exposure(170.0, 0.4))
+    }
+
+    @Test fun scoreRewardsSharpWellExposedPhotos() {
+        val good = QualityScore.score(QualityScore.sharpnessPart(900.0), QualityScore.exposurePart(125.0, 0.01), QualityScore.resolutionPart(12_000_000))
+        val bad = QualityScore.score(QualityScore.sharpnessPart(30.0), QualityScore.exposurePart(25.0, 0.5), QualityScore.resolutionPart(1_000_000))
+        assertTrue(good >= 90); assertTrue(bad <= 20)
+    }
+
+    @Test fun bestPhotoReasonExplainsTheChoice() {
+        val sharpBright = Photo(Fx.media(1), IndexInfo(emptyList(), "", 1, 0L, 900.0, 128.0, 0.01))
+        val blurDark = Photo(Fx.media(2), IndexInfo(emptyList(), "", 1, 0L, 200.0, 45.0, 0.3))
+        val (keep, why) = Detection.bestShot(listOf(blurDark, sharpBright))
+        assertEquals(sharpBright, keep)
+        assertEquals("Recommended because this photo is sharper and better exposed.", why)
+        assertEquals("The only photo in the group.", BestPhoto.reason(keep, emptyList()))
+    }
+}

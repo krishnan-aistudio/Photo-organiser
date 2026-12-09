@@ -1,5 +1,6 @@
 package com.promptphotos.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -39,6 +40,68 @@ data class MediaItemEntity(
     /** 0 = never analysed. */
     val indexedAt: Long = 0L,
     val algorithmVersion: Int = 0,
+    // ---- added in database version 2
+    /** When MediaStore says the file was added, in ms. */
+    @ColumnInfo(defaultValue = "0") val dateAdded: Long = 0L,
+    /** Average brightness 0–255 of the analysed thumbnail. */
+    val brightness: Double? = null,
+    /** Share of nearly black/white pixels (exposure). */
+    val clipped: Double? = null,
+    /** 0–100 quality estimate (sharpness, exposure, resolution). */
+    val qualityScore: Int? = null,
+    @ColumnInfo(defaultValue = "0") val isScreenshot: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isDocument: Boolean = false,
+    /** Categoriser.VERSION used for the saved categories; 0 = not categorised yet. */
+    @ColumnInfo(defaultValue = "0") val smartVersion: Int = 0,
+    /** When the larger-size text read ran; 0 = never. */
+    @ColumnInfo(defaultValue = "0") val deepTextAt: Long = 0L,
+)
+
+/**
+ * A category of one item, with the confidence and where it came from
+ * (0 = automatic, 1 = added by the user, 2 = removed by the user).
+ * Category keys are the fixed `Category.key` values in the code.
+ */
+@Entity(
+    tableName = "media_category",
+    primaryKeys = ["mediaUri", "categoryKey"],
+    indices = [Index("categoryKey")],
+)
+data class MediaCategoryEntity(
+    val mediaUri: String,
+    val categoryKey: String,
+    val confidence: Float,
+    val source: Int,
+    val updatedAt: Long,
+)
+
+/** Details read from a document or screenshot by OCR, and any corrections the user made. */
+@Entity(tableName = "doc_info")
+data class DocInfoEntity(
+    @PrimaryKey val mediaUri: String,
+    val docType: String? = null,
+    val screenshotType: String? = null,
+    val merchant: String? = null,
+    val docDate: Long? = null,
+    val amount: String? = null,
+    val currency: String? = null,
+    val reference: String? = null,
+    @ColumnInfo(defaultValue = "0") val userEdited: Boolean = false,
+    val updatedAt: Long,
+)
+
+/** Photos opened in this app, for "Recently viewed". Views in other apps can't be seen. */
+@Entity(tableName = "view_history", indices = [Index("viewedAt")])
+data class ViewEntity(
+    @PrimaryKey val mediaUri: String,
+    val viewedAt: Long,
+)
+
+/** Favourites marked in this app. */
+@Entity(tableName = "favourite")
+data class FavouriteEntity(
+    @PrimaryKey val mediaUri: String,
+    val addedAt: Long,
 )
 
 @Entity(tableName = "album")

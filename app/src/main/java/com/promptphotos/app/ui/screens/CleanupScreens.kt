@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Screenshot
@@ -121,6 +122,13 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
         ) {
             item { AccessBanner(vm, access) }
             item { ScanCard(vm) }
+            item {
+                CategoryRow(
+                    Icons.Filled.PieChart, Brand.Green, "Storage insights",
+                    "What uses space, and how much the suggestions could free",
+                    vm.storage?.let { if (it.recoverableBytes > 0) "up to " + formatBytes(it.recoverableBytes) else "" } ?: "",
+                ) { vm.push(Route.Insights) }
+            }
             item {
                 CategoryRow(
                     Icons.Filled.ContentCopy, Brand.Purple, "Duplicate photos",
@@ -276,7 +284,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        Text("Suggested keep: ${g.keepReason.lowercase()}", fontSize = 12.sp, color = Brand.Green)
+        Text(if (g.exact) "Suggested keep: ${g.keepReason.lowercase()}" else g.keepReason, fontSize = 12.sp, color = Brand.Green)
         if (allSelected) {
             Text("Every item in this group is selected — none would be kept.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
@@ -316,6 +324,12 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
                     val sim = if (p.info?.dhash != null && g.keep.info?.dhash != null)
                         " · ${(Detection.similarity(p.info.dhash, g.keep.info.dhash) * 100).toInt()}% like the suggested keep" else ""
                     Text("Sharpness: ${sharp?.label ?: "not measured"}$sim", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    p.quality?.let { q ->
+                        Text(
+                            "Quality ${q.score}/100" + (q.exposure?.let { " · ${it.label.lowercase()}" } ?: ""),
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = {
                             vm.deselect(listOf(p.media.uri))

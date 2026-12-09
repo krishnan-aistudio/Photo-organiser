@@ -6,8 +6,16 @@ import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.work.ScanScheduler
 
 class App : Application(), ImageLoaderFactory {
+    override fun onCreate() {
+        super.onCreate()
+        // Notice new photos even when the app is closed (only acts after the first scan).
+        ScanScheduler.watchNewMedia(this, Prefs(this).autoOrganise)
+    }
+
     /** Thumbnails are small (sized per tile) and cached in a bounded memory and disk cache. */
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)

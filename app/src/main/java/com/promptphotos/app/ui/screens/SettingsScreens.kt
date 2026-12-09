@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
 
@@ -36,6 +36,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,14 +89,19 @@ private fun LinkRow(title: String, sub: String? = null, onClick: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
     val ctx = LocalContext.current
     var key by remember { mutableStateOf(vm.apiKey) }
     var model by remember { mutableStateOf(vm.model) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar("Settings", { vm.pop() }) },
+        topBar = {
+            if (asTab) TopAppBar(
+                title = { Text("Settings", fontWeight = FontWeight.Bold) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            ) else BackTopBar("Settings", { vm.pop() })
+        },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
@@ -106,6 +113,15 @@ fun SettingsScreen(vm: AppViewModel) {
                         FilterChip(vm.theme == v, { vm.setThemeMode(v) }, { Text(t) })
                     }
                 }
+            }
+
+            SettingsSection("Smart organisation") {
+                SwitchRow(
+                    "Organise new photos automatically",
+                    "When a photo is taken or saved, sort it in the background (after your first scan). Runs on this phone only.",
+                    vm.autoOrganise,
+                ) { vm.updateAutoOrganise(it) }
+                LinkRow("Organisation status", "Scanned, categorised and pending photos; clear or redo the results") { vm.push(Route.Organisation) }
             }
 
             SettingsSection("Scan preferences") {
@@ -159,6 +175,12 @@ fun SettingsScreen(vm: AppViewModel) {
             }
 
             SettingsSection("Privacy") {
+                Text(
+                    "Labels, text in pictures (OCR), categories and document details are worked out on this phone with Google ML Kit " +
+                        "and kept in the app's private storage. Photos are never uploaded.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinkRow("Clear or redo smart data", "Remove labels, text and categories, or sort photos again") { vm.push(Route.Organisation) }
                 LinkRow("Privacy policy", "What the app reads, what stays on your phone, and ads") { vm.push(Route.Privacy) }
                 LinkRow("Photo access", "Change or revoke access in Android settings") { ctx.openAppSettings() }
                 if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) {

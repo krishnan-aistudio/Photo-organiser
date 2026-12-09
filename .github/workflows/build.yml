@@ -33,6 +33,27 @@ jobs:
       - name: Build release APKs
         run: gradle assembleRelease --stacktrace
 
+      - name: Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas/
+          if-no-files-found: ignore
+
+      # Room writes app/schemas/<db>/<version>.json at build time. If it differs from what is
+      # committed, publish it to a helper branch so it can be copied in and reviewed.
+      - name: Publish changed Room schema
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain app/schemas)" ]; then echo "Schema unchanged"; exit 0; fi
+          mkdir -p /tmp/schemas && cp -r app/schemas/. /tmp/schemas/ && cd /tmp/schemas
+          git init -q && git checkout -q -b room-schemas
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Room schemas from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD
+
       - name: Test report
         if: always()
         uses: actions/upload-artifact@v4

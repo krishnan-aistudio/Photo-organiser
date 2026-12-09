@@ -23,11 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.BlurOn
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -49,7 +45,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.promptphotos.app.AlbumRef
 import com.promptphotos.app.AppViewModel
+import com.promptphotos.app.Tabs
+import com.promptphotos.app.domain.SmartAlbums
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.data.db.ScanHistoryEntity
@@ -60,7 +59,6 @@ import com.promptphotos.app.ui.AccessActions
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.AppLogo
 import com.promptphotos.app.ui.components.Banner
-import com.promptphotos.app.ui.components.CategoryTile
 import com.promptphotos.app.ui.components.SectionTitle
 import com.promptphotos.app.ui.components.StatPill
 import com.promptphotos.app.ui.components.StorageRing
@@ -85,7 +83,7 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
                         Text("Organiser", fontWeight = FontWeight.ExtraBold, color = Brand.Blue)
                     }
                 },
-                actions = { IconButton(onClick = { vm.push(Route.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = "Settings") } },
+                actions = { IconButton(onClick = { vm.push(Route.Insights) }) { Icon(Icons.Filled.PieChart, contentDescription = "Storage insights") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -126,16 +124,44 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
                             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                         )
                     }
+                    TextButton(onClick = { vm.push(Route.Insights) }, modifier = Modifier.padding(top = 2.dp)) { Text("Storage insights") }
                 }
             }
 
-            item { ScanCard(vm) }
+            // Smart organisation
+            item { OrganisationCard(vm) }
+
+            // Smart albums
+            item {
+                SectionTitle("Smart Albums") {
+                    TextButton(onClick = { vm.tab = Tabs.ALBUMS }) { Text("See all") }
+                }
+            }
+            item {
+                val shown = remember(vm.smartAlbums) {
+                    HOME_ALBUMS.mapNotNull { k -> SmartAlbums.byKey(k)?.let { it to vm.smartItems(k) } }.filter { it.second.isNotEmpty() }
+                }
+                if (shown.isEmpty()) {
+                    Text(
+                        if (vm.loading) "Reading your library…" else "Albums appear here as photos are organised.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp,
+                    )
+                } else {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(shown, key = { it.first.key }) { (sa, list) ->
+                            AlbumTile(sa.name, list.size, list.firstOrNull(), Modifier.width(150.dp), list.sumOf { it.media.size }) {
+                                vm.push(Route.AlbumDetail(AlbumRef.Smart(sa.key)))
+                            }
+                        }
+                    }
+                }
+            }
 
             // Clean Up Now
             item {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.heroGradient)
-                        .clickable { vm.tab = 2 }.padding(18.dp),
+                        .clickable { vm.tab = Tabs.CLEAN }.padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -152,40 +178,10 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
                 }
             }
 
-            // Quick access
+            // Recent photos
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CategoryTile(
-                            Icons.Filled.ContentCopy, Brand.Purple, "Duplicate photos",
-                            plural(a.exactFiles, "extra copy", "extra copies"), "(${formatBytes(a.exactBytes)})",
-                            Modifier.weight(1f),
-                        ) { vm.openCleanup(Route.Duplicates) }
-                        CategoryTile(
-                            Icons.Filled.Collections, Brand.Blue, "Similar photos",
-                            plural(a.similarFiles, "file"), "in ${plural(a.similar.size, "group")}",
-                            Modifier.weight(1f),
-                        ) { vm.openCleanup(Route.Similar) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CategoryTile(
-                            Icons.Filled.InsertDriveFile, Brand.Amber, "Large files",
-                            plural(a.large.size, "file"), "(${formatBytes(a.largeBytes)})",
-                            Modifier.weight(1f),
-                        ) { vm.openCleanup(Route.LargeFiles) }
-                        CategoryTile(
-                            Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred photos",
-                            plural(a.blurred.size, "file"), "+ ${a.lowSharpness.size} low sharpness",
-                            Modifier.weight(1f),
-                        ) { vm.openCleanup(Route.Blurred) }
-                    }
-                }
-            }
-
-            // Recently scanned
-            item {
-                SectionTitle("Recently added") {
-                    TextButton(onClick = { vm.tab = 1 }) { Text("Albums") }
+                SectionTitle("Recent photos") {
+                    TextButton(onClick = { vm.push(Route.AlbumDetail(AlbumRef.Smart("recent"))) }) { Text("Recently added") }
                 }
             }
             item {
@@ -202,10 +198,17 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
                     }
                 }
             }
+            // Cleanup recommendations, then the scan status.
+            item { RecommendationsCard(vm, vm.storage) }
+            item { SectionTitle("Scan status") }
+            item { ScanCard(vm) }
             item { BannerAd(Modifier.padding(top = 4.dp)) }
         }
     }
 }
+
+/** Smart albums shown on Home, in this order, when they have something in them. */
+private val HOME_ALBUMS = listOf("recent", "screenshots", "documents", "receipts", "family", "travel", "food", "favourites", "best", "videos")
 
 /** Shown when access is missing or limited to selected photos. */
 @Composable
@@ -239,6 +242,7 @@ fun ScanCard(vm: AppViewModel) {
             val stage = when (vm.scanStage) {
                 1 -> "Checking for identical copies"
                 2 -> "Analysing photos"
+                3 -> "Organising: categories, screenshots and documents"
                 else -> "Getting ready"
             }
             Text(stage, fontWeight = FontWeight.Bold)
@@ -269,7 +273,7 @@ fun ScanCard(vm: AppViewModel) {
                         a.pendingHash > 0 || a.pendingScan > 0 ->
                             "${a.pendingScan + a.pendingHash} items still to check. Scan to finish."
                         last?.status == "INTERRUPTED" || last?.status == "CANCELLED" -> "The last scan stopped early. Scan again to resume."
-                        last == null -> "Scan to find copies, similar and blurred photos."
+                        last == null -> "Scan to organise your photos and find copies, similar and blurred photos."
                         else -> "Up to date."
                     }
                     Text(note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

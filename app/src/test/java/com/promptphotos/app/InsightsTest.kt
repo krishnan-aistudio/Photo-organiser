@@ -1,6 +1,7 @@
 package com.promptphotos.app
 
 import com.promptphotos.app.data.LabelCodec
+import com.promptphotos.app.domain.AlbumContext
 import com.promptphotos.app.domain.Analysis
 import com.promptphotos.app.domain.DeleteGuard
 import com.promptphotos.app.domain.DeviceStorage
@@ -81,13 +82,13 @@ class InsightsTest {
         val shot = Fx.photo(Fx.media(3, path = "Pictures/Screenshots/"))
         val video = Fx.photo(Fx.media(4, mime = "video/mp4"))
         val doc = Fx.photo(Fx.media(5), text = "x".repeat(200))
-        fun inAlbum(key: String) = listOf(food, dog, shot, video, doc).filter(SmartAlbums.byKey(key)!!.matches)
+        fun inAlbum(key: String) = SmartAlbums.byKey(key)!!.build(listOf(food, dog, shot, video, doc), AlbumContext())
         assertEquals(listOf(food), inAlbum("food"))
         assertEquals(listOf(dog), inAlbum("pets"))
         assertEquals(listOf(shot), inAlbum("screenshots"))
         assertEquals(listOf(video), inAlbum("videos"))
         assertEquals(listOf(doc), inAlbum("documents"))
-        assertTrue(inAlbum("people").isEmpty())
+        assertTrue(inAlbum("family").isEmpty())
     }
 
     @Test fun scopeFiltersFoldersAndVideos() {

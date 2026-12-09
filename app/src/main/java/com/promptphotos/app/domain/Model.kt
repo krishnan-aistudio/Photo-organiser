@@ -19,6 +19,10 @@ data class MediaItem(
     val dateModified: Long = 0L,
     /** Video length in milliseconds; 0 for photos. */
     val durationMs: Long = 0L,
+    /** When the file was added to the phone's library, in milliseconds (0 if unknown). */
+    val dateAdded: Long = 0L,
+    /** Marked as a favourite in the phone's gallery (Android 11+). Read-only here. */
+    val isFavorite: Boolean = false,
 ) {
     val isVideo: Boolean get() = mime.startsWith("video/")
     val isScreenshot: Boolean
@@ -38,9 +42,42 @@ data class IndexInfo(
     val dhash: Long? = null,
     /** Laplacian variance of a 360 px grey copy. Higher = sharper. Null for videos or old scans. */
     val sharpness: Double? = null,
+    /** Average brightness 0–255 of the same grey copy. Null for videos or old scans. */
+    val brightness: Double? = null,
+    /** Share of pixels that are nearly black or nearly white (0–1): lost detail from bad exposure. */
+    val clipped: Double? = null,
 )
 
-data class Photo(val media: MediaItem, val info: IndexInfo?) {
+/**
+ * One item with what the scan found. [stored] are the categories saved in the database
+ * (automatic and manual); when they aren't there yet, they are worked out on the fly from
+ * the labels so screens never wait for the database.
+ */
+data class Photo(
+    val media: MediaItem,
+    val info: IndexInfo?,
+    val stored: List<CategoryHit>? = null,
+    val doc: DocInfo? = null,
+) {
+    /** The categories to show, with confidence. Guesses below [Categoriser.SHOW_AT] are left out. */
+    val categories: List<CategoryHit> by lazy {
+        Categoriser.effective(stored ?: Categoriser.categorise(media, info, doc))
+    }
+
+    fun inCategory(c: Category): Boolean = categories.any { it.category == c }
+
+    val quality: QualityReport? by lazy { ImageQuality.report(media, info) }
+
+    /** Document type: as saved by the scan (or corrected by the user), else worked out from the text. */
+    val docType: DocType? by lazy {
+        doc?.type ?: info?.text?.takeIf { !media.isVideo && it.length >= DocumentIntel.MIN_DOC_TEXT / 2 }?.let { DocumentIntel.classify(it) }
+    }
+
+    /** For screenshots: what it shows (payment, chat…), saved by the scan or worked out from the text. */
+    val screenshotType: ScreenshotType? by lazy {
+        doc?.screenshotType ?: if (inCategory(Category.SCREENSHOTS)) ScreenshotIntel.classify(media, info?.text.orEmpty()) else null
+    }
+
     val kind: String
         get() = when {
             media.isVideo -> "video"

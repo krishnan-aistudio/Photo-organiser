@@ -372,7 +372,10 @@ fun StatPill(value: String, label: String, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1)
-        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        Text(
+            label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            softWrap = false, overflow = TextOverflow.Clip,
+        )
     }
 }
 

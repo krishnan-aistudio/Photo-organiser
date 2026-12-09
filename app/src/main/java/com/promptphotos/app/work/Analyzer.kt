@@ -3,6 +3,7 @@ package com.promptphotos.app.work
 import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.Uri
 import android.util.Size
 import com.google.mlkit.vision.common.InputImage
@@ -14,6 +15,7 @@ import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.ImageQuality
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.brightness
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 
@@ -38,13 +40,19 @@ class Analyzer(ctx: Context) {
                 labeler.process(image).await().map { it.text to it.confidence }
             } catch (_: Exception) { emptyList() }
             val text = if (item.isVideo) "" else try {
-                textRecognizer.process(image).await().text.replace(Regex("\\s+"), " ").trim().take(400)
+                cleanText(textRecognizer.process(image).await().text)
             } catch (_: Exception) { "" }
-            IndexInfo(
-                labels, text, System.currentTimeMillis(),
-                dhash = if (item.isVideo) null else dHash(bmp),
-                sharpness = if (item.isVideo) null else sharpness(bmp),
-            )
+            if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
+            else {
+                val grey = grey(bmp)
+                val (bright, clipped) = ImageQuality.brightness(grey.first)
+                IndexInfo(
+                    labels, text, System.currentTimeMillis(),
+                    dhash = dHash(bmp),
+                    sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third),
+                    brightness = bright, clipped = clipped,
+                )
+            }
         } finally {
             bmp.recycle()
         }
@@ -54,7 +62,42 @@ class Analyzer(ctx: Context) {
     fun addFingerprints(item: MediaItem, old: IndexInfo): IndexInfo? {
         if (item.isVideo) return old
         val bmp = loadThumbnail(item) ?: return null
-        return try { old.copy(dhash = dHash(bmp), sharpness = sharpness(bmp)) } finally { bmp.recycle() }
+        return try {
+            val grey = grey(bmp)
+            val (bright, clipped) = ImageQuality.brightness(grey.first)
+            old.copy(dhash = dHash(bmp), sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third), brightness = bright, clipped = clipped)
+        } finally { bmp.recycle() }
+    }
+
+    /**
+     * Reads the text again from a larger copy (about 1600 px on the long side), so the small
+     * print on screenshots, bills and tickets is legible. Still never the full-size photo.
+     * Returns null if the file can't be read.
+     */
+    suspend fun deepText(item: MediaItem): String? {
+        if (item.isVideo) return null
+        val bmp = loadLarge(item) ?: return null
+        return try {
+            cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
+        } catch (_: Exception) {
+            null
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    private fun loadLarge(item: MediaItem): Bitmap? = try {
+        val src = ImageDecoder.createSource(app.contentResolver, Uri.parse(item.uri))
+        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val long = maxOf(info.size.width, info.size.height)
+            if (long > LARGE_EDGE) {
+                val scale = LARGE_EDGE.toFloat() / long
+                decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+            }
+        }
+    } catch (_: Throwable) {
+        null
     }
 
     fun close() {
@@ -70,15 +113,16 @@ class Analyzer(ctx: Context) {
     }
 
     companion object {
-        fun dHash(src: Bitmap): Long {
-            val s = Bitmap.createScaledBitmap(src, 9, 8, true)
-            val px = IntArray(72)
-            s.getPixels(px, 0, 9, 0, 0, 9, 8)
-            if (s !== src) s.recycle()
-            return Detection.dHash(IntArray(72) { Detection.luminance(px[it]) })
-        }
+        const val LARGE_EDGE = 1600
+        /** Text kept per item; enough for a long receipt, small enough to keep in memory. */
+        const val MAX_TEXT = 4000
 
-        fun sharpness(src: Bitmap): Double {
+        /** Keeps line breaks (needed to find a shop's name or a total), tidies spaces, caps the length. */
+        fun cleanText(raw: String): String =
+            raw.lines().map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }.joinToString("\n").take(MAX_TEXT)
+
+        /** A grey copy [SAMPLE_WIDTH] wide, used for sharpness and brightness: (pixels, width, height). */
+        fun grey(src: Bitmap): Triple<IntArray, Int, Int> {
             val w = ImageQuality.SAMPLE_WIDTH
             val h = (src.height * w.toFloat() / src.width).toInt().coerceIn(3, w * 3)
             val s = Bitmap.createScaledBitmap(src, w, h, true)
@@ -86,7 +130,15 @@ class Analyzer(ctx: Context) {
             s.getPixels(px, 0, w, 0, 0, w, h)
             if (s !== src) s.recycle()
             for (i in px.indices) px[i] = Detection.luminance(px[i])
-            return ImageQuality.laplacianVariance(px, w, h)
+            return Triple(px, w, h)
+        }
+
+        fun dHash(src: Bitmap): Long {
+            val s = Bitmap.createScaledBitmap(src, 9, 8, true)
+            val px = IntArray(72)
+            s.getPixels(px, 0, 9, 0, 0, 9, 8)
+            if (s !== src) s.recycle()
+            return Detection.dHash(IntArray(72) { Detection.luminance(px[it]) })
         }
 
         /** Streams the file in 64 KB chunks; never loads it whole. Null if unreadable. */

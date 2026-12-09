@@ -3,6 +3,11 @@ package com.promptphotos.app
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.promptphotos.app.data.Library
+import com.promptphotos.app.data.db.AppDatabase
+import com.promptphotos.app.domain.Categoriser
+import com.promptphotos.app.domain.Category
+import com.promptphotos.app.domain.DocInfo
+import com.promptphotos.app.domain.DocType
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
 import org.junit.After
@@ -22,12 +27,12 @@ class LibraryTest {
     )
 
     /** Only removes this test's own rows, never other scan data. */
-    @After fun tearDown() = lib.forget((1L..3L).map { item(it).uri })
+    @After fun tearDown() = lib.forget((1L..6L).map { item(it).uri })
 
     @Test fun analysedItemsAreSkippedOnResume() {
         val m = item(1)
         assertTrue(lib.needsIndex(m))
-        lib.putIndex(m, IndexInfo(listOf("Dog" to 0.9f), "", 5L, dhash = 7L, sharpness = 200.0))
+        lib.putIndex(m, IndexInfo(listOf("Dog" to 0.9f), "", 5L, dhash = 7L, sharpness = 200.0, brightness = 120.0, clipped = 0.0))
         lib.save()
         assertFalse(lib.needsIndex(m))
         assertEquals(7L, lib[m.uri]?.dhash)
@@ -47,11 +52,59 @@ class LibraryTest {
 
     @Test fun pruneSkippedWhenAccessIsLimited() {
         val m = item(3)
-        lib.putIndex(m, IndexInfo(emptyList(), "", 5L, 1L, 1.0)); lib.save()
+        lib.putIndex(m, IndexInfo(emptyList(), "", 5L, 1L, 1.0, 120.0, 0.0)); lib.save()
         // With only selected photos visible, the rest of the index must survive.
         lib.prune(setOf("content://other"), limitedAccess = true)
         assertFalse(lib.needsIndex(m))
         lib.forget(listOf(m.uri))
         assertTrue(lib.needsIndex(m))
+    }
+
+    @Test fun categoriesAreSavedAndManualChoicesSurviveRescans() {
+        val m = item(4)
+        lib.putIndex(m, IndexInfo(listOf("Dog" to 0.95f), "", 5L, 1L, 300.0, 120.0, 0.0))
+        lib.save()
+        assertTrue(lib.needsSmart(m))
+        lib.putSmart(m, Categoriser.categorise(m, lib[m.uri]), null, Categoriser.VERSION)
+        lib.save()
+        assertFalse(lib.needsSmart(m)) // not processed twice
+        assertTrue(lib.photo(m).inCategory(Category.PETS))
+        val db = AppDatabase.get(InstrumentationRegistry.getInstrumentation().targetContext)
+        assertTrue(db.categories().urisIn(Category.PETS.key, Categoriser.SHOW_AT).contains(m.uri))
+
+        // The user says it isn't a pet and that it is travel.
+        lib.setManualCategory(m.uri, Category.PETS, add = false)
+        lib.setManualCategory(m.uri, Category.TRAVEL, add = true)
+        // A later automatic pass must not undo that.
+        lib.putSmart(m, Categoriser.categorise(m, lib[m.uri]), null, Categoriser.VERSION)
+        lib.save()
+        val p = lib.photo(m)
+        assertFalse(p.inCategory(Category.PETS))
+        assertTrue(p.inCategory(Category.TRAVEL))
+        assertFalse(db.categories().urisIn(Category.PETS.key, Categoriser.SHOW_AT).contains(m.uri))
+        assertTrue(db.categories().urisIn(Category.TRAVEL.key, Categoriser.SHOW_AT).contains(m.uri))
+    }
+
+    @Test fun correctedDocumentDetailsAreNotOverwritten() {
+        val m = item(5)
+        lib.putIndex(m, IndexInfo(emptyList(), "Grand Total 100.00\nTax invoice GSTIN", 5L, 1L, 300.0, 120.0, 0.0))
+        lib.save()
+        lib.putSmart(m, emptyList(), DocInfo(type = DocType.INVOICE, amount = "100.00"), Categoriser.VERSION)
+        lib.save()
+        lib.updateDoc(m.uri, DocInfo(type = DocType.INVOICE, amount = "110.00", merchant = "Corner Shop"))
+        lib.putSmart(m, emptyList(), DocInfo(type = DocType.INVOICE, amount = "100.00"), Categoriser.VERSION)
+        lib.save()
+        assertEquals("110.00", lib.doc(m.uri)?.amount)
+        assertTrue(lib.doc(m.uri)?.userEdited == true)
+    }
+
+    @Test fun editedFilesAreCategorisedAgain() {
+        val m = item(6)
+        lib.putIndex(m, IndexInfo(emptyList(), "", 5L, 1L, 300.0, 120.0, 0.0)); lib.save()
+        lib.putSmart(m, emptyList(), null, Categoriser.VERSION); lib.save()
+        assertFalse(lib.needsSmart(m))
+        val edited = item(6, modified = 300)
+        lib.putIndex(edited, IndexInfo(emptyList(), "", 9L, 1L, 300.0, 120.0, 0.0)); lib.save()
+        assertTrue(lib.needsSmart(edited))
     }
 }

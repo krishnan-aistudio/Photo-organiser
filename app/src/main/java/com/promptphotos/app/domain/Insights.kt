@@ -1,58 +1,5 @@
 package com.promptphotos.app.domain
 
-/**
- * Smart albums built from on-device labels (Google ML Kit) and media metadata.
- * There is no face recognition or location lookup: "People" means photos whose labels
- * suggest people (selfie, smile, crowd…), not recognised individuals.
- */
-data class SmartAlbum(
-    val key: String,
-    val name: String,
-    val description: String,
-    val needsScan: Boolean,
-    val matches: (Photo) -> Boolean,
-)
-
-object SmartAlbums {
-    private fun labels(vararg words: String): (Photo) -> Boolean {
-        val set = words.toSet()
-        return { p -> !p.media.isVideo && p.labelSet(0.6f).any { it in set } }
-    }
-
-    val ALL: List<SmartAlbum> = listOf(
-        SmartAlbum(
-            "people", "People", "Photos labelled selfie, smile, crowd and similar. No face recognition.", true,
-            labels("selfie", "smile", "crowd", "team", "baby", "bride", "child", "person", "people", "dance", "fun", "event", "party"),
-        ),
-        SmartAlbum(
-            "nature", "Nature", "Plants, flowers, sky, mountains, water.", true,
-            labels("plant", "flower", "tree", "sky", "mountain", "lake", "river", "forest", "garden", "waterfall", "sunset", "cloud", "grass", "leaf", "petal", "rock", "field", "jungle", "flora"),
-        ),
-        SmartAlbum(
-            "food", "Food", "Meals, drinks and desserts.", true,
-            labels("food", "cuisine", "dessert", "cake", "pizza", "bread", "fruit", "vegetable", "coffee", "drink", "juice", "meal", "sushi", "noodle", "cookie", "dish", "tableware", "cutlery", "pasta", "sandwich", "salad", "soup", "icing", "chocolate", "wine", "beer", "cup"),
-        ),
-        SmartAlbum(
-            "travel", "Travel", "Beaches, landmarks, cities and journeys.", true,
-            labels("beach", "sea", "ocean", "bridge", "monument", "skyscraper", "tower", "temple", "castle", "building", "airplane", "boat", "train", "road", "city", "church", "palace", "statue", "ruins", "mountain", "lighthouse", "harbor", "pier", "desert", "snow", "waterfall"),
-        ),
-        SmartAlbum(
-            "pets", "Pets & animals", "Dogs, cats, birds and other animals.", true,
-            labels("dog", "cat", "bird", "pet", "horse", "fish", "rabbit", "butterfly", "insect", "cattle", "duck", "bear", "zoo", "turtle", "monkey"),
-        ),
-        SmartAlbum(
-            "documents", "Documents", "Photos with a lot of readable text: receipts, notes, pages.", true,
-        ) { p ->
-            !p.media.isVideo && !p.media.isScreenshot &&
-                (p.kind == "document" || p.labelSet(0.6f).any { it in setOf("receipt", "paper", "menu", "poster") })
-        },
-        SmartAlbum("screenshots", "Screenshots", "Found from the folder and file name.", false) { it.media.isScreenshot },
-        SmartAlbum("videos", "Videos", "Every video in the chosen folders.", false) { it.media.isVideo },
-    )
-
-    fun byKey(key: String) = ALL.firstOrNull { it.key == key }
-}
-
 /** Splits the accessible media into categories. Only counts media this app can see. */
 data class MediaBreakdown(
     val photoCount: Int,
@@ -154,4 +101,75 @@ object DeleteGuard {
 
     /** Everything in the group except the suggested keeper. */
     fun allButBest(g: DupGroup): Set<String> = g.items.filter { it !== g.keep }.map { it.media.uri }.toSet()
+}
+
+/** One clean-up suggestion. Nothing is ever deleted without the user picking and confirming. */
+data class Recommendation(
+    val key: String,
+    val title: String,
+    val detail: String,
+    val uris: Set<String>,
+    val bytes: Long,
+) {
+    val count: Int get() = uris.size
+}
+
+/**
+ * Storage figures for the insights dashboard. Category sizes can overlap (a screenshot can
+ * also be a document), so [recoverableBytes] is worked out over the union of all suggested
+ * files: each file is counted once however many suggestions it appears in.
+ */
+data class StorageReport(
+    val photoBytes: Long,
+    val videoBytes: Long,
+    val screenshotBytes: Long,
+    val duplicateBytes: Long,
+    val similarBytes: Long,
+    val largeBytes: Long,
+    val documentBytes: Long,
+    val recommendations: List<Recommendation>,
+    val recoverableBytes: Long,
+    val recoverableCount: Int,
+)
+
+object StorageInsights {
+    const val OLD_SCREENSHOT_DAYS = 90
+    private const val DAY = 24 * 60 * 60 * 1000L
+
+    fun compute(photos: List<Photo>, a: Analysis, largeThreshold: Long, now: Long = System.currentTimeMillis()): StorageReport {
+        val size = HashMap<String, Long>(photos.size * 2)
+        photos.forEach { size[it.media.uri] = it.media.size }
+        fun bytes(uris: Set<String>) = uris.sumOf { size[it] ?: 0L }
+
+        val dupExtras = a.exact.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
+        val similarExtras = a.similar.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
+        val largeVideos = photos.filter { it.media.isVideo && it.media.size >= largeThreshold }.map { it.media.uri }.toSet()
+        val oldShots = photos.filter { it.inCategory(Category.SCREENSHOTS) && now - it.media.dateTaken > OLD_SCREENSHOT_DAYS * DAY }
+            .map { it.media.uri }.toSet()
+        val blurry = a.blurred.map { it.media.uri }.toSet()
+
+        val recs = listOf(
+            Recommendation("duplicates", "Review duplicate photos", "Extra identical copies; one of each is kept.", dupExtras, bytes(dupExtras)),
+            Recommendation("large_videos", "Review large videos", "Videos of ${formatBytes(largeThreshold)} or more.", largeVideos, bytes(largeVideos)),
+            Recommendation("old_screenshots", "Review old screenshots", "Screenshots older than $OLD_SCREENSHOT_DAYS days.", oldShots, bytes(oldShots)),
+            Recommendation("blurry", "Review blurry photos", "Photos the sharpness estimate flags as potentially blurred.", blurry, bytes(blurry)),
+            Recommendation("similar", "Review similar images", "Look-alike shots other than the recommended one.", similarExtras, bytes(similarExtras)),
+        ).filter { it.count > 0 }
+
+        val union = HashSet<String>()
+        recs.forEach { union += it.uris }
+        val docs = photos.filter { !it.media.isVideo && (it.inCategory(Category.DOCUMENTS) || it.inCategory(Category.RECEIPTS)) }
+        return StorageReport(
+            photoBytes = a.breakdown.photoBytes,
+            videoBytes = a.breakdown.videoBytes,
+            screenshotBytes = photos.filter { it.inCategory(Category.SCREENSHOTS) }.sumOf { it.media.size },
+            duplicateBytes = bytes(dupExtras),
+            similarBytes = bytes(similarExtras),
+            largeBytes = a.largeBytes,
+            documentBytes = docs.sumOf { it.media.size },
+            recommendations = recs,
+            recoverableBytes = bytes(union),
+            recoverableCount = union.size,
+        )
+    }
 }
