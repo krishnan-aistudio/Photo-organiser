@@ -34,7 +34,7 @@ object Detection {
     /** Two photos must have nearly the same shape (aspect ratio) to be look-alikes. */
     const val MAX_ASPECT_DIFF = 0.08
     /** Bumped when the fingerprint method changes, so old fingerprints are recomputed. */
-    const val ALGORITHM_VERSION = 2
+    const val ALGORITHM_VERSION = 3
 
     /**
      * Files that could be copies: same byte size (and more than one of them).
@@ -114,19 +114,16 @@ object Detection {
         return best to why
     }
 
-    /** For look-alikes keep the best-looking one: sharpest, then most pixels, then biggest file. */
+    /**
+     * For look-alikes recommend the best-looking one: highest quality score (sharpness,
+     * exposure, resolution), then sharpest, most pixels, biggest file. The reason compares
+     * it with the others, e.g. "Recommended because this photo is sharper and better exposed."
+     */
     fun bestShot(list: List<Photo>): Pair<Photo, String> {
         val best = list.maxWith(
-            compareBy<Photo>({ it.info?.sharpness ?: 0.0 }, { it.media.pixels }, { it.media.size })
+            compareBy<Photo>({ it.quality?.score ?: -1 }, { it.info?.sharpness ?: 0.0 }, { it.media.pixels }, { it.media.size })
         )
-        val sharpest = list.all { (it.info?.sharpness ?: 0.0) <= (best.info?.sharpness ?: 0.0) } &&
-            list.any { it !== best && (it.info?.sharpness ?: 0.0) < (best.info?.sharpness ?: 0.0) }
-        val why = when {
-            sharpest -> "Sharpest of the group"
-            list.any { it.media.pixels < best.media.pixels } -> "Highest resolution"
-            else -> "Largest file"
-        }
-        return best to why
+        return best to BestPhoto.reason(best, list.filter { it !== best })
     }
 
     /**
