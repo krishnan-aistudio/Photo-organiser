@@ -31,9 +31,19 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
-          script: gradle connectedDebugAndroidTest --stacktrace
+          # Keep the app installed after the tests so the UI screenshots can be pulled, then fail if tests failed.
+          script: |
+            gradle connectedDebugAndroidTest --stacktrace -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch /tmp/tests-failed
+            adb pull /sdcard/Android/data/com.promptphotos.app/files/screenshots ui-screenshots || true
+            test ! -f /tmp/tests-failed
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: instrumented-report-${{ matrix.api-level }}
           path: app/build/reports/androidTests/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screenshots-${{ matrix.api-level }}
+          path: ui-screenshots/
+          if-no-files-found: ignore

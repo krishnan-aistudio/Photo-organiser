@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.core.app.ActivityCompat
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Phase
@@ -181,6 +182,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
                         onClick = { vm.tab = i },
                         icon = { Icon(if (vm.tab == i) on else off, contentDescription = null) },
                         label = { Text(label, maxLines = 1) },
+                        modifier = Modifier.testTag("tab_$i"),
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.primary,
                             selectedTextColor = MaterialTheme.colorScheme.primary,
