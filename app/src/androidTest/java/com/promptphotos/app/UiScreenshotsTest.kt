@@ -132,7 +132,7 @@ class UiScreenshotsTest {
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
             shot("01_home")
             rule.onNodeWithTag("homeMore").performClick()
-            shot("01b_home_more_menu")
+            deviceShot("01b_home_more_menu")
             // Close the menu by choosing an item (a popup has no window focus for Back on newer Android).
             rule.onNodeWithTag("more_storage").performClick()
             rule.waitForIdle()
@@ -224,7 +224,7 @@ class UiScreenshotsTest {
             shot("27_photos_select_all")
             rule.onNodeWithTag("selectionDelete").performClick()
             rule.onNodeWithTag("deleteDialog").assertExists()
-            shot("28_delete_dialog_bulk")
+            deviceShot("28_delete_dialog_bulk")
             rule.onNodeWithTag("deleteCancel").performClick()
             assertTrue("cancel keeps the files", MediaRepo.stillPresent(ctx, media.uris.map { it.toString() }).size == media.uris.size)
             rule.onNodeWithTag("selectionCancel").performClick()
@@ -235,7 +235,7 @@ class UiScreenshotsTest {
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             rule.onNodeWithTag("photoDelete").performClick()
             rule.onNodeWithTag("deleteName").assertTextEquals("po_test_receipt.jpg")
-            shot("29_delete_dialog_single")
+            deviceShot("29_delete_dialog_single")
             rule.onNodeWithTag("deleteConfirm").performClick()
             rule.waitUntil(15_000) { MediaRepo.stillPresent(ctx, listOf(receipt)).isEmpty() }
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isEmpty() }
