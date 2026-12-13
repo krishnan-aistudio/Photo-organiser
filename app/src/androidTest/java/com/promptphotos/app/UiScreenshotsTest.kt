@@ -38,6 +38,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -81,7 +83,8 @@ class UiScreenshotsTest {
         rule.waitForIdle()
         Thread.sleep(1500) // let thumbnails load
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // The top window (a dialog when one is open).
+        val bmp = rule.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
