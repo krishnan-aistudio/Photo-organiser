@@ -308,10 +308,16 @@ fun DeleteMediaDialog(vm: AppViewModel) {
             }
         },
         confirmButton = {
+            val canDelete = !vm.deleting && (whole.isEmpty() || ack)
             TextButton(
-                onClick = { vm.confirmDeletePrompt() }, enabled = !vm.deleting && (whole.isEmpty() || ack),
+                onClick = { vm.confirmDeletePrompt() }, enabled = canDelete,
                 modifier = Modifier.testTag("deleteConfirm"),
-            ) { Text(if (bin) "Move to bin" else "Delete", color = Brand.Red, fontWeight = FontWeight.Bold) }
+            ) {
+                Text(
+                    if (bin) "Move to bin" else "Delete", fontWeight = FontWeight.Bold,
+                    color = if (canDelete) Brand.Red else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
         },
         dismissButton = { TextButton(onClick = { vm.dismissDelete() }, modifier = Modifier.testTag("deleteCancel")) { Text("Cancel") } },
     )
