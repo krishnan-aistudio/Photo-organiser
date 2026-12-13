@@ -18,3 +18,7 @@ AppViewModel.kt (Route, Tabs, Phase), every file in ui/screens.
 
 CHANGED IN 2.3 (Smart Gallery)
 Shows the Gallery, video player and Video Review Centre screens.
+
+VERSION 2.4
+Bottom navigation: Home, Photos, Videos, Albums. Hosts the shared DeleteMediaDialog and the
+feedback snackbar for every screen; maps Route.Search and Route.CleanUp.

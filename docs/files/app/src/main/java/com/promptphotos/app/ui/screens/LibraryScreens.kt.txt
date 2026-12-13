@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/LibraryScreens.kt
+=========================================================================
+
+PURPOSE
+The Photos and Videos tabs (version 2.4).
+
+WHAT IT DOES
+A responsive grid of every photo (or video) in the chosen folders with search, sort (date, size,
+name; length for videos), Smart Category filter, album filter (your albums and phone folders),
+Large videos filter, size and length on video tiles, the built-in player, and the shared
+selection: Select all of the filtered result, Share, Add to album, Change categories, Delete.
+
+USED BY
+AppRoot (Tabs.PHOTOS, Tabs.VIDEOS).

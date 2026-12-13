@@ -26,3 +26,9 @@ MainActivity (creates it), ui/AppRoot.kt and every screen.
 
 CHANGED IN 2.3 (Smart Gallery)
 New routes VideoPlayer, VideoReview, VideoReviewList and Gallery; the privacy clear also clears saved video data.
+
+VERSION 2.4
+Tabs are Home, Photos, Videos, Albums (selectTab). New routes Search and CleanUp; AlbumRef.Folder.
+Selection has a scope (startSelection / isSelecting / endSelection). Deletion goes through
+MediaDeletionManager: askDelete -> DeleteMediaDialog -> confirmDeletePrompt, or the review screen ->
+confirmDelete; onDeleted() applies the checked result and shows a snackbar (feedback).

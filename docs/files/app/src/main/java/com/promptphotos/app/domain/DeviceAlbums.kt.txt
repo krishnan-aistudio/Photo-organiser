@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/DeviceAlbums.kt
+===================================================================
+
+PURPOSE
+Albums made from the phone's folders, as a gallery app shows them (version 2.4).
+
+WHAT IT DOES
+- build(photos): Camera, Screenshots (and screen recordings), WhatsApp, Downloads (only when they
+  have items), then every other folder, largest first. Each item is in exactly one folder album.
+- items(key, photos) / name(key, photos): one album's items (newest first) and its name.
+Pure Kotlin, unit-tested; files are never moved.
+
+USED BY
+Albums tab, AlbumDetailScreen (AlbumRef.Folder), the album filter on the Photos and Videos tabs.

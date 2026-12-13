@@ -1,0 +1,7 @@
+FILE: app/src/test/java/com/promptphotos/app/GalleryOrganiserTest.kt
+====================================================================
+
+PURPOSE
+JVM unit tests for version 2.4: DeletionResult and DeletionText (mix, owned split, success,
+recycle bin, partial failure, cancel, already gone, error) and DeviceAlbums (common folders, one
+album per item, names, 60,000-item performance).

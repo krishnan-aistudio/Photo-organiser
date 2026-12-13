@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/MediaGrid.kt
+=======================================================================
+
+PURPOSE
+Reusable gallery building blocks shared by every screen that shows photos or videos (version 2.4).
+
+WHAT IT DOES
+- MediaTile: thumbnail, video length, optional size, selection tick and frame.
+- mediaItems(vm, scope, items): grid items with the app-wide selection behaviour (long-press
+  selects, tap toggles while selecting, otherwise opens), keyed by URI.
+- SelectionTopBar: count, size and photo/video mix, Select all, Share, Delete, Cancel and a menu of
+  screen-specific actions. SelectionBackHandler: Back leaves selection mode.
+- DeleteMediaDialog: the one delete confirmation (file name and type, or count, mix and size;
+  recycle bin; only the copy on this phone; Android asks next; warning when every copy of a group
+  is chosen).
+- FeedbackSnackbar and shareMedia().
+
+USED BY
+AppRoot (dialog, snackbar), Photos/Videos tabs, album screens, Smart Category detail, Search, Gallery.

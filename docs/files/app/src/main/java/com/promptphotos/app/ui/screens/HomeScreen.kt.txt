@@ -13,3 +13,8 @@ CONTENTS
 
 USED BY
 AppRoot (Tabs.HOME).
+
+VERSION 2.4
+Home is a compact dashboard: Search, Settings and More in the top bar, storage overview, quick
+actions (Clean up, Duplicates, Large files, Video review), scan status when needed, a 3-column
+Smart Categories grid with expand/collapse, Recently Added and Recent Videos.

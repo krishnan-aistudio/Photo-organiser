@@ -102,7 +102,11 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
 `AppViewModel.kt`); the last one is on screen.
 
 - `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
-- `Route.Main` shows the five tabs; `vm.tab` selects one (`Tabs.HOME`...`Tabs.SETTINGS`).
+- `Route.Main` shows the four tabs (since 2.4): `Tabs.HOME`, `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.ALBUMS`.
+  `vm.selectTab(i)` switches tab (and ends any selection). Search (`Route.Search`), Clean up
+  (`Route.CleanUp`) and Settings (`Route.Settings`) open from Home's top bar; Smart Categories,
+  storage analysis, duplicates, similar photos, the Video Review Centre, the recycle bin, Organise
+  with a prompt, Smart organisation and the Gallery open from Home's More menu.
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
 - The Back button pops the stack; on the main tabs it first returns to Home.
@@ -261,29 +265,46 @@ wiped on upgrade (`data/db/AppDatabase.kt`, checked by `MigrationTest`).
 
 ---
 
-## 8. Safe deletion flow
+## 8. Selection and deletion (version 2.4)
+
+Every screen that shows photos or videos uses the same building blocks (`ui/components/MediaGrid.kt`)
+and the same deletion service (`data/MediaDeletionManager.kt`). No screen deletes on its own.
+
+**Selection.** Gallery screens (Photos, Videos, albums, phone folders, Smart Categories, search,
+Gallery) call `mediaItems(vm, scope, items)`. Long-press starts selection mode for that screen's
+`scope`; tapping then toggles items; the top bar (`SelectionTopBar`) shows the count, the total size
+and the photo/video mix, with Select all (of the current filtered list), Share, Delete, Cancel and
+screen-specific actions (Add to album, Remove from album, Change categories, Remove from this
+category). Selection is kept in `vm.selection` by media URI, so it survives scrolling, sorting and
+refreshes. Back, Cancel and switching tabs end selection mode. The clean-up screens (duplicates,
+similar, large, blurred, screenshots, Video Review Centre lists) keep their review screen.
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant S as Clean-up screen
+    participant S as Any screen
     participant VM as AppViewModel
+    participant D as MediaDeletionManager
     participant A as Android
-    U->>S: select files (nothing pre-selected for look-alikes)
-    S->>VM: reviewSelection() -> ReviewDeleteScreen
-    U->>VM: confirm (extra warning if every copy of a group is selected)
-    VM->>VM: MediaRepo.stillPresent(): skip files already gone
-    VM->>A: Android 11+: createTrashRequest / createDeleteRequest<br/>Android 10: per-file RecoverableSecurityException
-    A-->>U: system confirmation dialog
+    U->>S: Delete (selection bar, photo screen, video player)
+    S->>VM: askDelete(uris) -> DeleteMediaDialog<br/>(name + type, or count + mix + size; bin; cloud note)
+    U->>VM: confirm (clean-up screens: ReviewDeleteScreen -> confirmDelete)
+    VM->>D: delete(items, toBin)
+    D->>D: MediaRepo.stillPresent(): skip files already gone<br/>MediaRepo.ownedBy(): files this app created
+    D->>A: own files: delete / move to bin directly<br/>others: createDeleteRequest / createTrashRequest (11+), per-file consent (10)
+    A-->>U: system confirmation dialog (only when needed)
     U-->>A: Allow / Deny
-    A-->>VM: onConsentResult(ok)
-    VM->>VM: reconcile(): re-check MediaStore, forget removed files,<br/>write cleanup_event, refresh storage
-    VM->>S: ReceiptScreen: deleted, already gone, not deleted, space freed
+    A-->>D: onConsentResult(ok)
+    D->>D: re-check MediaStore -> DeletionResult (deleted, failed, already gone, cancelled)<br/>forget in Library, Smart Categories, video store, album links; cleanup_event row
+    D-->>VM: onDeleted(): update lists, counts, storage, selection, snackbar (or receipt)
 ```
 
-The app never assumes a deletion worked. It checks MediaStore again afterwards and reports what
-really happened. On Android 11+ files go to the system recycle bin by default, and the Recycle
-Bin screen can restore them or empty it.
+The app never assumes a deletion worked: the result is what MediaStore shows afterwards, so a
+cancelled dialog or a partial failure is reported as such. On Android 11+ files go to the system
+recycle bin by default (Settings), and the Recycle Bin screen can restore them or empty it. Only the
+copy on this phone is removed; the app has no cloud backup of its own, and backups made by other
+apps (Google Photos and the like) are never touched. Removing an item from an album or a category
+only changes the album or category, never the file.
 
 ---
 
@@ -341,7 +362,9 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
   classifier, origin analysis and the metadata parser, including 50,000-item performance checks.
 - **Instrumented tests** (`app/src/androidTest`, on emulators) cover Room and migrations, the
   Library, WorkManager, the end-to-end scan and Smart Categories pipelines on real MediaStore files,
-  Compose UI tests and a screenshot walkthrough.
+  Compose UI tests, a screenshot walkthrough (including selection and the delete dialog), and
+  `DeletionE2ETest` (single, bulk photo/video/mixed, already-gone and recycle-bin deletions on real
+  MediaStore files).
 - **GitHub Actions:** `build.yml` runs unit tests and builds APKs on every push (and publishes them
   to Releases from `main`); `instrumented-tests.yml` runs the emulator tests on API 29 and 34.
 
@@ -355,6 +378,8 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | Change the original categories | `domain/Categories.kt` (bump `Categoriser.VERSION`) |
 | Add a smart album | `domain/SmartAlbums.kt` |
 | Add a screen | a `Route` in `AppViewModel.kt`, a branch in `AppRoot.kt`, the composable in `ui/screens/` |
+| Show photos/videos with select and delete | `mediaItems()` + `SelectionTopBar` + `SelectionBackHandler` from `ui/components/MediaGrid.kt` |
+| Change how deletion works | `data/MediaDeletionManager.kt` only |
 | Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
 | Change colours or fonts | `ui/theme/Theme.kt` |
 | Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |
