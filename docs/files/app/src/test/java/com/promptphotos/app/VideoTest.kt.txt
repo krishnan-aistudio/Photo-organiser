@@ -1,0 +1,11 @@
+FILE: app/src/test/java/com/promptphotos/app/VideoTest.kt
+=========================================================
+
+PURPOSE
+JVM tests for video support.
+
+WHAT IT DOES
+BmffParser (XMP, C2PA after mdat, encoder, garbage), video category rules including no-evidence cases, live categories, catalog, the Review Centre analysis with a 20,000-video timing check, and the instrumented-test asset files.
+
+USED BY
+Gradle testDebugUnitTest.

@@ -14,3 +14,6 @@ CONTENTS
 - Dependencies: Compose (Material 3, icons), lifecycle, Room, WorkManager, Coil (thumbnails),
   ML Kit image labelling and text recognition (offline), ExifInterface, AdMob + UMP consent,
   coroutines; test libraries (JUnit, AndroidX Test, Espresso, Compose UI test, Room/Work testing).
+
+CHANGED IN 2.3 (Smart Gallery)
+Version 2.3 (code 6); adds Media3 ExoPlayer and UI 1.4.1.

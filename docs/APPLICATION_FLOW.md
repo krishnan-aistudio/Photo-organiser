@@ -212,6 +212,32 @@ add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune ic
 
 ---
 
+## 6b. Smart Gallery: videos (version 2.3)
+
+Videos get their own module (`video/`) that reuses the scan and the Smart Categories store.
+
+```mermaid
+flowchart TD
+    SW[ScanWorker completes] --> Q[VideoScheduler.runSoon<br/>battery not low, one run at a time]
+    OPEN[Gallery / Review Centre opened] --> Q
+    Q --> W[VideoWorker]
+    W --> F["One MediaStore query; forget deleted videos<br/>(never on an empty list or limited access)"]
+    F --> N{"New or changed?"}
+    N -- yes --> R["VideoMetadataReader: MediaMetadataRetriever<br/>(length, resolution, bitrate, fps, audio, 3 x 64 px frames)<br/>+ BmffParser (XMP / C2PA boxes) -> OriginAnalyser"]
+    N -- no --> C
+    R --> C["VideoClassifier: Camera, WhatsApp, Screen Recordings,<br/>Downloaded, Movies, AI Generated, Social Media, custom"]
+    C --> SV["Batches of 20: video_info + Smart Categories tables"]
+    SV --> UI["Screens: Smart Video Categories, Gallery,<br/>Video Review Centre (VideoReview.compute)"]
+```
+
+- **No guessing.** A category needs evidence from the folder, file name or metadata; without it the video gets none. AI Generated comes from provenance first, then a whole-word AI tool name, and never for camera folders or screen recordings.
+- **Live categories.** Large (100 MB+), Long (10 min+) and Recently Added are worked out when shown (`VideoClassifier.dynamicHits`), so they never go stale. Manual removals still apply.
+- **Player.** `PlayerModel` (Media3 ExoPlayer in a view model) survives rotation, resumes from `video_playback` (`PlaybackRules`), and is released when the screen closes.
+- **Review Centre.** Large, old, very long, exact copies (from the scan's SHA-256), possible duplicates and similar videos (length + three frame fingerprints), and unreadable files. Selections go through the existing review screen and Android's delete dialog (section 8). Nothing is selected or deleted automatically.
+- **Gallery.** `GalleryScreen` shows All / Photos / Videos / Albums with date, category and sort filters, and search via `GalleryRules` (the Search tab's query parser). The existing photo screens are unchanged.
+
+---
+
 ## 7. Data storage
 
 All data is in the app's private storage. Photos themselves are never copied.
@@ -223,13 +249,14 @@ All data is in the app's private storage. Photos themselves are never copied.
 | Room `album`, `album_media` | User albums (references only) |
 | Room `view_history`, `favourite` | Recently Viewed and in-app favourites |
 | Room `scan_history`, `cleanup_event` | History shown on Insights/Organisation |
-| Room `image_category` … `image_processing_state` | Smart Categories (database version 3) |
+| Room `image_category` … `image_processing_state` | Smart Categories (database version 3), photos and videos |
+| Room `video_info`, `video_playback` | Video metadata and frame fingerprints, resume positions (database version 4) |
 | SharedPreferences `settings` | All settings, recent searches, saved prompt views |
 | Cache folder `thumbs/` | Coil thumbnail cache (150 MB max) |
 
 `Library` and `SmartCategoryStore` keep in-memory copies (metadata and short text only), so
 screens are instant even with 50,000 photos. Writes go through batched transactions. Migrations
-1→2 and 2→3 only add columns and tables, and there is no destructive fallback, so data is never
+1→2, 2→3 and 3→4 only add columns and tables, and there is no destructive fallback, so data is never
 wiped on upgrade (`data/db/AppDatabase.kt`, checked by `MigrationTest`).
 
 ---
@@ -292,6 +319,7 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | `AutoScanWorker` | `photo_scan_auto` | Settings → Auto-scan | charging, battery not low, every 24 h |
 | `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (10 s – 2 min) |
 | `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |
+| `VideoWorker` | `video_index` | Completed scan, Gallery, Video Review Centre | battery not low |
 
 ---
 

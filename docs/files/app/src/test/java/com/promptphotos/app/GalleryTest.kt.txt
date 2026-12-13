@@ -1,0 +1,11 @@
+FILE: app/src/test/java/com/promptphotos/app/GalleryTest.kt
+===========================================================
+
+PURPOSE
+JVM tests for the Gallery and resume rules.
+
+WHAT IT DOES
+GalleryRules filters (type, date, category, search) and sorts (size, duration, name), and PlaybackRules.
+
+USED BY
+Gradle testDebugUnitTest.

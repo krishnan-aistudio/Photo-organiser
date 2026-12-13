@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/PlaybackRules.kt
+===================================================================
+
+PURPOSE
+When to remember and resume a video's position.
+
+WHAT IT DOES
+Positions under 5 s or within 5 s of the end are not kept; resuming starts 2 s before the saved point. Pure Kotlin, unit-tested.
+
+USED BY
+VideoStore, PlayerModel, GalleryTest.

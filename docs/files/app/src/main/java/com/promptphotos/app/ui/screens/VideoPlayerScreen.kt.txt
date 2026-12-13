@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/VideoPlayerScreen.kt
+============================================================================
+
+PURPOSE
+The built-in video player screen.
+
+WHAT IT DOES
+Media3 PlayerView without its own controls. Tap shows/hides controls, double-tap left/right seeks 10 s, swipe up/down on the left changes screen brightness and on the right the volume. Play/pause, previous/next, seek bar, volume slider, speed menu, rotate, fullscreen, and a details dialog (length, resolution, frame rate, bitrate, size, folder, dates, MIME type). Pauses when the app goes to the background and restores orientation, brightness and system bars on exit.
+
+USED BY
+AppRoot (Route.VideoPlayer).

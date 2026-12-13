@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/GalleryRules.kt
+==================================================================
+
+PURPOSE
+Filtering and sorting for the unified Gallery.
+
+WHAT IT DOES
+apply() filters by media type, date range, Smart Category and typed search (reusing QueryParser and KeywordSearcher from the Search tab), then sorts by newest, oldest, largest, smallest, longest, shortest or name. Duration sorts put photos last.
+
+USED BY
+GalleryScreen, GalleryTest.

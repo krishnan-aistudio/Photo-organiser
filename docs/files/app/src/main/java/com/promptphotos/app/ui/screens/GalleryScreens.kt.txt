@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/GalleryScreens.kt
+=========================================================================
+
+PURPOSE
+Unified Gallery and Video Review Centre screens.
+
+WHAT IT DOES
+GalleryScreen: All / Photos / Videos / Albums sections, date, category and sort filters, search; videos open in the player with the list as a playlist. VideoReviewScreen: one row per review list with counts and sizes. VideoReviewListScreen: grids or groups with a suggested keeper; tap selects, long-press previews; deletion goes through the existing review screen and Android's confirmation. Also the entry card (Albums tab) and entry row (Clean tab).
+
+USED BY
+AppRoot, AlbumsScreens, CleanupScreens.

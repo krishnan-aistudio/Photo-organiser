@@ -8,3 +8,6 @@ with a manual category, migrates to version 3 and checks everything survives and
 Categories tables work (unique keys, one row per image+category, paging, counts).
 HOW TO RUN
 Instrumented tests workflow or gradle connectedDebugAndroidTest.
+
+CHANGED IN 2.3 (Smart Gallery)
+Adds the 3 -> 4 upgrade test.

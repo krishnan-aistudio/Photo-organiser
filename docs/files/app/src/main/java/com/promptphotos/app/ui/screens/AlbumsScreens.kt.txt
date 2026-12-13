@@ -16,3 +16,6 @@ Albums are references only; files never move.
 
 USED BY
 AppRoot (Tabs.ALBUMS and the album routes).
+
+CHANGED IN 2.3 (Smart Gallery)
+Gallery entry card under the Smart Categories card.

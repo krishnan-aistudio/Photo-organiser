@@ -17,3 +17,6 @@ WHAT IT DOES
 
 USED BY
 SmartCategoryWorker, SmartCategoriesModel, AppViewModel (privacy), tests.
+
+CHANGED IN 2.3 (Smart Gallery)
+SmartCategory.isVideo; effectiveWith() adds the live Large/Long/Recent video categories; createCustom(forVideo).

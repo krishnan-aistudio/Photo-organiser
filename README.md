@@ -27,6 +27,7 @@ Android 10 (API 29) and newer.
 | Home | Storage summary (used / total / free from the system, photo and video counts), **Smart Organisation** progress, smart album cards, recent photos, **cleanup recommendations** with the space they could free (each file counted once), and scan status. |
 | Smart categorisation | Every photo is sorted into one or more of: People & family, Nature, Food, Cars & vehicles, Pets & animals, Travel, Screenshots, Documents, Receipts & bills, Possible memes, Products, Social media, Other. Built from on-device ML Kit labels, text in the picture and file details, each with a confidence. Guesses below 60 % are hidden; 60–75 % are shown as "possibly". Categories are saved in Room and can be changed on any photo; your changes survive rescans. No face recognition. |
 | **Smart Categories** (v2.2) | A separate section (Albums → Smart Categories) that sorts images into 16 categories with ~100 subcategories: Politics, AI Generated, News & Current Affairs, Memes & Entertainment, Ads & Marketing, Educational, Religious, Festivals & Celebrations (Onam, Vishu, Christmas, Eid, Diwali, New Year, birthdays, anniversaries), Finance & Business, Technology, Travel & Places, Food & Recipes, Sports, Documents, Social Media and Wallpapers, plus **Unclassified**. Multi-label, with confidence, method and model version per result; rules in English, Malayalam script and romanised Malayalam. **AI Generated** comes only from the file's provenance (IPTC digital source type, C2PA manifest, generator settings, known AI tools), labelled *Confirmed AI provenance*, *Likely AI-generated*, *Possibly edited* or *Unknown origin*. Category grid with counts, thumbnails and a "New" badge; per category: date sort, subcategory filter, multi-select, change categories, share, add to album. Manage screen: turn built-in categories off, create / rename / delete your own (with optional keywords). Background `SmartCategoryWorker` after each scan, batched and resumable. See [Smart Categories](#smart-categories). |
+| **Smart Gallery** (v2.3) | **Videos everywhere.** Smart Video Categories: Camera, WhatsApp, Screen Recordings, Downloaded, Movies, AI Generated (from provenance), Social Media, Large, Long and Recently Added, plus your own video categories and manual changes. A built-in **Media3 player**: play/pause, seek, ±10 s, previous/next, speed, volume and brightness swipes, rotate, fullscreen, resume where you left off, video details. **Video Review Centre** (Clean tab): large, old, very long, exact copies, possible duplicates, similar and unreadable videos, previewable, with a suggested keeper; deletion only through the review screen and Android's dialog. **Gallery** (Albums tab): All / Photos / Videos / Albums with date, category and sort (date, size, length, name) filters and search. See [Smart Gallery](#smart-gallery). |
 | Screenshot intelligence | Screenshots found from folder/file name (or, as "possibly", a screen-shaped PNG full of text) and sorted into payments, shopping, travel & bookings, chats, social media and other information, from their file name and OCR text. |
 | Documents & receipts | Bills, shopping invoices, travel tickets, identity & other documents and general scanned documents. Merchant, date, total, currency and invoice/reference number are read from the text with simple rules and shown for **review and correction**; corrections are never overwritten. No numbers are read from identity documents. |
 | Search | Search tab: type everyday phrases ("car photos", "photos from December", "screenshots containing payment details", "train ticket", "large videos"), with filters for date, media type and category, suggestions and recent searches. It is keyword matching over categories, labels, OCR text, dates and names, and says so; the `PhotoSearcher` interface is ready for an on-device embedding search later. |
@@ -268,11 +269,34 @@ also create their own categories with keywords in the app.
 **Limits.** ML Kit's on-device text recogniser reads Latin script only here (ML Kit has no
 Malayalam model), so Malayalam rules fire only when Malayalam text reaches the app; romanised
 Malayalam works. Faces are not recognised, so political leaders, sports players and celebrities
-are found from text, not faces. Videos and HEIC C2PA manifests are not analysed. Rules are
+are found from text, not faces. HEIC C2PA manifests are not analysed (videos are, see Smart Gallery). Rules are
 keyword-based and will make mistakes; every result can be corrected and corrections are kept.
+
+## Smart Gallery
+
+**Indexing.** `VideoWorker` runs after each completed scan and when the Gallery or Review Centre
+opens (battery not low). One MediaStore query per run; only new or changed videos are read, with
+`MediaMetadataRetriever` (length, resolution, bitrate, frame rate, audio, three 64 px frames for
+fingerprints; never full-size frames) and `BmffParser` for XMP/C2PA boxes (at most 2 MB of
+metadata, the media data is skipped). Damaged or unsupported files are marked unreadable. Results
+are saved in batches of 20 and a stopped run resumes. Deleted videos are forgotten, but never on an
+empty result or limited photo access.
+
+**Database v4.** Migration 3 → 4 only creates `video_info` and `video_playback`. Video categories
+use the Smart Categories tables with keys starting `vid_` (built-in) or `custom_vid_` (yours).
+
+**Duplicates.** Exact copies come from the scan's SHA-256. *Possible duplicates* (same length within
+0.5 s, same shape, near-identical frame fingerprints) and *Similar videos* are suggestions to review.
+
+**Dependencies and permissions.** Adds `androidx.media3:media3-exoplayer` and `media3-ui` 1.4.1. No
+new permissions: `READ_MEDIA_VIDEO` was already declared, brightness uses the window, volume uses
+`AudioManager` and the screen stays on with `keepScreenOn`.
+
+**Not included.** Cloud sync: the app has no sync or subscription system to extend, so this is left
+for a separate decision (destination, account, privacy-policy change).
 
 ## Ideas for later
 
-Places album (opt-in location), a TensorFlow Lite classifier and Malayalam OCR for Smart Categories, cryptographic C2PA verification, video duplicates from sampled frames, a one-time ad-free
+Places album (opt-in location), a TensorFlow Lite classifier and Malayalam OCR for Smart Categories, cryptographic C2PA verification, a one-time ad-free
 purchase, export or backup of albums, a "keep" list so photos you have reviewed are not
 suggested again, a home-screen widget showing free space, and more languages.

@@ -1,0 +1,11 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/VideoE2ETest.kt
+===================================================================
+
+PURPOSE
+End-to-end video test on an emulator.
+
+WHAT IT DOES
+Puts real MP4 files into MediaStore, runs the scan and VideoWorker, and checks metadata, categories (camera, AI from XMP, nothing guessed), a damaged file marked unreadable, a re-encoded copy grouped with its original, no repeated work, resume positions and that a deleted video is forgotten.
+
+USED BY
+Instrumented tests workflow.

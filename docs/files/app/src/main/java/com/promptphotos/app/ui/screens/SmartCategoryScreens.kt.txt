@@ -27,3 +27,6 @@ CONTENTS
 
 USED BY
 AppRoot (Smart Categories routes), AlbumsScreens (entry card), PhotoScreen (section).
+
+CHANGED IN 2.3 (Smart Gallery)
+Smart Video Categories grid, video categories in the Manage screen, a 'For videos' switch for new categories, videos open in the player, categories shown on a video's screen.

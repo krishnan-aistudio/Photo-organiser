@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/GalleryModel.kt
+==================================================================
+
+PURPOSE
+View model for the Gallery and the Video Review Centre.
+
+WHAT IT DOES
+Takes the library's photos and exact-copy groups, keeps the VideoReviewReport up to date (recomputed off the main thread when videos or their metadata change), reports how many videos are analysed and the video job's progress, and gives each video's length. Starts the video job when opened.
+
+USED BY
+GalleryScreens.kt.

@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/data/VideoEntities.kt
+========================================================================
+
+PURPOSE
+Room tables and DAO for videos.
+
+WHAT IT DOES
+video_info (one row per video: content stamp, length, size, rotation, bitrate, frame rate, audio, MIME type, frame fingerprints, readable/error, encoder, analysis version) and video_playback (resume position). Added in database version 4.
+
+USED BY
+AppDatabase, VideoStore, MigrationTest.

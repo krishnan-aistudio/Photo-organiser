@@ -23,3 +23,6 @@ WHAT IT CONTAINS
 
 USED BY
 MainActivity (creates it), ui/AppRoot.kt and every screen.
+
+CHANGED IN 2.3 (Smart Gallery)
+New routes VideoPlayer, VideoReview, VideoReviewList and Gallery; the privacy clear also clears saved video data.
