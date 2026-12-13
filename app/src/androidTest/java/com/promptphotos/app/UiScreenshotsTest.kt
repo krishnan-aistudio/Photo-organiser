@@ -88,6 +88,14 @@ class UiScreenshotsTest {
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** A real screen capture (includes the video surface and dialogs, which Compose capture can't see). */
+    private fun deviceShot(name: String): Bitmap {
+        rule.waitForIdle()
+        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return bmp
+    }
+
     private fun tab(i: Int) {
         rule.onNodeWithTag("tab_$i").performClick()
     }
@@ -188,10 +196,17 @@ class UiScreenshotsTest {
             rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4")[0].performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("playerInfo").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(2500) // let playback start
-            shot("22_video_player")
+            val screen = deviceShot("22_video_player")
             assertTrue("player error shown", rule.onAllNodesWithTag("playerError").fetchSemanticsNodes().isEmpty())
+            // The 4:3 test pattern fills the width in portrait: its upper part (above the centre controls) has colour.
+            val y = screen.height / 2 - screen.width / 4
+            val colourful = (1..9).count { k ->
+                val c = screen.getPixel(screen.width * k / 10, y)
+                maxOf(android.graphics.Color.red(c), android.graphics.Color.green(c), android.graphics.Color.blue(c)) > 60
+            }
+            assertTrue("video frames are drawn ($colourful of 9 points)", colourful >= 5)
             rule.onNodeWithTag("playerInfo").performClick()
-            shot("23_video_details")
+            deviceShot("23_video_details")
             androidx.test.espresso.Espresso.pressBack()
             androidx.test.espresso.Espresso.pressBack()
             androidx.test.espresso.Espresso.pressBack()
