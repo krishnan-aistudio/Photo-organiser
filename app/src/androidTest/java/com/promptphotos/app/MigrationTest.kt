@@ -143,4 +143,38 @@ class MigrationTest {
             db.close()
         }
     }
+
+    /**
+     * Upgrading to version 4 (Smart Gallery) keeps every earlier table and row, including Smart
+     * Categories results and manual choices, and adds the two video tables, which work.
+     */
+    @Test fun upgradeToVersion4KeepsDataAndAddsVideoTables() = runBlocking {
+        createVersion1()
+        val uri = "content://media/external/images/media/1"
+        SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            Migrations.STATEMENTS_1_2.forEach { raw.execSQL(it) }
+            raw.execSQL("INSERT INTO media_category VALUES ('$uri', 'pets', 1.0, 1, 5)")
+            Migrations.STATEMENTS_2_3.forEach { raw.execSQL(it) }
+            raw.version = 3
+        }
+        // Add Smart Categories data the way v2.2 would have, through Room at version 3's tables.
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            assertEquals("IMG_1.jpg", db.media().all().single().displayName)
+            assertEquals(1, db.categories().all().single { it.mediaUri == uri && it.categoryKey == "pets" }.source)
+            assertEquals(listOf(uri), db.albums().mediaOf(7))
+
+            val v = db.videos()
+            val vid = "content://media/external/video/media/9"
+            v.putInfos(listOf(com.promptphotos.app.video.data.VideoInfoEntity(vid, "s", 4000, 320, 240, 0, 400_000, 15f, true, "video/mp4", "1,2,3", true, null, "Lavf", 1, 1)))
+            assertEquals(4000L, v.infos().single().durationMs)
+            v.putPlayback(com.promptphotos.app.video.data.VideoPlaybackEntity(vid, 2000, 4000, 1))
+            assertEquals(2000L, v.playback(vid)!!.positionMs)
+            v.deleteInfos(listOf(vid)); v.deletePlaybacks(listOf(vid))
+            assertEquals(0, v.infos().size)
+            assertNull(v.playback(vid))
+        } finally {
+            db.close()
+        }
+    }
 }

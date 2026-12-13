@@ -38,6 +38,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -73,6 +74,7 @@ class UiScreenshotsTest {
         val uris = media.uris.map { it.toString() }
         media.deleteAll()
         Library.get(ctx).forget(uris)
+        com.promptphotos.app.video.VideoStore.get(ctx).forget(uris)
     }
 
     private fun shot(name: String) {
@@ -154,6 +156,50 @@ class UiScreenshotsTest {
             androidx.test.espresso.Espresso.pressBack()
             rule.onNodeWithTag("manageCategories").performClick()
             shot("18_manage_categories")
+        }
+    }
+
+    // Test: Gallery, video player and Video Review Centre with real videos.
+    @Test fun walkThroughVideoScreens() {
+        media.saveVideo("po_cam.mp4", "PO_TEST_cam.mp4", "DCIM/Camera/")
+        media.saveVideo("po_cam_reencoded.mp4", "po_test_copy.mp4", "Movies/PO-Test/")
+        media.saveVideo("po_ai.mp4", "po_test_ai.mp4", "Movies/PO-Test/")
+        runBlocking {
+            TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+            TestListenableWorkerBuilder<com.promptphotos.app.video.VideoWorker>(ctx).build().doWork()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(3000)
+            tab(Tabs.ALBUMS)
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("galleryEntry"))
+            rule.onNodeWithTag("galleryEntry").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("galleryGrid").fetchSemanticsNodes().isNotEmpty() }
+            shot("19_gallery_all")
+            rule.onNodeWithTag("galleryTab2").performClick()
+            shot("20_gallery_videos")
+            rule.onNodeWithTag("galleryTab3").performClick()
+            shot("21_gallery_albums")
+            rule.onNodeWithTag("galleryTab2").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4")[0].performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("playerInfo").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(2500) // let playback start
+            shot("22_video_player")
+            assertTrue("player error shown", rule.onAllNodesWithTag("playerError").fetchSemanticsNodes().isEmpty())
+            rule.onNodeWithTag("playerInfo").performClick()
+            shot("23_video_details")
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+            tab(Tabs.CLEAN)
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Video Review Centre"))
+            rule.onNodeWithText("Video Review Centre").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("videoReview").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(1500) // the report is worked out in the background
+            shot("24_video_review")
+            rule.onNodeWithTag("rv_similar").performClick()
+            shot("25_video_review_similar")
         }
     }
 }

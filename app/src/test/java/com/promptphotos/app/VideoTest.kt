@@ -235,4 +235,20 @@ class VideoTest {
         println("20k video review: $ms ms, ${r.possible.size} possible, ${r.similar.size} similar")
         assertTrue("took $ms ms", ms < 20_000)
     }
+
+    // ------------------------------------------------------------------ the instrumented-test assets
+
+    /** The files used on the emulator: the AI one is found from its XMP box, the others are not AI. */
+    @Test fun assetFilesParseAsExpected() {
+        val dir = listOf(java.io.File("src/androidTest/assets"), java.io.File("app/src/androidTest/assets"), java.io.File("/home/claude/photo-organiser/app/src/androidTest/assets")).firstOrNull { it.isDirectory } ?: return
+        fun origin(name: String): OriginResult {
+            val prov = java.io.File(dir, name).inputStream().buffered().use { BmffParser.parse(it) }
+            return com.promptphotos.app.smartcat.OriginAnalyser.analyse(prov.signals, com.promptphotos.app.smartcat.ExifFacts(software = prov.encoder), name, "Movies/PO-Test")
+        }
+        assertTrue(origin("po_ai.mp4").isAi)
+        assertFalse(origin("po_cam.mp4").isAi)
+        assertFalse(origin("po_broken.mp4").isAi)
+        val ai = video(name = "po_ai.mp4", path = "Movies/PO-Test/")
+        assertTrue(SmartCatalog.VID_AI in keys(ai, origin = origin("po_ai.mp4")))
+    }
 }
