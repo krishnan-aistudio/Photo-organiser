@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/organise/Planner.kt
+================================================================
+
+PURPOSE
+First half of "Organise with a prompt": turns a request such as "group by trip" into a JSON plan.
+
+CONTENTS
+- Match / AlbumRule / Plan: the plan format (label, text, folder, name, kind and date rules).
+- parsePlan(): validates plan JSON.
+- librarySummary(): plain-text summary of the library (counts, date range, folders, labels, common
+  words). This, plus the prompt, is all that is ever sent; photos are never sent.
+- askClaude(): calls Anthropic's Messages API with the user's own key and extracts the JSON plan.
+- offlinePlan(): keyword plan built on the phone when no key is set.
+
+USED BY
+AppViewModel.organize(), Organizer, unit tests.

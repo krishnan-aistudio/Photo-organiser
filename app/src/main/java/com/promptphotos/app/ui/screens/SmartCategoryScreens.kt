@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Smart Categories UI: entry card on the Albums tab, the category grid, one category's images,
+  assigning categories to images, managing categories, and the section on the photo screen.
+*/
+
 @file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
@@ -126,11 +132,13 @@ import com.promptphotos.app.ui.theme.Brand
 /** The model shared by all Smart Categories screens, fed with the main view model's photos. */
 @Composable
 private fun smartModel(vm: AppViewModel): SmartCategoriesModel {
+    /** The same model instance for all these screens (scoped to the Activity). */
     val m: SmartCategoriesModel = viewModel()
     LaunchedEffect(vm.photos) { m.setPhotos(vm.photos) }
     return m
 }
 
+/** Material icon for an icon name stored in the database. */
 fun smartIcon(name: String): ImageVector = when (name) {
     "HowToVote" -> Icons.Filled.HowToVote
     "AutoAwesome" -> Icons.Filled.AutoAwesome
@@ -153,7 +161,9 @@ fun smartIcon(name: String): ImageVector = when (name) {
     else -> Icons.Filled.Category
 }
 
+/** Card accent colours, chosen by display order. */
 private val TINTS = listOf(Brand.Blue, Brand.Purple, Brand.Amber, Brand.Green, Brand.ChartVideos, Brand.Cyan, Brand.Red, Brand.BlueDeep)
+/** Accent colour of a category (grey for Unclassified). */
 private fun tintFor(c: SmartCategory): Color = if (c.isUnclassified) Brand.Muted else TINTS[(c.sortOrder.coerceAtLeast(0)) % TINTS.size]
 
 /** Entry card on the Albums tab. */
@@ -175,11 +185,16 @@ fun SmartCategoriesEntryCard(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ the category grid
 
+/** The category grid. */
 @Composable
 fun SmartCategoriesScreen(vm: AppViewModel) {
+    /** Smart Categories state. */
     val m = smartModel(vm)
+    /** Overflow menu open? */
     var menu by remember { mutableStateOf(false) }
+    /** Enabled top-level categories. */
     val top = m.categories.filter { it.isTop && it.enabled }
+    /** Categories with images first, empty ones after. */
     val (filled, empty) = top.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -224,6 +239,7 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
     }
 }
 
+/** Scan/sort status above the grid. */
 @Composable
 private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -248,10 +264,14 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
     }
 }
 
+/** One category card: cover, icon, name, count and "New" badge. */
 @Composable
 private fun CategoryCard(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+    /** The category's images. */
     val g = m.groups[c.key]
+    /** Number of images. */
     val count = g?.items?.size ?: 0
+    /** Newest image as cover. */
     val cover: Photo? = g?.items?.firstOrNull()
     AppCard(Modifier.alpha(if (dim) 0.6f else 1f).testTag("cat_${c.key}"), onClick = onClick, padding = 0.dp) {
         Box(Modifier.fillMaxWidth().aspectRatio(1.5f).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -276,22 +296,37 @@ private fun CategoryCard(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean
 
 // ------------------------------------------------------------------ one category
 
+/** One category's images with subcategory filter, sort, selection and actions. */
 @Composable
 fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
+    /** Smart Categories state. */
     val m = smartModel(vm)
+    /** For sharing. */
     val ctx = LocalContext.current
+    /** The category. */
     val cat = m.categories.firstOrNull { it.key == key }
+    /** Its enabled subcategories. */
     val subs = m.subcategories(key).filter { it.enabled }
+    /** Selected subcategory filter (null = all). */
     var sub by remember(key) { mutableStateOf<String?>(null) }
+    /** Sort order. */
     var newestFirst by remember { mutableStateOf(true) }
+    /** Sort menu open? */
     var sortMenu by remember { mutableStateOf(false) }
+    /** Selection mode on? */
     var selecting by remember { mutableStateOf(false) }
+    /** Selected image URIs. */
     var picked by remember { mutableStateOf(setOf<String>()) }
+    /** "Remove from here" dialog open? */
     var confirmRemove by remember { mutableStateOf(false) }
 
+    /** All images of the category. */
     val all = m.groups[key]?.items.orEmpty()
+    /** Category the remove action applies to. */
     val shownKey = sub ?: key
+    /** Images shown (filtered by subcategory). */
     val base = if (sub == null) all else m.groups[sub!!]?.items.orEmpty()
+    /** Sorted by date. */
     val items = remember(base, newestFirst) { if (newestFirst) base else base.asReversed() }
 
     Scaffold(
@@ -378,6 +413,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     }
 
     if (confirmRemove && cat != null) {
+        /** The category (or subcategory) to remove from. */
         val target = m.categories.firstOrNull { it.key == shownKey } ?: cat
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
@@ -394,8 +430,11 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     }
 }
 
+/** Opens Android's share sheet for one or more images. */
 private fun shareImages(ctx: android.content.Context, uris: Collection<String>) {
+    /** Image URIs. */
     val list = ArrayList(uris.map { Uri.parse(it) })
+    /** SEND for one image, SEND_MULTIPLE for several. */
     val i = if (list.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, list.first())
     else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
     ctx.startActivity(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
@@ -403,24 +442,33 @@ private fun shareImages(ctx: android.content.Context, uris: Collection<String>) 
 
 // ------------------------------------------------------------------ assign categories to images
 
+/** Tick categories for one or more images; Save writes only what changed. */
 @Composable
 fun SmartCategoryAssignScreen(vm: AppViewModel, uris: Set<String>) {
+    /** Smart Categories state. */
     val m = smartModel(vm)
+    /** Categories that can be assigned. */
     val cats = m.categories.filter { it.enabled && !it.isUnclassified }
+    /** Top-level categories. */
     val tops = cats.filter { it.isTop }
     // How many of the chosen images are in each category now.
     val initial = remember(uris, m.groups) {
+        /** How many of the images are in each category now. */
         val counts = HashMap<String, Int>()
         uris.forEach { u -> m.effective(u).forEach { counts.merge(it, 1, Int::plus) } }
         counts
     }
+    /** Starting checkbox state: none, all or some of the images. */
     fun startState(k: String) = when (initial[k] ?: 0) {
         0 -> ToggleableState.Off
         uris.size -> ToggleableState.On
         else -> ToggleableState.Indeterminate
     }
+    /** Checkbox changes made by the user. */
     val state = remember(uris) { mutableStateMapOf<String, ToggleableState>() }
+    /** Which categories show their subcategories. */
     val open = remember { mutableStateMapOf<String, Boolean>() }
+    /** Current checkbox state. */
     fun current(k: String) = state[k] ?: startState(k)
 
     Scaffold(
@@ -486,13 +534,20 @@ fun SmartCategoryAssignScreen(vm: AppViewModel, uris: Set<String>) {
 
 // ------------------------------------------------------------------ manage categories
 
+/** Turn built-in categories on/off; create, rename and delete your own; rescan. */
 @Composable
 fun SmartCategoryManageScreen(vm: AppViewModel) {
+    /** Smart Categories state. */
     val m = smartModel(vm)
+    /** Category being edited. */
     var editing by remember { mutableStateOf<SmartCategory?>(null) }
+    /** "New category" dialog open? */
     var creating by remember { mutableStateOf(false) }
+    /** Category being deleted. */
     var deleting by remember { mutableStateOf<SmartCategory?>(null) }
+    /** Built-in top-level categories. */
     val system = m.categories.filter { it.isSystem && it.isTop }
+    /** Custom categories. */
     val custom = m.categories.filter { !it.isSystem }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -580,9 +635,12 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
     }
 }
 
+/** Dialog for a category's name and keywords. */
 @Composable
 private fun CategoryDialog(title: String, name: String, keywords: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String, List<String>) -> Unit) {
+    /** Name being typed. */
     var n by remember { mutableStateOf(name) }
+    /** Keywords being typed. */
     var k by remember { mutableStateOf(keywords) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -602,19 +660,28 @@ private fun CategoryDialog(title: String, name: String, keywords: String, confir
 
 // ------------------------------------------------------------------ section on the photo screen
 
+/** Smart Categories facts for one image on the photo screen. */
 @Composable
 fun SmartCategorySection(vm: AppViewModel, p: Photo) {
     if (p.media.isVideo) return
+    /** Smart Categories state. */
     val m = smartModel(vm)
+    /** The image URI. */
     val uri = p.media.uri
     // Recomputed whenever the store changes (the model's groups change with it).
     val eff = remember(uri, m.groups) { m.effective(uri) }
+    /** Saved classifications by key. */
     val hits = remember(uri, m.groups) { m.hits(uri).associateBy { it.key } }
+    /** Saved origin. */
     val origin = remember(uri, m.groups) { m.origin(uri) }
+    /** Matched words/labels ("Why these categories?"). */
     var why by remember(uri) { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(uri, m.groups) { why = m.tags(uri).filter { it.kind == SmartTag.EVIDENCE }.map { it.value } }
+    /** Explanation expanded? */
     var showWhy by remember { mutableStateOf(false) }
+    /** Top-level categories, manual first, then by confidence. */
     val tops = m.categories.filter { it.key in eff && it.isTop }.sortedByDescending { hits[it.key]?.let { h -> if (h.source == Source.MANUAL) 2f else h.confidence } ?: 0f }
+    /** Subcategories. */
     val subs = m.categories.filter { it.key in eff && !it.isTop }
 
     AppCard(Modifier.testTag("smartSection")) {

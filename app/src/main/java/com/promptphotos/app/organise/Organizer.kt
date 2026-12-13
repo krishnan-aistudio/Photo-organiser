@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  "Organise with a prompt", step 2: applies a Plan (from Planner) to the photos in memory and returns
+  virtual albums. Files are never moved or copied.
+*/
+
 package com.promptphotos.app.organise
 
 import com.promptphotos.app.domain.*
@@ -10,11 +16,15 @@ import java.util.Locale
 /** Applies a plan to the photos in memory and returns virtual albums. Files are untouched. */
 object Organizer {
 
+    /** Builds the albums for one prompt. */
     fun apply(prompt: String, plan: Plan, photos: List<Photo>): OrganizeResult {
+        /** Optional scope: limit everything to matching photos first. */
         val scoped = plan.scope?.let { s -> photos.filter { s.matches(it) } } ?: photos
+        /** URIs already placed in an album (unless the plan allows overlap). */
         val taken = HashSet<String>()
         val albums = ArrayList<Album>()
 
+        // Named albums from the plan, in order; each photo goes to the first album that matches.
         for (rule in plan.albums) {
             val items = scoped.filter { (plan.allowOverlap || it.media.uri !in taken) && rule.match.matches(it) }
             if (items.isNotEmpty()) {
@@ -23,6 +33,7 @@ object Organizer {
             }
         }
 
+        /** Photos not placed yet can be grouped (by event, month...) or put in "Everything else". */
         var rest = scoped.filter { it.media.uri !in taken }
         if (plan.groupBy != null && rest.isNotEmpty()) {
             albums += group(rest, plan.groupBy)
@@ -32,13 +43,16 @@ object Organizer {
             albums += Album("Everything else", "Photos that did not fit the request.", rest)
         }
 
+        /** Tell the user if some photos weren't scanned (only name/folder/date could be used). */
         val unscanned = photos.count { it.info == null }
         val note = if (unscanned > 0) "$unscanned items are not scanned yet, so only their folder, name and date were used." else ""
         return OrganizeResult(prompt, plan.title, plan.summary, albums, note)
     }
 
+    /** Date formatter in the phone's language. */
     private fun fmt(p: String) = SimpleDateFormat(p, Locale.getDefault())
 
+    /** Groups photos by year, month, day, folder, kind, top label, or (default) event. */
     fun group(items: List<Photo>, by: String): List<Album> = when (by) {
         "year" -> byKey(items, { fmt("yyyy").format(Date(it.media.dateTaken)) }, sortByDateDesc = true)
         "month" -> byKey(items, { fmt("MMMM yyyy").format(Date(it.media.dateTaken)) }, sortByDateDesc = true)
@@ -49,6 +63,7 @@ object Organizer {
         else -> byEvent(items)
     }
 
+    /** Groups by a key; date groups are ordered newest first, others largest first. */
     private fun byKey(items: List<Photo>, key: (Photo) -> String, sortByDateDesc: Boolean): List<Album> {
         val groups = items.groupBy(key)
         val ordered = if (sortByDateDesc) groups.entries.sortedByDescending { e -> e.value.maxOf { it.media.dateTaken } }
@@ -56,6 +71,7 @@ object Organizer {
         return ordered.map { Album(it.key, "", it.value.sortedByDescending { p -> p.media.dateTaken }) }
     }
 
+    /** Groups by each photo's strongest label; groups under 3 photos are merged into "Other". */
     private fun byLabel(items: List<Photo>): List<Album> {
         val top = items.groupBy { p ->
             p.info?.labels?.maxByOrNull { it.second }?.first ?: "Not scanned"
@@ -90,6 +106,7 @@ object Organizer {
         return out
     }
 
+    /** "12 Mar 2024", "12 Mar – 14 Mar 2024" or a range across years. */
     private fun dateRange(a: Long, b: Long): String {
         val ca = Calendar.getInstance().apply { timeInMillis = a }
         val cb = Calendar.getInstance().apply { timeInMillis = b }

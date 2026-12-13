@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartRules.kt
+===================================================================
+
+PURPOSE
+Pure rules for what the user sees.
+
+CONTENTS
+- SmartMembership.effective(): manual additions always shown; removed categories never shown again;
+  automatic ones only at >= 60%; subcategories imply their parent; disabled categories hidden.
+- SmartMembership.manualChanges(): rows to write when the user changes categories (removing a parent
+  removes its subcategories; adding a subcategory adds its parent).
+
+USED BY
+SmartCategoryStore, unit tests.

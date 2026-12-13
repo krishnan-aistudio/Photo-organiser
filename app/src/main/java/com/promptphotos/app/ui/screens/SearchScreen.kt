@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  The Search tab: search box, filter chips (media, date, category), suggestions and recent searches,
+  an explanation of what is being matched, and the result grid.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
@@ -75,6 +81,7 @@ private val SUGGESTIONS = listOf(
     "Payment screenshots", "Train ticket", "Large videos", "Photos from last month",
 )
 
+/** The Search tab. */
 @Composable
 fun SearchTab(vm: AppViewModel) {
     val focus = LocalFocusManager.current
@@ -82,6 +89,7 @@ fun SearchTab(vm: AppViewModel) {
     val active = vm.searchText.isNotBlank() || f != SearchFilters()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Search field in the top bar.
         topBar = {
             TopAppBar(
                 title = { Text("Search", fontWeight = FontWeight.Bold) },
@@ -121,6 +129,7 @@ fun SearchTab(vm: AppViewModel) {
             }
 
             if (!active) {
+                // Example searches when the box is empty.
                 item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Suggested") }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -129,6 +138,7 @@ fun SearchTab(vm: AppViewModel) {
                 }
                 if (vm.recentSearches.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
+                        // Recent searches with a "Clear" action.
                         SectionTitle("Recent searches") { TextButton(onClick = { vm.clearRecentSearches() }) { Text("Clear") } }
                     }
                     vm.recentSearches.forEach { r ->
@@ -183,6 +193,7 @@ fun SearchTab(vm: AppViewModel) {
     }
 }
 
+/** Filter chips: photos/videos, date range and category. */
 @Composable
 private fun Filters(vm: AppViewModel, f: SearchFilters) {
     var dateOpen by remember { mutableStateOf(false) }

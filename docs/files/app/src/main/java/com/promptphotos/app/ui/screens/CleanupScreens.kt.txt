@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/CleanupScreens.kt
+=========================================================================
+
+PURPOSE
+The Clean tab and every clean-up tool.
+
+CONTENTS
+CleanUpTab (overview), DuplicatesScreen and SimilarScreen (built on GroupsScreen + GroupCard with
+"Select all except best copy"), CompareScreen (swipe through a look-alike group, "Keep this one"),
+SelectGrid (shared selectable grid), LargeFilesScreen, BlurredScreen, ScreenshotsScreen,
+RecycleBinScreen. All selections go to the review screen; nothing is pre-selected for similar photos.
+
+USED BY
+AppRoot (Tabs.CLEAN and clean-up routes).

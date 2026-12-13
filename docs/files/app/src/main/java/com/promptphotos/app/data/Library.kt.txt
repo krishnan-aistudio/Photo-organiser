@@ -1,0 +1,20 @@
+FILE: app/src/main/java/com/promptphotos/app/data/Library.kt
+============================================================
+
+PURPOSE
+The app's single source of truth for scan results. It keeps an in-memory copy (metadata and short
+text, never images) of the Room tables media_item, media_category and doc_info, so screens are fast,
+and writes changes back in batches.
+
+WHAT IT DOES
+- ensureLoaded(): loads the database once (and imports v1.x JSON results if the database is empty).
+- photo(): builds a Photo (item + scan results + categories + document details).
+- needsIndex / needsFullIndex / needsSmart / needsDeepText: incremental-scan decisions (IndexPolicy).
+- putIndex, putDeepText, putSmart, putSha: store results from the scan.
+- setManualCategory, updateDoc: the user's corrections (saved immediately, never overwritten).
+- save(): writes changed rows in one transaction; prune()/forget(): remove deleted files;
+  clearScans()/clearDerived()/resetCategories(): privacy and maintenance actions.
+- version: a counter that changes on every update so the UI refreshes.
+
+USED BY
+AppViewModel, ScanWorker, NewMediaWorker, SmartCategoryWorker, tests.

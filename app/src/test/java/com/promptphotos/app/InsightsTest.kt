@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for the analysis and storage maths: breakdowns, empty/one-photo libraries, the
+  delete guard, recommendations counted once, and the label codec.
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.data.LabelCodec
@@ -15,9 +21,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Tests for Analysis, StorageInsights, DeleteGuard and LabelCodec. */
 class InsightsTest {
     private val MB = 1024L * 1024
 
+    // Test: Storage breakdown adds up.
     @Test fun storageBreakdownAddsUp() {
         val items = listOf(
             Fx.media(1, size = 3 * MB),
@@ -33,16 +41,19 @@ class InsightsTest {
         assertEquals(0.6f, d.usedFraction, 0.0001f)
     }
 
+    // Test: Other used never negative.
     @Test fun otherUsedNeverNegative() {
         val b = MediaBreakdown.of(listOf(Fx.media(1, size = 900 * MB)))
         assertEquals(0L, DeviceStorage(1000 * MB, 500 * MB).otherUsed(b))
     }
 
+    // Test: Empty library analysis.
     @Test fun emptyLibraryAnalysis() {
         val a = Analysis.compute(emptyList(), { null }, 10 * MB)
         assertEquals(0, a.exactFiles); assertEquals(0L, a.exactBytes); assertTrue(a.large.isEmpty()); assertTrue(a.ready)
     }
 
+    // Test: Analysis finds large blurred and pending.
     @Test fun analysisFindsLargeBlurredAndPending() {
         val big = Fx.photo(Fx.media(1, size = 20 * MB, mime = "video/mp4"))
         val blurry = Fx.photo(Fx.media(2, size = 2 * MB), dhash = 1L, sharp = 10.0)
@@ -56,6 +67,7 @@ class InsightsTest {
         assertEquals(3, a.pendingHash) // three 2 MB files share a size and have no hash yet
     }
 
+    // Test: Reclaimable excludes the kept copy.
     @Test fun reclaimableExcludesTheKeptCopy() {
         val a = Fx.photo(Fx.media(1, size = 5 * MB))
         val b = Fx.photo(Fx.media(2, size = 5 * MB))
@@ -65,6 +77,7 @@ class InsightsTest {
         assertEquals(10 * MB, an.exactBytes)
     }
 
+    // Test: Delete guard spots whole groups.
     @Test fun deleteGuardSpotsWholeGroups() {
         val a = Fx.photo(Fx.media(1, size = 5))
         val b = Fx.photo(Fx.media(2, size = 5))
@@ -76,6 +89,7 @@ class InsightsTest {
         assertEquals(listOf(g), DeleteGuard.fullyDeletedGroups(setOf(a.media.uri, b.media.uri), listOf(g)))
     }
 
+    // Test: Smart albums use labels and metadata.
     @Test fun smartAlbumsUseLabelsAndMetadata() {
         val food = Fx.photo(Fx.media(1), labels = listOf("Food"))
         val dog = Fx.photo(Fx.media(2), labels = listOf("Dog"))
@@ -91,6 +105,7 @@ class InsightsTest {
         assertTrue(inAlbum("family").isEmpty())
     }
 
+    // Test: Scope filters folders and videos.
     @Test fun scopeFiltersFoldersAndVideos() {
         val cam = Fx.media(1, path = "DCIM/Camera/")
         val wa = Fx.media(2, path = "WhatsApp/Media/")
@@ -100,12 +115,14 @@ class InsightsTest {
         assertEquals(3, Scope.filter(listOf(cam, wa, vid), true, setOf("DCIM/"), true).size)
     }
 
+    // Test: Label codec round trip.
     @Test fun labelCodecRoundTrip() {
         val labels = listOf("Dog" to 0.91f, "Grass" to 0.5f)
         assertEquals(labels, LabelCodec.decode(LabelCodec.encode(labels)))
         assertTrue(LabelCodec.decode("").isEmpty())
     }
 
+    // Test: Formatting.
     @Test fun formatting() {
         assertEquals("1.5 MB", formatBytes(1536 * 1024))
         assertEquals("2.0 GB", formatBytes(2L * 1024 * 1024 * 1024))

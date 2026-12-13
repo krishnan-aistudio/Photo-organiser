@@ -1,0 +1,9 @@
+FILE: app/src/test/java/com/promptphotos/app/SearchAndAlbumsTest.kt
+===================================================================
+
+PURPOSE
+JVM unit tests for domain/SmartSearch.kt and domain/SmartAlbums.kt: everyday queries become
+conditions, relative dates, months/years, keyword matching with plurals, filters, and smart album
+contents and sorting.
+HOW TO RUN
+gradle testDebugUnitTest.

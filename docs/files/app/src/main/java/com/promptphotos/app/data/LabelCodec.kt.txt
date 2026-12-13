@@ -1,0 +1,12 @@
+FILE: app/src/main/java/com/promptphotos/app/data/LabelCodec.kt
+===============================================================
+
+PURPOSE
+Converts ML Kit image labels (for example "Dog" 0.92) to a single text value for the database
+column media_item.labels, and back.
+
+FORMAT
+One label per line: name, a TAB, then the confidence ("Dog\t0.92").
+
+USED BY
+Library.kt (save/load scan results), LegacyImport.kt (v1 import), unit tests.

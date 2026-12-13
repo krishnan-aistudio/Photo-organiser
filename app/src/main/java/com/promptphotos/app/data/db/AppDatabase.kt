@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The Room database: DAOs (the SQL queries), the database class with its singleton, and the
+  migrations 1->2 (smart organisation) and 2->3 (Smart Categories). There is deliberately no
+  destructive fallback: a failed migration must never wipe the user's albums.
+*/
+
 package com.promptphotos.app.data.db
 
 import android.content.Context
@@ -19,14 +26,18 @@ import com.promptphotos.app.smartcat.data.ImageTagEntity
 import com.promptphotos.app.smartcat.data.SmartCategoryDao
 import kotlinx.coroutines.flow.Flow
 
+/** Queries on media_item. */
 @Dao
 interface MediaItemDao {
+    /** Every row (loaded once into the Library). */
     @Query("SELECT * FROM media_item")
     fun all(): List<MediaItemEntity>
 
+    /** Number of analysed items. */
     @Query("SELECT COUNT(*) FROM media_item WHERE indexedAt > 0")
     fun indexedCount(): Int
 
+    /** Insert or update rows by primary key. */
     @Upsert
     fun upsert(items: List<MediaItemEntity>)
 
@@ -34,6 +45,7 @@ interface MediaItemDao {
     @Query("DELETE FROM media_item WHERE uri IN (:uris)")
     fun deleteChunk(uris: List<String>)
 
+    /** Deletes every row (Clear scan data). */
     @Query("DELETE FROM media_item")
     fun clear()
 
@@ -48,15 +60,19 @@ interface MediaItemDao {
     @Query("UPDATE media_item SET smartVersion = 0")
     fun resetCategories()
 
+    /** Number of categorised items. */
     @Query("SELECT COUNT(*) FROM media_item WHERE smartVersion > 0")
     fun categorisedCount(): Int
 }
 
+/** Queries on media_category. */
 @Dao
 interface CategoryDao {
+    /** Every category row. */
     @Query("SELECT * FROM media_category")
     fun all(): List<MediaCategoryEntity>
 
+    /** Insert or update category rows. */
     @Upsert
     fun upsert(rows: List<MediaCategoryEntity>)
 
@@ -64,12 +80,15 @@ interface CategoryDao {
     @Query("DELETE FROM media_category WHERE source = 0 AND mediaUri IN (:uris)")
     fun deleteAutoFor(uris: List<String>)
 
+    /** Deletes one item's row for one category. */
     @Query("DELETE FROM media_category WHERE mediaUri = :uri AND categoryKey = :key")
     fun delete(uri: String, key: String)
 
+    /** Deletes all category rows of some items. */
     @Query("DELETE FROM media_category WHERE mediaUri IN (:uris)")
     fun deleteFor(uris: List<String>)
 
+    /** Deletes all automatic rows (keeps manual choices). */
     @Query("DELETE FROM media_category WHERE source = 0")
     fun clearAuto()
 
@@ -82,23 +101,30 @@ interface CategoryDao {
     )
     fun urisIn(key: String, minConfidence: Float): List<String>
 
+    /** How many items each category has (automatic at/above a confidence, or manual). */
     @Query("SELECT categoryKey, COUNT(*) AS n FROM media_category WHERE (source = 0 AND confidence >= :minConfidence) OR source = 1 GROUP BY categoryKey")
     fun counts(minConfidence: Float): List<CategoryCount>
 }
 
+/** Result row of [CategoryDao.counts]. */
 data class CategoryCount(val categoryKey: String, val n: Int)
 
+/** Queries on doc_info. */
 @Dao
 interface DocInfoDao {
+    /** Every document row. */
     @Query("SELECT * FROM doc_info")
     fun all(): List<DocInfoEntity>
 
+    /** One item's document details. */
     @Query("SELECT * FROM doc_info WHERE mediaUri = :uri")
     fun get(uri: String): DocInfoEntity?
 
+    /** Insert or update document rows. */
     @Upsert
     fun upsert(rows: List<DocInfoEntity>)
 
+    /** Deletes document rows of some items. */
     @Query("DELETE FROM doc_info WHERE mediaUri IN (:uris)")
     fun deleteFor(uris: List<String>)
 
@@ -107,33 +133,43 @@ interface DocInfoDao {
     fun clearAuto()
 }
 
+/** Queries on view_history and favourite. */
 @Dao
 interface ActivityDao {
+    /** Records that a photo was opened. */
     @Upsert
     suspend fun recordView(v: ViewEntity)
 
+    /** Latest viewed photos, as a live stream. */
     @Query("SELECT * FROM view_history ORDER BY viewedAt DESC LIMIT :limit")
     fun observeViews(limit: Int): Flow<List<ViewEntity>>
 
+    /** Clears the viewed history. */
     @Query("DELETE FROM view_history")
     suspend fun clearViews()
 
+    /** Favourites marked in the app, as a live stream. */
     @Query("SELECT * FROM favourite")
     fun observeFavourites(): Flow<List<FavouriteEntity>>
 
+    /** Marks a favourite. */
     @Upsert
     suspend fun addFavourite(f: FavouriteEntity)
 
+    /** Unmarks a favourite. */
     @Query("DELETE FROM favourite WHERE mediaUri = :uri")
     suspend fun removeFavourite(uri: String)
 
+    /** Removes view history of deleted items. */
     @Query("DELETE FROM view_history WHERE mediaUri IN (:uris)")
     fun deleteViewsFor(uris: List<String>)
 
+    /** Removes favourites of deleted items. */
     @Query("DELETE FROM favourite WHERE mediaUri IN (:uris)")
     fun deleteFavouritesFor(uris: List<String>)
 }
 
+/** Light album row for lists. */
 data class AlbumSummary(
     val id: Long,
     val name: String,
@@ -141,47 +177,62 @@ data class AlbumSummary(
     val updatedAt: Long,
 )
 
+/** Queries on album and album_media. */
 @Dao
 interface AlbumDao {
+    /** All albums, most recently changed first, as a live stream. */
     @Query("SELECT id, name, description, updatedAt FROM album ORDER BY updatedAt DESC")
     fun observeAlbums(): Flow<List<AlbumSummary>>
 
+    /** All album links, as a live stream. */
     @Query("SELECT * FROM album_media ORDER BY addedAt DESC")
     fun observeLinks(): Flow<List<AlbumMediaEntity>>
 
+    /** One album. */
     @Query("SELECT * FROM album WHERE id = :id")
     suspend fun get(id: Long): AlbumEntity?
 
+    /** Creates an album and returns its id. */
     @Insert
     suspend fun insert(album: AlbumEntity): Long
 
+    /** Renames an album. */
     @Query("UPDATE album SET name = :name, updatedAt = :now WHERE id = :id")
     suspend fun rename(id: Long, name: String, now: Long)
 
+    /** Marks an album as changed. */
     @Query("UPDATE album SET updatedAt = :now WHERE id = :id")
     suspend fun touch(id: Long, now: Long)
 
+    /** Deletes an album (its links are removed by the cascade). */
     @Query("DELETE FROM album WHERE id = :id")
     suspend fun delete(id: Long)
 
+    /** Adds items; existing links are ignored. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addMedia(links: List<AlbumMediaEntity>)
 
+    /** Removes items from an album (files stay). */
     @Query("DELETE FROM album_media WHERE albumId = :albumId AND mediaUri IN (:uris)")
     suspend fun removeMedia(albumId: Long, uris: List<String>)
 
+    /** URIs in an album. */
     @Query("SELECT mediaUri FROM album_media WHERE albumId = :albumId")
     suspend fun mediaOf(albumId: Long): List<String>
 }
 
+/** Queries on scan_history and cleanup_event. */
 @Dao
 interface HistoryDao {
+    /** Starts a scan record and returns its id. */
     @Insert
     fun insertScan(s: ScanHistoryEntity): Long
 
+    /** One scan record. */
     @Query("SELECT * FROM scan_history WHERE id = :id")
     fun scan(id: Long): ScanHistoryEntity?
 
+    /** Updates a scan record. */
     @Upsert
     fun updateScan(s: ScanHistoryEntity)
 
@@ -189,15 +240,19 @@ interface HistoryDao {
     @Query("UPDATE scan_history SET status = 'INTERRUPTED' WHERE status = 'RUNNING' AND id != :currentId")
     fun markInterrupted(currentId: Long)
 
+    /** Latest scans, as a live stream. */
     @Query("SELECT * FROM scan_history ORDER BY startTime DESC LIMIT :limit")
     fun observeScans(limit: Int): Flow<List<ScanHistoryEntity>>
 
+    /** Records a deletion. */
     @Insert
     suspend fun insertCleanup(e: CleanupEventEntity): Long
 
+    /** Latest deletions, as a live stream. */
     @Query("SELECT * FROM cleanup_event ORDER BY createdAt DESC LIMIT :limit")
     fun observeCleanups(limit: Int): Flow<List<CleanupEventEntity>>
 
+    /** Clears scan history. */
     @Query("DELETE FROM scan_history")
     fun clearScans()
 }
@@ -214,18 +269,28 @@ interface HistoryDao {
     version = 3,
     exportSchema = true,
 )
+/** The database. Room generates the implementation at build time (KSP). */
 abstract class AppDatabase : RoomDatabase() {
+    /** media_item queries. */
     abstract fun media(): MediaItemDao
+    /** Album queries. */
     abstract fun albums(): AlbumDao
+    /** History queries. */
     abstract fun history(): HistoryDao
+    /** Category queries. */
     abstract fun categories(): CategoryDao
+    /** Document queries. */
     abstract fun docs(): DocInfoDao
+    /** Views and favourites queries. */
     abstract fun activity(): ActivityDao
+    /** Smart Categories queries (version 3). */
     abstract fun smartCategories(): SmartCategoryDao
 
+    /** Singleton holder. */
     companion object {
         @Volatile private var instance: AppDatabase? = null
 
+        /** The one database instance, created on first use (thread-safe). */
         fun get(ctx: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(ctx.applicationContext, AppDatabase::class.java, NAME)
                 // v1.x data (JSON files) is imported once by LegacyImport; Room versions migrate below.
@@ -234,10 +299,12 @@ abstract class AppDatabase : RoomDatabase() {
                 .build().also { instance = it }
         }
 
+        /** File name of the database in the app's private storage. */
         const val NAME = "photo_organiser.db"
     }
 }
 
+/** Schema migrations between database versions. */
 object Migrations {
     /**
      * Version 2: smart organisation. Adds quality, screenshot and categorisation columns to
@@ -245,11 +312,13 @@ object Migrations {
      * Existing rows, albums and history are kept; new columns start empty and the next scan fills them.
      */
     val MIGRATION_1_2 = object : Migration(1, 2) {
+        /** Runs the SQL below inside Room's migration transaction. */
         override fun migrate(db: SupportSQLiteDatabase) {
             STATEMENTS_1_2.forEach { db.execSQL(it) }
         }
     }
 
+    /** SQL for 1 -> 2: only adds columns (with defaults) and new tables. */
     val STATEMENTS_1_2 = listOf(
         "ALTER TABLE `media_item` ADD COLUMN `dateAdded` INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE `media_item` ADD COLUMN `brightness` REAL",
@@ -275,11 +344,13 @@ object Migrations {
      * is changed or removed. The categories themselves are seeded by the app on first use.
      */
     val MIGRATION_2_3 = object : Migration(2, 3) {
+        /** Runs the SQL below inside Room's migration transaction. */
         override fun migrate(db: SupportSQLiteDatabase) {
             STATEMENTS_2_3.forEach { db.execSQL(it) }
         }
     }
 
+    /** SQL for 2 -> 3: five new tables and their indexes. Matches Room's generated schema 3.json exactly. */
     val STATEMENTS_2_3 = listOf(
         "CREATE TABLE IF NOT EXISTS `image_category` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryKey` TEXT NOT NULL, " +
             "`name` TEXT NOT NULL, `description` TEXT NOT NULL, `icon` TEXT NOT NULL, `parentCategoryId` INTEGER, " +
@@ -308,5 +379,6 @@ object Migrations {
         "CREATE INDEX IF NOT EXISTS `index_image_processing_state_status` ON `image_processing_state` (`status`)",
     )
 
+    /** Every migration, registered with the database builder. */
     val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

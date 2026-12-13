@@ -1,3 +1,8 @@
+/*
+  FILE OVERVIEW
+  Compose UI tests: onboarding navigation and the delete review's extra confirmation.
+*/
+
 package com.promptphotos.app
 
 import androidx.compose.ui.test.assertIsEnabled
@@ -17,10 +22,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** Compose UI tests. */
 @RunWith(AndroidJUnit4::class)
 class UiTest {
     @get:Rule val rule = createComposeRule()
 
+    // Test: Onboarding next then get started.
     @Test fun onboardingNextThenGetStarted() {
         var done = false
         rule.setContent { AppTheme { OnboardingScreen(onDone = { done = true }) } }
@@ -30,6 +37,7 @@ class UiTest {
         assertTrue(done)
     }
 
+    // Test: Onboarding skip.
     @Test fun onboardingSkip() {
         var done = false
         rule.setContent { AppTheme { OnboardingScreen(onDone = { done = true }) } }
@@ -41,6 +49,7 @@ class UiTest {
         MediaItem(id, "content://media/external/images/media/$id", "a.jpg", "DCIM/", "DCIM", 0, "image/jpeg", 10, 10, 1024), null,
     )
 
+    // Test: Deleting every copy needs extra confirmation.
     @Test fun deletingEveryCopyNeedsExtraConfirmation() {
         rule.setContent {
             AppTheme {
@@ -56,6 +65,7 @@ class UiTest {
         rule.onNodeWithTag("ackWhole").assertExists()
     }
 
+    // Test: Confirm enabled for normal selection.
     @Test fun confirmEnabledForNormalSelection() {
         rule.setContent {
             AppTheme {

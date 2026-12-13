@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/Components.kt
+========================================================================
+
+PURPOSE
+Shared composables so all screens look consistent.
+
+CONTENTS
+AppLogo, AppCard, SectionTitle, IconBadge, CategoryTile, CategoryRow, StorageRing, DonutChart +
+Segment + LegendRow, Thumb (tile-sized thumbnails via Coil, never full resolution), VideoBadge,
+SelectableThumb (tap to select, long-press to open), BackTopBar, EmptyState, Banner, DeleteBar,
+StatPill, Spacer8.
+
+USED BY
+Every screen file.

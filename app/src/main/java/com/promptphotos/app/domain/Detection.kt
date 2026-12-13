@@ -1,8 +1,15 @@
+/*
+  FILE OVERVIEW
+  Duplicate and look-alike detection, pure Kotlin (no Android), so it is fully unit-tested.
+  Exact copies: same size + same SHA-256. Look-alikes: close in time, same shape, similar dHash fingerprint.
+*/
+
 package com.promptphotos.app.domain
 
 import kotlin.math.abs
 import kotlin.math.max
 
+/** How sure a group is: identical bytes, very similar fingerprints, or possibly similar. */
 enum class Confidence(val label: String) { EXACT("Identical"), HIGH("Very similar"), POSSIBLE("Possibly similar") }
 
 /**
@@ -10,13 +17,17 @@ enum class Confidence(val label: String) { EXACT("Identical"), HIGH("Very simila
  * [keep] is only a suggestion; [keepReason] explains it to the user.
  */
 data class DupGroup(
+    /** Stable id used by the Compare screen (prefix "x" = exact, "s" = similar). */
     val id: String,
+    /** true = byte-identical copies, false = look-alikes. */
     val exact: Boolean,
+    /** Every photo in the group, including the suggested keeper. */
     val items: List<Photo>,
     val keep: Photo,
     val keepReason: String,
     val confidence: Confidence,
 ) {
+    /** Total size of all items in the group. */
     val totalBytes: Long get() = items.sumOf { it.media.size }
     /** Space freed if every item except [keep] is removed. */
     val reclaimableBytes: Long get() = totalBytes - keep.media.size
@@ -50,7 +61,9 @@ object Detection {
      */
     fun exactGroups(photos: List<Photo>, sha: (MediaItem) -> String?): List<DupGroup> {
         val out = ArrayList<DupGroup>()
+        // Group by byte size first: files of different sizes can never be identical.
         photos.filter { it.media.size > 0 }.groupBy { it.media.size }.values.filter { it.size > 1 }.forEach { sameSize ->
+            // Only items whose hash is already known take part; then group them by hash.
             sameSize.mapNotNull { p -> sha(p.media)?.let { it to p } }
                 .groupBy({ it.first }, { it.second })
                 .forEach { (hash, list) ->
@@ -68,14 +81,18 @@ object Detection {
      * whose fingerprints differ in few bits and whose shapes match. Builds groups, not pairs.
      */
     fun similarGroups(photos: List<Photo>, skipUris: Set<String>): List<DupGroup> {
+        /** Only analysed photos with a fingerprint, sorted by time so the time window can be scanned quickly. */
         val list = photos.filter { !it.media.isVideo && it.info?.dhash != null && it.media.uri !in skipUris }
             .sortedBy { it.media.dateTaken }
+        /** Union-find ("disjoint set") so chains of look-alikes end up in one group. */
         val parent = IntArray(list.size) { it }
+        /** Finds a group's root, compressing the path as it goes (keeps it fast). */
         fun find(i: Int): Int {
             var x = i
             while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x] }
             return x
         }
+        // Compare each photo with the later ones inside the time window only.
         for (i in list.indices) {
             var j = i + 1
             while (j < list.size && list[j].media.dateTaken - list[i].media.dateTaken <= SIMILAR_WINDOW_MS) {
@@ -85,9 +102,11 @@ object Detection {
                 j++
             }
         }
+        // Turn union-find roots into groups of 2+ photos and pick the recommended one.
         return list.indices.groupBy { find(it) }.values.filter { it.size > 1 }.map { idx ->
             val items = idx.map { list[it] }
             val (keep, why) = bestShot(items)
+            /** The group's confidence comes from its least similar member. */
             val worst = items.maxOf { distance(it.info!!.dhash!!, keep.info!!.dhash!!) }
             val conf = if (worst <= HIGH_CONFIDENCE_DISTANCE) Confidence.HIGH else Confidence.POSSIBLE
             DupGroup("s" + items.first().media.uri, false, items, keep, why, conf)
@@ -97,8 +116,10 @@ object Detection {
     /** 0.0 = unrelated, 1.0 = identical fingerprint. Shown as "similarity". */
     fun similarity(a: Long, b: Long): Double = 1.0 - distance(a, b) / 64.0
 
+    /** Number of differing bits between two 64-bit fingerprints (Hamming distance). */
     fun distance(a: Long, b: Long): Int = java.lang.Long.bitCount(a xor b)
 
+    /** True if two items have nearly the same aspect ratio (unknown sizes never block a match). */
     fun sameShape(a: MediaItem, b: MediaItem): Boolean {
         if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return true // unknown: don't block
         val ra = a.width.toDouble() / a.height
@@ -141,6 +162,7 @@ object Detection {
         return hash
     }
 
+    /** Grey value (0-255) of a colour pixel, using the standard 0.299/0.587/0.114 weights. */
     fun luminance(argb: Int): Int =
         ((argb shr 16 and 255) * 299 + (argb shr 8 and 255) * 587 + (argb and 255) * 114) / 1000
 }

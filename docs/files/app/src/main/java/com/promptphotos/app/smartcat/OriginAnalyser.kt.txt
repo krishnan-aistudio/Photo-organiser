@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/OriginAnalyser.kt
+=======================================================================
+
+PURPOSE
+Decides an image's origin for the "AI Generated" category and the photo screen, using metadata only.
+
+RULES (in order)
+1. Confirmed AI provenance: IPTC/C2PA "trainedAlgorithmicMedia", or embedded generator settings.
+2. AI composite declaration -> Possibly edited (AI-edited); "algorithmicMedia" -> Likely AI.
+3. A known AI tool named in C2PA/XMP/EXIF fields -> Likely AI (Possibly edited if camera EXIF exists).
+4. AI tool file-name or folder patterns -> Likely AI (Possibly edited with camera EXIF).
+5. Editing software or edit history -> Possibly edited.
+6. Otherwise Unknown origin (type CAMERA if camera details exist).
+C2PA signatures are detected but not cryptographically verified; the evidence text says so.
+
+USED BY
+SmartCategoryWorker, SmartClassifier (AI subcategories), unit tests.

@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  The window theme used before Compose draws (background, transparent bars) and brand colours.
+-->
 <resources>
     <style name="Theme.PhotoOrganiser" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/brand_bg</item>

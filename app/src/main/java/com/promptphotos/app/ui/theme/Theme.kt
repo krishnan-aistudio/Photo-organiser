@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  The design system: brand colours, light and dark Material 3 colour schemes, rounded shapes,
+  typography and the AppTheme composable that applies them.
+*/
+
 package com.promptphotos.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -17,29 +23,47 @@ import androidx.compose.ui.unit.sp
 
 /** Photo-Organiser design system: electric blue, cyan, light grey background, white cards, navy text. */
 object Brand {
+    /** Primary brand blue. */
     val Blue = Color(0xFF1677F2)
+    /** Darker blue for gradients and contrast. */
     val BlueDeep = Color(0xFF0B3FB0)
+    /** Secondary cyan. */
     val Cyan = Color(0xFF18C3E6)
+    /** Dark text colour. */
     val Navy = Color(0xFF0F1B3D)
+    /** Light background. */
     val Grey = Color(0xFFF5F7FB)
+    /** Secondary text. */
     val Muted = Color(0xFF66708A)
+    /** Errors and destructive actions. */
     val Red = Color(0xFFE5484D)
+    /** Success / "keep". */
     val Green = Color(0xFF1FA463)
+    /** Soft green background. */
     val GreenSoft = Color(0xFFE3F7EC)
+    /** Warnings. */
     val Amber = Color(0xFFF5A524)
+    /** Accent purple. */
     val Purple = Color(0xFF8B5CF6)
 
     // Chart colours (photos, videos, screenshots, other, free)
     val ChartPhotos = Blue
+    /** Chart colour: videos. */
     val ChartVideos = Color(0xFFE0469B)
+    /** Chart colour: screenshots. */
     val ChartShots = Amber
+    /** Chart colour: apps & other. */
     val ChartOther = Color(0xFF9AA4BA)
+    /** Chart colour: free space. */
     val ChartFree = Color(0xFFE3E8F2)
 
+    /** Gradient for hero cards. */
     val heroGradient = Brush.linearGradient(listOf(Color(0xFF2D9BFF), BlueDeep))
+    /** Gradient for the splash screen. */
     val splashGradient = Brush.verticalGradient(listOf(Color(0xFF2D9BFF), BlueDeep))
 }
 
+/** Light colour scheme (the default design). */
 private val Light = lightColorScheme(
     primary = Brand.Blue,
     onPrimary = Color.White,
@@ -64,6 +88,7 @@ private val Light = lightColorScheme(
     onError = Color.White,
 )
 
+/** Dark colour scheme. */
 private val Dark = darkColorScheme(
     primary = Color(0xFF5AA2FF),
     onPrimary = Color(0xFF00214F),
@@ -86,6 +111,7 @@ private val Dark = darkColorScheme(
     onError = Color.White,
 )
 
+/** Rounded corner sizes. */
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
@@ -94,6 +120,7 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Text styles, slightly bolder headings than Material's defaults. */
 private val AppType = Typography().let { t ->
     t.copy(
         headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
@@ -104,8 +131,10 @@ private val AppType = Typography().let { t ->
     )
 }
 
+/** Applies colours, shapes and typography. [mode]: 0 follow the phone, 1 light, 2 dark. */
 @Composable
 fun AppTheme(mode: Int = 1, content: @Composable () -> Unit) {
+    /** Which scheme to use. */
     val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
     MaterialTheme(colorScheme = if (dark) Dark else Light, shapes = AppShapes, typography = AppType, content = content)
 }

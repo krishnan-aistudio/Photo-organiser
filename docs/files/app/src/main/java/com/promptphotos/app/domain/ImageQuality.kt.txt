@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/ImageQuality.kt
+===================================================================
+
+PURPOSE
+Estimates photo quality from a small grey copy of each photo.
+
+CONTENTS
+- Sharpness: variance of the Laplacian (edge strength) -> Potentially blurred / Low / Clear.
+- Exposure: average brightness and the share of near-black/near-white pixels -> dark/bright/good.
+- QualityScore: 0-100 score = 55% sharpness + 30% exposure + 15% resolution.
+- report(): builds a QualityReport for a photo; brightness(): measures a grey image.
+- BestPhoto.reason(): sentence such as "Recommended because this photo is sharper and better exposed."
+All values are estimates and the UI labels them so.
+
+USED BY
+Analyzer (measuring), Detection (best shot), Library (stored score), SmartAlbums (Best Photos),
+PhotoScreen and Clean Up screens (display).

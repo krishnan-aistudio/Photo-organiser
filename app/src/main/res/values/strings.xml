@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Text resources. Only the app name lives here; screen text is in the Compose code.
+-->
 <resources>
     <string name="app_name">Photo-Organiser</string>
 </resources>

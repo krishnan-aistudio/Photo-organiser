@@ -1,3 +1,11 @@
+/*
+  FILE OVERVIEW
+  The background scan (WorkManager): stage 1 copy hashing, stage 2 analysis, stage 3 organise. It is
+  incremental and resumable, shows a progress notification, records scan history, and queues the
+  Smart Categories worker when it completes. Also: the daily auto-scan, the new-photo watcher and
+  ScanScheduler, which starts/stops these jobs.
+*/
+
 package com.promptphotos.app.work
 
 import android.app.Notification
@@ -60,20 +68,29 @@ import java.util.concurrent.TimeUnit
  */
 class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
+    /** Notification shown if WorkManager starts the job as a foreground service. */
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo("Getting ready…", 0, 0)
 
+    /** The scan itself, on a background (IO) thread. */
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        /** Application context. */
         val ctx = applicationContext
+        /** The shared index of scan results. */
         val lib = Library.get(ctx)
         lib.ensureLoaded()
+        /** User settings (folders, videos, thresholds). */
         val prefs = Prefs(ctx)
+        /** Scan history table access. */
         val history = AppDatabase.get(ctx).history()
+        /** A history row for this scan, marked RUNNING. */
         val scanId = history.insertScan(
             ScanHistoryEntity(scanType = inputData.getString(KEY_TYPE) ?: "manual", startTime = System.currentTimeMillis())
         )
         history.markInterrupted(scanId)
 
+        /** Final status written to history. */
         var status = "COMPLETED"
+        /** Counters for the history row. */
         var analysed = 0
         var hashed = 0
         var errors = 0
@@ -81,19 +98,25 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var bytes = 0L
         var organised = 0
         try {
+            /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)
+            // Forget files deleted elsewhere (never on an empty list or limited access).
             lib.prune(all.mapTo(HashSet()) { it.uri }, MediaAccess.isLimited(ctx))
+            /** Only the folders and media types the user chose. */
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, prefs.includeVideos)
 
             // ---- stage 1: exact-copy candidates
             val toHash = Detection.hashCandidates(scoped).filter { lib.shaFor(it) == null }
             if (toHash.isNotEmpty()) tryForeground("Checking for copies", 0, toHash.size)
             for ((i, m) in toHash.withIndex()) {
+                // Stopping the job (user pressed Stop or Android stopped it) ends the scan cleanly.
                 if (isStopped) throw CancellationException()
+                /** Streams the file through SHA-256 (64 KB at a time). */
                 val sha = Analyzer.sha256(ctx.contentResolver, Uri.parse(m.uri))
                 if (sha != null) { lib.putSha(m, sha); hashed++ } else errors++
                 val done = i + 1
                 if (done % 10 == 0 || done == toHash.size) report(STAGE_COPIES, done, toHash.size)
+                // Save progress every 50 files, so a killed scan resumes here.
                 if (done % 50 == 0) { lib.save(); tryForeground("Checking for copies", done, toHash.size) }
             }
             lib.save()
@@ -106,6 +129,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 try {
                     for ((i, m) in todo.withIndex()) {
                         if (isStopped) throw CancellationException()
+                        /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
                         val old = lib[m.uri]
                         val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
                         if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
@@ -176,11 +200,16 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     /** Categories, screenshot type and document details for one analysed item. No image is read here. */
     private fun organise(lib: Library, m: MediaItem) {
+        /** Quick text from the analysis stage (or the larger read). */
         val info = lib[m.uri]
         val text = info?.text.orEmpty()
+        /** Screenshot type, only for confident screenshots. */
         val shotType = if (!m.isVideo && ScreenshotIntel.confidence(m, text) >= 0.5f) ScreenshotIntel.classify(m, text) else null
+        /** Document type from the text. */
         val docType = if (m.isVideo) null else DocumentIntel.classify(text)
+        /** Only these are worth extracting details (merchant, amount, date...) from. */
         val worthReading = docType != null || shotType == ScreenshotType.PAYMENT || shotType == ScreenshotType.SHOPPING || shotType == ScreenshotType.TRAVEL
+        /** Document details to save, if any. */
         val doc = when {
             worthReading -> DocumentIntel.extract(text, docType).copy(screenshotType = shotType)
             shotType != null -> DocInfo(screenshotType = shotType)
@@ -189,9 +218,11 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         lib.putSmart(m, Categoriser.categorise(m, info, doc), doc, Categoriser.VERSION)
     }
 
+    /** Publishes progress to the UI (WorkManager progress data). */
     private suspend fun report(stage: Int, done: Int, total: Int) =
         setProgress(workDataOf(STAGE to stage, DONE to done, TOTAL to total))
 
+    /** Shows/updates the progress notification; ignores refusals (e.g. started from the background). */
     private suspend fun tryForeground(title: String, done: Int, total: Int) {
         try {
             setForeground(foregroundInfo(title, done, total))
@@ -200,9 +231,12 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         }
     }
 
+    /** Builds the progress notification. */
     private fun foregroundInfo(title: String, done: Int, total: Int): ForegroundInfo {
+        /** Ensures the notification channel exists. */
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Photo scanning", NotificationManager.IMPORTANCE_LOW))
+        /** Ongoing, silent notification with a progress bar. */
         val n = Notification.Builder(applicationContext, CHANNEL)
             .setContentTitle(title)
             .setContentText(if (total > 0) "$done of $total" else "Getting ready…")
@@ -216,23 +250,36 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         else ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
+    /** Names and keys shared with the UI. */
     companion object {
+        /** Unique work name: only one scan at a time. */
         const val NAME = "photo_scan"
+        /** Progress key: current stage. */
         const val STAGE = "stage"
+        /** Progress key: items done. */
         const val DONE = "done"
+        /** Progress key: items in this stage. */
         const val TOTAL = "total"
+        /** Stage number: copy check. */
         const val STAGE_COPIES = 1
+        /** Stage number: analysis. */
         const val STAGE_ANALYSE = 2
+        /** Stage number: organise. */
         const val STAGE_ORGANISE = 3
+        /** Input key: scan type (manual, auto, new-media). */
         const val KEY_TYPE = "type"
+        /** Bytes in a megabyte. */
         const val MB = 1024L * 1024L
+        /** Notification channel id. */
         private const val CHANNEL = "scan"
+        /** Notification id for the scan. */
         private const val NOTIFICATION_ID = 1001
     }
 }
 
 /** Starts a scan when the phone is charging, once a day, if the user turned Auto-scan on. */
 class AutoScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    /** Simply starts a normal scan. */
     override suspend fun doWork(): Result {
         ScanScheduler.runNow(applicationContext, "auto")
         return Result.success()
@@ -246,8 +293,11 @@ class AutoScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
  * few seconds to minutes. Only runs if the user has scanned before and kept the setting on.
  */
 class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    /** Runs when the media library changed. */
     override suspend fun doWork(): Result {
+        /** Application context. */
         val ctx = applicationContext
+        /** Settings: is auto-organise still on? */
         val prefs = Prefs(ctx)
         if (!prefs.autoOrganise) return Result.success()
         if (MediaAccess.access(ctx) != Access.NONE) {
@@ -261,20 +311,26 @@ class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
     }
 }
 
+/** Starts and stops the scan jobs. */
 object ScanScheduler {
+    /** Unique name of the daily auto-scan. */
     private const val AUTO = "photo_scan_auto"
+    /** Unique name of the new-photo watcher. */
     private const val WATCH = "photo_new_media_watch"
 
     /** Turns the new-photo watcher on or off. Safe to call often. */
     fun watchNewMedia(ctx: Context, enabled: Boolean, rearm: Boolean = false) {
+        /** WorkManager instance. */
         val wm = WorkManager.getInstance(ctx)
         if (!enabled) { wm.cancelUniqueWork(WATCH); return }
+        /** Fires when images or videos change, waiting at least 10 s and at most 2 min to batch changes. */
         val c = Constraints.Builder()
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
             .setTriggerContentUpdateDelay(Duration.ofSeconds(10))
             .setTriggerContentMaxDelay(Duration.ofMinutes(2))
             .build()
+        /** One-shot job; re-armed by the worker each time it runs. */
         val req = OneTimeWorkRequestBuilder<NewMediaWorker>().setConstraints(c).build()
         // From inside the worker the new request is queued after the running one; otherwise keep any waiting one.
         wm.enqueueUniqueWork(WATCH, if (rearm) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, req)
@@ -288,11 +344,15 @@ object ScanScheduler {
         )
     }
 
+    /** Stops a running scan. */
     fun stop(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(ScanWorker.NAME)
 
+    /** Turns the daily auto-scan (while charging) on or off. */
     fun setAuto(ctx: Context, enabled: Boolean) {
+        /** WorkManager instance. */
         val wm = WorkManager.getInstance(ctx)
         if (!enabled) { wm.cancelUniqueWork(AUTO); return }
+        /** Every 24 hours, only while charging with enough battery. */
         val req = PeriodicWorkRequestBuilder<AutoScanWorker>(24, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build())
             .build()

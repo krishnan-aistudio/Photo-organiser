@@ -1,12 +1,24 @@
+/*
+  FILE OVERVIEW
+  The rules for incremental scanning: when an item must be analysed, re-analysed, categorised or get
+  a larger text read. Pure Kotlin so the rules are unit-tested.
+*/
+
 package com.promptphotos.app.domain
 
 /** What the database already knows about one item, as far as deciding what to redo. */
 data class StoredState(
+    /** When it was analysed (0 = never). */
     val indexedAt: Long,
+    /** The file's modified time when it was analysed; a different value means the file changed. */
     val dateModified: Long,
+    /** A look-alike fingerprint was saved. */
     val hasFingerprint: Boolean,
+    /** A sharpness value was saved. */
     val hasSharpness: Boolean,
+    /** A brightness value was saved. */
     val hasBrightness: Boolean,
+    /** Detection.ALGORITHM_VERSION used for the fingerprints. */
     val algorithmVersion: Int,
     /** [Categoriser.VERSION] when categories were last worked out; 0 = never. */
     val smartVersion: Int,
@@ -28,6 +40,7 @@ object IndexPolicy {
     /** ML Kit labels that suggest paper or printed text even when the quick pass read nothing. */
     val TEXT_LABELS = setOf("paper", "receipt", "document", "menu", "poster", "font", "handwriting", "text", "envelope", "book", "publication")
 
+    /** True if the file was modified since it was analysed. */
     fun changed(s: StoredState, m: MediaItem) = s.dateModified > 0 && s.dateModified != m.dateModified
 
     /** Needs any image work (labels, text, fingerprints). */

@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  On-device tests: the scan worker finishes cleanly without access, and the permission set matches
+  the Android version.
+*/
+
 package com.promptphotos.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +18,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
+/** ScanWorker and permission tests. */
 @RunWith(AndroidJUnit4::class)
 class ScanWorkerTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
@@ -22,6 +29,7 @@ class ScanWorkerTest {
         assertEquals(ListenableWorker.Result.success(), worker.doWork())
     }
 
+    // Test: Permissions match android version.
     @Test fun permissionsMatchAndroidVersion() {
         val perms = MediaAccess.mediaPermissions().toList()
         if (android.os.Build.VERSION.SDK_INT >= 34) assertTrue(perms.contains(android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))

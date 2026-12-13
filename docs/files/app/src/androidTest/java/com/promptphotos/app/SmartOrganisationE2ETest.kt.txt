@@ -1,0 +1,9 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/SmartOrganisationE2ETest.kt
+===============================================================================
+
+PURPOSE
+End-to-end test of the scan pipeline on real MediaStore files (receipt, payment screenshot, ticket,
+photo): ML Kit OCR, categories, receipt fields, screenshot type, ticket collection, search results,
+and no repeated work on a second scan.
+HOW TO RUN
+Instrumented tests workflow.

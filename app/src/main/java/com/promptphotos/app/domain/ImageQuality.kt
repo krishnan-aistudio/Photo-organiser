@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Photo quality estimates: sharpness (Laplacian variance), exposure (brightness and clipped pixels),
+  resolution, a combined 0-100 score, and the plain-language reason a photo is recommended.
+*/
+
 package com.promptphotos.app.domain
 
 /** Result of the sharpness estimate. These are estimates, never certain judgements. */
@@ -18,7 +24,9 @@ enum class Sharpness(val label: String, val explain: String) {
 object ImageQuality {
     /** Width the photo is scaled to before measuring, so results are comparable. */
     const val SAMPLE_WIDTH = 360
+    /** Below this variance a photo is labelled "Potentially blurred". */
     const val BLURRED_BELOW = 60.0
+    /** Below this variance a photo is labelled "Low sharpness". */
     const val LOW_BELOW = 160.0
 
     /** Variance of the 4-neighbour Laplacian over a grey image (values 0–255, row-major). */
@@ -32,16 +40,19 @@ object ImageQuality {
             val row = y * width
             for (x in 1 until width - 1) {
                 val i = row + x
+                /** The 4-neighbour Laplacian: big when a pixel differs from its neighbours (an edge). */
                 val lap = (grey[i - 1] + grey[i + 1] + grey[i - width] + grey[i + width] - 4 * grey[i]).toDouble()
                 sum += lap
                 sumSq += lap * lap
                 n++
             }
         }
+        /** Variance = mean of squares minus square of mean. */
         val mean = sum / n
         return sumSq / n - mean * mean
     }
 
+    /** Maps a variance value to Blurred / Low / Clear, or null when not measured. */
     fun classify(variance: Double?): Sharpness? = when {
         variance == null -> null
         variance < BLURRED_BELOW -> Sharpness.BLURRED
@@ -50,6 +61,7 @@ object ImageQuality {
     }
 }
 
+/** Exposure verdict from average brightness and clipped pixels. */
 enum class Exposure(val label: String) {
     DARK("Too dark"), BRIGHT("Too bright"), GOOD("Well exposed")
 }
@@ -68,12 +80,16 @@ data class QualityReport(
     val score: Int,
 )
 
+/** Turns raw measurements into 0-1 parts and the final 0-100 score. */
 object QualityScore {
+    /** Average grey below this = too dark. */
     const val DARK_BELOW = 50.0
+    /** Average grey above this = too bright. */
     const val BRIGHT_ABOVE = 205.0
     /** More than this share of nearly black/white pixels means detail is lost. */
     const val CLIPPED_ABOVE = 0.25
 
+    /** Exposure verdict; clipping decides the direction when the average looks fine. */
     fun exposure(brightness: Double?, clipped: Double?): Exposure? = when {
         brightness == null -> null
         brightness < DARK_BELOW -> Exposure.DARK
@@ -98,8 +114,10 @@ object QualityScore {
     }
 
     /** 1 at 12 megapixels or more. */
+    /** Resolution part: 1.0 at 12 megapixels or more (never below 0.1 for known sizes). */
     fun resolutionPart(pixels: Long): Double = if (pixels <= 0) 0.5 else (pixels / 12_000_000.0).coerceIn(0.1, 1.0)
 
+    /** Weighted score: sharpness counts most (55%), then exposure (30%) and resolution (15%). */
     fun score(sharp: Double, expo: Double, res: Double): Int = ((0.55 * sharp + 0.30 * expo + 0.15 * res) * 100).toInt().coerceIn(0, 100)
 }
 
@@ -119,6 +137,7 @@ fun ImageQuality.brightness(grey: IntArray): Pair<Double, Double> {
     var clipped = 0
     for (v in grey) {
         sum += v
+        // Pixels this close to black (<12) or white (>243) have lost detail.
         if (v < 12 || v > 243) clipped++
     }
     return sum.toDouble() / grey.size to clipped.toDouble() / grey.size
@@ -126,12 +145,14 @@ fun ImageQuality.brightness(grey: IntArray): Pair<Double, Double> {
 
 /** Explains why one photo of a similar group is recommended. */
 object BestPhoto {
+    /** Compares the recommended photo with the others and lists what is better about it. */
     fun reason(best: Photo, others: List<Photo>): String {
         if (others.isEmpty()) return "The only photo in the group."
         val q = best.quality
         val why = ArrayList<String>()
         val otherSharp = others.maxOf { it.info?.sharpness ?: 0.0 }
         val sharp = best.info?.sharpness
+        // At least 15% sharper counts as "sharper".
         if (sharp != null && sharp > otherSharp * 1.15) why += "sharper"
         if (q != null && best.info?.brightness != null) {
             val otherExpo = others.mapNotNull { o -> o.quality?.takeIf { o.info?.brightness != null }?.exposurePart }.maxOrNull()

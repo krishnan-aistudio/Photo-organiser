@@ -1,0 +1,8 @@
+FILE: app/src/test/java/com/promptphotos/app/LargeLibraryTest.kt
+================================================================
+
+PURPOSE
+Performance check with 50,000 synthetic items: recompute (analysis, albums, insights) and searches
+must stay within time limits. Prints the timings.
+HOW TO RUN
+gradle testDebugUnitTest.

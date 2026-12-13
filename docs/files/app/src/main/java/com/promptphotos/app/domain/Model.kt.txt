@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/Model.kt
+============================================================
+
+PURPOSE
+The basic data types every part of the app passes around, plus small formatting helpers.
+
+CONTENTS
+- MediaItem: one photo/video from MediaStore (id, URI, name, folder, dates, size, dimensions...).
+- IndexInfo: what the on-device scan found (labels, OCR text, fingerprint, sharpness, brightness).
+- Photo: a MediaItem plus its scan results, categories, document details and quality (lazy).
+- Album / OrganizeResult / SavedView: results of "Organise with a prompt".
+- Scope.filter(): applies the "whole phone vs chosen folders" and "include videos" settings.
+- formatBytes, formatDuration, plural.
+
+USED BY
+Almost every file in the app.

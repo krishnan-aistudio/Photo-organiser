@@ -1,0 +1,6 @@
+FILE: app/src/main/res/values/themes.xml
+========================================
+
+PURPOSE
+The Android window theme shown before Compose draws: light background, transparent status and
+navigation bars, and brand colour resources.

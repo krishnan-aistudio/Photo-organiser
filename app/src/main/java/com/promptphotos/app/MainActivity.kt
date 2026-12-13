@@ -1,3 +1,8 @@
+/*
+  FILE OVERVIEW
+  The single Activity (screen host) of the app. Everything visible is Jetpack Compose UI drawn inside it.
+*/
+
 package com.promptphotos.app
 
 import android.os.Bundle
@@ -10,12 +15,17 @@ import androidx.lifecycle.LifecycleOwner
 import com.promptphotos.app.ui.AppRoot
 import com.promptphotos.app.ui.theme.AppTheme
 
+/** The only Activity. It hosts the Compose UI and owns the shared AppViewModel. */
 class MainActivity : ComponentActivity() {
+    /** The main view model; `by viewModels()` keeps the same instance across rotations. */
     private val vm: AppViewModel by viewModels()
 
+    /** Called when the Activity is created (app opened, or recreated after rotation). */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Draw behind the status and navigation bars (modern Android look).
         enableEdgeToEdge()
+        // Compose content: the app theme wrapping the root composable, which decides which screen to show.
         setContent {
             AppTheme(vm.theme) { AppRoot(vm) }
         }

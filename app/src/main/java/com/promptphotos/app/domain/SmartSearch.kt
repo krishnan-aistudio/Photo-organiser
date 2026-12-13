@@ -1,17 +1,29 @@
+/*
+  FILE OVERVIEW
+  Search: turns everyday phrases ("car photos", "screenshots containing payment details",
+  "photos from December 2023") into structured conditions, and finds matching photos by keywords.
+  This is keyword matching, not language understanding, and the screen says so.
+*/
+
 package com.promptphotos.app.domain
 
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
+/** Photos/videos filter chips on the search screen. */
 enum class MediaFilter(val label: String) { ALL("All"), PHOTOS("Photos"), VIDEOS("Videos") }
 
+/** Date filter chips on the search screen. */
 enum class DateFilter(val label: String) { ANY("Any time"), WEEK("Last 7 days"), MONTH("Last 30 days"), YEAR("This year"), OLDER("Older than a year") }
 
 /** Filters picked on the search screen, applied on top of whatever the typed query asks for. */
 data class SearchFilters(
+    /** Photos, videos or both. */
     val media: MediaFilter = MediaFilter.ALL,
+    /** Time range chip. */
     val date: DateFilter = DateFilter.ANY,
+    /** Optional category chip. */
     val category: Category? = null,
 )
 
@@ -20,22 +32,31 @@ data class SearchFilters(
  * words against fixed lists, so [explain] can say exactly what is being searched.
  */
 data class SearchQuery(
+    /** What the user typed. */
     val raw: String,
+    /** Categories named in the query ("car", "receipts"...). */
     val categories: Set<Category> = emptySet(),
+    /** Screenshot type named in the query ("payment"...). */
     val screenshotType: ScreenshotType? = null,
+    /** Document collection named in the query ("train ticket"...). */
     val docCollection: DocCollection? = null,
+    /** "videos" in the query. */
     val media: MediaFilter = MediaFilter.ALL,
+    /** Month numbers named in the query. */
     val months: Set<Int> = emptySet(),
+    /** A year named in the query. */
     val year: Int? = null,
     /** Absolute range in ms (inclusive start, exclusive end). */
     val from: Long? = null,
     val until: Long? = null,
+    /** "large", "big"... in the query. */
     val largeOnly: Boolean = false,
     /** Remaining words; each must appear in the labels, the text in the picture, or the file or folder name. */
     val terms: List<String> = emptyList(),
     /** Set by the parser for relative dates ("last month"). */
     val rangeLabel: String? = null,
 ) {
+    /** True if nothing was recognised and there are no words to match. */
     val isEmpty: Boolean
         get() = categories.isEmpty() && screenshotType == null && docCollection == null && media == MediaFilter.ALL &&
             months.isEmpty() && year == null && from == null && until == null && !largeOnly && terms.isEmpty()
@@ -64,6 +85,7 @@ data class SearchQuery(
  * not language understanding; the screen says so.
  */
 object QueryParser {
+    /** Filler words that are ignored. */
     private val STOP = setOf(
         "find", "show", "me", "my", "all", "of", "from", "with", "the", "a", "an", "in", "on", "at", "containing", "contain",
         "contains", "that", "have", "has", "having", "any", "some", "please", "i", "took", "taken", "which", "where", "and", "or",
@@ -71,6 +93,7 @@ object QueryParser {
         "details", "detail", "info", "information", "shots", "is", "are", "was", "were", "about", "related", "like", "them",
     )
 
+    /** Word -> category. */
     private val CATEGORY_WORDS: Map<String, Category> = buildMap {
         fun put(c: Category, vararg w: String) = w.forEach { put(it, c) }
         put(Category.VEHICLES, "car", "cars", "vehicle", "vehicles", "bike", "bikes", "motorcycle", "motorbike", "scooter", "bus", "truck", "auto", "jeep")
@@ -87,6 +110,7 @@ object QueryParser {
         put(Category.SOCIAL, "whatsapp", "instagram", "social", "telegram", "facebook")
     }
 
+    /** Word -> screenshot type. */
     private val SCREENSHOT_WORDS: Map<String, ScreenshotType> = buildMap {
         fun put(t: ScreenshotType, vararg w: String) = w.forEach { put(it, t) }
         put(ScreenshotType.PAYMENT, "payment", "payments", "paid", "upi", "transaction", "transactions", "gpay", "phonepe", "paytm")
@@ -95,13 +119,19 @@ object QueryParser {
         put(ScreenshotType.TRAVEL, "booking", "bookings", "ticket", "tickets", "pnr", "boarding")
     }
 
+    /** Words that add nothing once a category or type is known. */
     private val SOFT_WORDS = setOf("confirmation", "confirmed", "successful", "success", "complete", "completed", "done", "proof", "details", "booked")
+    /** Words that mean "videos". */
     private val VIDEO_WORDS = setOf("video", "videos", "clip", "clips", "movie", "movies", "recording", "recordings")
+    /** Words that mean "large files". */
     private val LARGE_WORDS = setOf("large", "big", "huge", "biggest", "largest", "heavy")
+    /** Words that mean "photos only". */
     private val PHOTO_ONLY_WORDS = setOf("photos", "photo", "pictures", "picture", "pics", "images")
 
+    /** Parses the typed text. [now] and [zone] are parameters so tests can fix the date. */
     fun parse(text: String, now: Long = System.currentTimeMillis(), zone: ZoneId = ZoneId.systemDefault()): SearchQuery {
         val raw = text.trim()
+        /** Lower-case words without punctuation. */
         val words = raw.lowercase().replace(Regex("[^\\p{L}\\p{N}\\s'-]"), " ").split(Regex("\\s+")).filter { it.isNotBlank() }
         val categories = LinkedHashSet<Category>()
         var shot: ScreenshotType? = null
@@ -114,7 +144,9 @@ object QueryParser {
         var rangeLabel: String? = null
         var large = false
         val terms = ArrayList<String>()
+        /** Today's date, the base for "last week", "this month"... */
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        /** Start of a day in milliseconds. */
         fun ms(d: LocalDate) = d.atStartOfDay(zone).toInstant().toEpochMilli()
 
         var i = 0
@@ -140,6 +172,7 @@ object QueryParser {
                 "order id", "order number" -> { terms += "order"; i += 2; continue }
                 "phone number", "mobile number" -> { terms += "#phone"; i += 2; continue }
             }
+            // Single words.
             when {
                 w == "today" -> { from = ms(today); until = ms(today.plusDays(1)); rangeLabel = "Today" }
                 w == "yesterday" -> { from = ms(today.minusDays(1)); until = ms(today); rangeLabel = "Yesterday" }
@@ -167,6 +200,7 @@ object QueryParser {
             collection = collection ?: DocCollection.TICKETS
             shot = null
         }
+        // "photos" alone (with nothing else) means photos only.
         if (media == MediaFilter.ALL && words.any { it in PHOTO_ONLY_WORDS } && categories.isEmpty() && terms.isEmpty() &&
             months.isEmpty() && year == null && from == null
         ) media = MediaFilter.PHOTOS
@@ -183,11 +217,14 @@ interface PhotoSearcher {
     fun search(q: SearchQuery, photos: List<Photo>, filters: SearchFilters, largeThreshold: Long, now: Long = System.currentTimeMillis()): List<Photo>
 }
 
+/** Keyword search over labels, OCR text, file/folder names and categories. */
 object KeywordSearcher : PhotoSearcher {
     override val understandsImages = false
     private const val DAY = 24 * 60 * 60 * 1000L
+    /** A phone number in the text (for "phone number" queries). */
     private val PHONE = Regex("""(?:\+?\d[\d\s-]{8,14}\d)""")
 
+    /** Applies the screen filters, then the typed query, newest first. */
     override fun search(q: SearchQuery, photos: List<Photo>, filters: SearchFilters, largeThreshold: Long, now: Long): List<Photo> {
         val zone = ZoneId.systemDefault()
         val thisYear = Instant.ofEpochMilli(now).atZone(zone).year
@@ -212,6 +249,7 @@ object KeywordSearcher : PhotoSearcher {
         }.sortedByDescending { it.media.dateTaken }
     }
 
+    /** True if one photo meets every condition of the query. */
     fun matches(q: SearchQuery, p: Photo, largeThreshold: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
         val m = p.media
         if (q.media == MediaFilter.VIDEOS && !m.isVideo) return false
@@ -227,6 +265,7 @@ object KeywordSearcher : PhotoSearcher {
         }
         if (q.from != null && m.dateTaken < q.from) return false
         if (q.until != null && m.dateTaken >= q.until) return false
+        // Every remaining word must be found somewhere in the photo's words.
         if (q.terms.isNotEmpty()) {
             val words = wordsOf(p)
             val text = p.info?.text.orEmpty()
@@ -248,6 +287,7 @@ object KeywordSearcher : PhotoSearcher {
         return tokenize(sb.toString())
     }
 
+    /** Splits text into lower-case words of 2+ characters. */
     fun tokenize(s: String): Set<String> =
         s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }.toSet()
 

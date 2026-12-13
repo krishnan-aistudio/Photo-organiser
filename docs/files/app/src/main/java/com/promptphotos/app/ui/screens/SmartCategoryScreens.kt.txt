@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/SmartCategoryScreens.kt
+===============================================================================
+
+PURPOSE
+All Smart Categories screens.
+
+CONTENTS
+- SmartCategoriesEntryCard: the card on the Albums tab.
+- SmartCategoriesScreen: responsive grid of category cards (icon, name, count, cover, "New" badge),
+  status banner (scan first / sorting progress / items to sort) and rescan menu.
+- SmartCategoryDetailScreen: images of one category; subcategory filter chips, date sort, select
+  mode with Categories..., Remove from here, Add to album, Share; opens the photo screen.
+- SmartCategoryAssignScreen: tri-state checkboxes per category/subcategory for one or many images.
+- SmartCategoryManageScreen + CategoryDialog: built-in on/off, custom create/rename/delete, rescan.
+- SmartCategorySection: on the photo screen; primary/secondary categories, content type, language,
+  origin with evidence, "Why these categories?".
+
+USED BY
+AppRoot (Smart Categories routes), AlbumsScreens (entry card), PhotoScreen (section).

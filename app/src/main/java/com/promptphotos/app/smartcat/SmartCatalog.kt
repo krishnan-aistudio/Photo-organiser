@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: the built-in categories (16 + Unclassified) and their subcategories, with stable
+  keys, names, descriptions and icons. Seeded into the image_category table; add new ones here.
+*/
+
 package com.promptphotos.app.smartcat
 
 /**
@@ -6,39 +12,62 @@ package com.promptphotos.app.smartcat
  * database schema. Keys never change once released; names and descriptions may.
  */
 data class CategoryDef(
+    /** Stable key, e.g. "festivals.onam". */
     val key: String,
+    /** Name shown to the user. */
     val name: String,
+    /** Explanation shown on the category screen. */
     val description: String,
     /** Name of a Material icon, mapped to a vector in the UI. */
     val icon: String,
+    /** Key of the parent for subcategories. */
     val parentKey: String? = null,
 )
 
 /** The built-in categories. A photo can be in several. */
 object SmartCatalog {
+    /** Key: Politics. */
     const val POLITICS = "politics"
+    /** Key: AI Generated. */
     const val AI = "ai_generated"
+    /** Key: News & Current Affairs. */
     const val NEWS = "news"
+    /** Key: Memes & Entertainment. */
     const val MEMES = "memes"
+    /** Key: Ads & Marketing. */
     const val ADS = "ads"
+    /** Key: Educational. */
     const val EDUCATION = "education"
+    /** Key: Religious. */
     const val RELIGIOUS = "religious"
+    /** Key: Festivals & Celebrations. */
     const val FESTIVALS = "festivals"
+    /** Key: Finance & Business. */
     const val FINANCE = "finance"
+    /** Key: Technology. */
     const val TECH = "technology"
+    /** Key: Travel & Places. */
     const val TRAVEL = "travel"
+    /** Key: Food & Recipes. */
     const val FOOD = "food"
+    /** Key: Sports. */
     const val SPORTS = "sports"
+    /** Key: Documents. */
     const val DOCUMENTS = "documents"
+    /** Key: Social Media. */
     const val SOCIAL = "social"
+    /** Key: Wallpapers. */
     const val WALLPAPERS = "wallpapers"
     /** Analysed images that fit none of the categories with enough confidence. Worked out, never stored. */
     const val UNCLASSIFIED = "unclassified"
 
+    /** Shorthand for a top-level category. */
     private fun top(key: String, name: String, description: String, icon: String) = CategoryDef(key, name, description, icon)
+    /** Shorthand for a subcategory: key becomes "parent.key". */
     private fun sub(parent: String, key: String, name: String, description: String = "") =
         CategoryDef("$parent.$key", name, description, "", parent)
 
+    /** The 16 top-level categories, in display order. */
     val TOP: List<CategoryDef> = listOf(
         top(POLITICS, "Politics", "Election posters, party graphics, rallies, political quotes, government schemes and political news. Found from text and context; leaders' faces are not recognised.", "HowToVote"),
         top(AI, "AI Generated", "Only images whose file says it was made by an AI tool (C2PA, IPTC or generator settings) or that come from a known AI app. Never decided from looks alone; AI-edited photos are shown as possibly edited on the photo instead.", "AutoAwesome"),
@@ -58,6 +87,7 @@ object SmartCatalog {
         top(WALLPAPERS, "Wallpapers", "Phone-shaped images with little or no text: nature, abstract and artistic backgrounds.", "Wallpaper"),
     )
 
+    /** Subcategories, grouped by parent. */
     val SUBS: List<CategoryDef> = listOf(
         sub(POLITICS, "leaders", "Political leaders"),
         sub(POLITICS, "parties", "Political parties"),
@@ -174,6 +204,7 @@ object SmartCatalog {
         sub(WALLPAPERS, "artistic", "Artistic backgrounds"),
     )
 
+    /** The Unclassified category (membership is worked out, never stored). */
     val UNCLASSIFIED_DEF = CategoryDef(
         UNCLASSIFIED, "Unclassified",
         "Analysed images that no category fits with enough confidence. Assign them by hand, or leave them here.", "HelpOutline",
@@ -182,8 +213,12 @@ object SmartCatalog {
     /** Everything to seed, parents before children. */
     val ALL: List<CategoryDef> = TOP + UNCLASSIFIED_DEF + SUBS
 
+    /** Look-up table by key. */
     private val byKey = ALL.associateBy { it.key }
+    /** A category definition by key. */
     fun def(key: String): CategoryDef? = byKey[key]
+    /** The parent key of a subcategory (null for top-level and custom categories). */
     fun parentOf(key: String): String? = byKey[key]?.parentKey ?: key.substringBefore('.', "").ifEmpty { null }
+    /** Subcategories of a parent. */
     fun subsOf(parentKey: String): List<CategoryDef> = SUBS.filter { it.parentKey == parentKey }
 }

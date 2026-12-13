@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  The Application class: created by Android once per app process, before any screen.
+  It arms the "new photo" watcher and configures Coil, the image loader used for every thumbnail.
+*/
+
 package com.promptphotos.app
 
 import android.app.Application
@@ -9,7 +15,12 @@ import coil.memory.MemoryCache
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.work.ScanScheduler
 
+/**
+ * App-wide setup. Android creates this object first because AndroidManifest.xml names it (android:name=".App").
+ * It also implements ImageLoaderFactory, so Coil asks it how thumbnails should be loaded and cached.
+ */
 class App : Application(), ImageLoaderFactory {
+    /** Runs once when the process starts. */
     override fun onCreate() {
         super.onCreate()
         // Notice new photos even when the app is closed (only acts after the first scan).

@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/ScreenshotIntel.kt
+======================================================================
+
+PURPOSE
+Recognises screenshots and sorts them by what they show.
+
+HOW IT WORKS
+- confidence(): 0.99 when the folder/file name says screenshot, 0.95 for other screenshot naming
+  patterns, 0.6 ("possibly") for a tall PNG with lots of text outside the camera folder.
+- classify(): scores Payments, Shopping, Travel & bookings, Chats and Social media from app names in
+  the file name (3 points) and keywords in the OCR text (1 point each); needs 2 points, else "Other".
+
+USED BY
+Categories.kt, ScanWorker (organise stage), SmartAlbums (screenshot albums), Smart Categories.

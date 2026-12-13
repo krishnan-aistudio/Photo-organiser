@@ -1,0 +1,8 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/AppDatabaseTest.kt
+======================================================================
+
+PURPOSE
+Instrumented (on-device) tests of the Room DAOs on an in-memory database: upsert without duplicates,
+deleting rows, albums with rename and cascade delete, interrupted scans marked as such.
+HOW TO RUN
+GitHub Actions -> Instrumented tests (emulator), or gradle connectedDebugAndroidTest on an emulator.

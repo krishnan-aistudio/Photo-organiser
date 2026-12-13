@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/MainActivity.kt
+============================================================
+
+PURPOSE
+The one and only Activity. It is the window the whole app is drawn in.
+
+WHAT IT DOES
+- Creates (or re-uses after rotation) the shared AppViewModel.
+- Sets the Compose content: AppTheme (colours, fonts, light/dark) around AppRoot (which picks the
+  splash, onboarding, permission or main screens).
+- Every time the user returns to the app it re-checks photo permissions, because they can be
+  changed in system settings while the app is in the background.
+
+RELATED FILES
+AppViewModel.kt, ui/AppRoot.kt, ui/theme/Theme.kt.

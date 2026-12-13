@@ -1,0 +1,9 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/TextLanguage.kt
+=====================================================================
+
+PURPOSE
+Detects the writing system of text: Malayalam, Hindi/Devanagari, Tamil, Arabic/Urdu or Latin,
+by counting letters in each Unicode block (at least 4 letters needed).
+
+USED BY
+SmartClassifier (language tag, "Text language" on the photo screen), SmartCategoryStore.

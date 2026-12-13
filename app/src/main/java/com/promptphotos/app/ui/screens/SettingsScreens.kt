@@ -1,3 +1,8 @@
+/*
+  FILE OVERVIEW
+  Settings (as a tab or a screen), the folder picker and the in-app privacy policy.
+*/
+
 @file:OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
@@ -63,12 +68,14 @@ import com.promptphotos.app.ui.openAppSettings
 
 private const val SUPPORT_URL = "https://github.com/krishnan-aistudio/photo-organiser/issues"
 
+/** A titled card grouping settings. */
 @Composable
 private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
     AppCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
 }
 
+/** A setting with a switch. */
 @Composable
 private fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
@@ -80,6 +87,7 @@ private fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (
     }
 }
 
+/** A tappable setting row. */
 @Composable
 private fun LinkRow(title: String, sub: String? = null, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 2.dp)) {
@@ -88,6 +96,7 @@ private fun LinkRow(title: String, sub: String? = null, onClick: () -> Unit) {
     }
 }
 
+/** All settings; shown as a tab or as a full screen ([asTab]). */
 @Composable
 fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
     val ctx = LocalContext.current
@@ -96,6 +105,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = {
             if (asTab) TopAppBar(
                 title = { Text("Settings", fontWeight = FontWeight.Bold) },
@@ -107,6 +117,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            // Light / dark / follow the phone.
             SettingsSection("Theme") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1 to "Light", 2 to "Dark", 0 to "Follow phone").forEach { (v, t) ->
@@ -115,6 +126,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 }
             }
 
+            // Auto-organise new photos and the organisation status.
             SettingsSection("Smart organisation") {
                 SwitchRow(
                     "Organise new photos automatically",
@@ -124,6 +136,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 LinkRow("Organisation status", "Scanned, categorised and pending photos; clear or redo the results") { vm.push(Route.Organisation) }
             }
 
+            // Videos, folders, large-file size, auto-scan, scan now, clear scan data.
             SettingsSection("Scan preferences") {
                 SwitchRow("Include videos", "Count, check and organise videos too.", vm.includeVideos) { vm.setVideos(it) }
                 LinkRow(
@@ -150,6 +163,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
             }
 
             if (Build.VERSION.SDK_INT >= 30) {
+                // Recycle bin choice (Android 11+ only).
                 SettingsSection("Deleting") {
                     SwitchRow(
                         "Use the recycle bin",
@@ -159,6 +173,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 }
             }
 
+            // Optional Claude API key and model.
             SettingsSection("Smart prompts (optional)") {
                 Text(
                     "With a Claude API key, \"Organise with a prompt\" understands free-form requests. Only your prompt and a " +
@@ -174,6 +189,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 Button(onClick = { vm.saveClaude(key, model); Toast.makeText(ctx, "Saved", Toast.LENGTH_SHORT).show() }) { Text("Save") }
             }
 
+            // Privacy policy, ad choices and photo access.
             SettingsSection("Privacy") {
                 Text(
                     "Labels, text in pictures (OCR), categories and document details are worked out on this phone with Google ML Kit " +
@@ -188,6 +204,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 }
             }
 
+            // Help and support.
             SettingsSection("Help & support") {
                 Text(
                     "Scan finds identical copies (by content), similar shots and blurred photos. Nothing is deleted until you review and confirm in Android's dialog. " +
@@ -199,6 +216,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 }
             }
 
+            // Version.
             SettingsSection("About") {
                 Text("Photo-Organiser – Photo Organiser & Cleaner", fontWeight = FontWeight.SemiBold)
                 Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -211,6 +229,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
 
 // ------------------------------------------------------------------ Folders
 
+/** Choose the whole phone or specific folders to scan and organise. */
 @Composable
 fun FoldersScreen(vm: AppViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -221,6 +240,7 @@ fun FoldersScreen(vm: AppViewModel) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = { BackTopBar("Choose folders", { vm.pop() }) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp)) {
@@ -247,6 +267,7 @@ fun FoldersScreen(vm: AppViewModel) {
     }
 }
 
+/** One folder with its item count and a checkbox. */
 @Composable
 private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -259,6 +280,7 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 
 // ------------------------------------------------------------------ Privacy policy
 
+/** The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md). */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Summary" to "Photo-Organiser analyses your photos and videos on your phone. Your photos are never uploaded to any server, and the app has no account or cloud storage.",
     "What the app reads" to "With your permission, the app reads the photos and videos Android lets it see (all of them, or only those you select on Android 14 and newer). " +
@@ -275,10 +297,12 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Changes and contact" to "This policy may be updated with new versions of the app. Questions: $SUPPORT_URL",
 )
 
+/** Shows the privacy policy. */
 @Composable
 fun PrivacyPolicyScreen(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = { BackTopBar("Privacy policy", { vm.pop() }) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

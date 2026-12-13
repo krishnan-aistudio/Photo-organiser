@@ -11,6 +11,14 @@ in Android's own dialog.
 Kotlin · Jetpack Compose (Material 3) · MVVM + repository · Room · WorkManager · MediaStore ·
 Android 10 (API 29) and newer.
 
+## Documentation
+
+- [docs/APPLICATION_FLOW.md](docs/APPLICATION_FLOW.md): how the app works end to end (architecture,
+  start-up, scan pipeline, Smart Categories, storage, deletion, search, background jobs).
+- [docs/files/](docs/files/): one plain-text note per repository file, explaining its purpose.
+- Every source file starts with a `FILE OVERVIEW` comment, and classes, functions and important
+  steps carry doc comments.
+
 ## Features
 
 | Area | What it does |

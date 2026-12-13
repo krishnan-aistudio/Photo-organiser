@@ -1,0 +1,8 @@
+FILE: .github/workflows/instrumented-tests.yml
+==============================================
+
+PURPOSE
+Continuous integration "Instrumented tests (emulator)". Starts Android emulators (API 29 and 34,
+Pixel 6) and runs all on-device tests; uploads reports and pushes the UI walkthrough screenshots to
+the ui-screenshots-api29 / ui-screenshots-api34 branches. Runs by hand or on pushes to branches
+under review (smart-organisation, smart-categories).

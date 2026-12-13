@@ -1,0 +1,9 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/LibraryTest.kt
+==================================================================
+
+PURPOSE
+Instrumented tests of data/Library.kt: analysed items are skipped on resume, changed files are
+analysed again, prune is skipped with limited access, categories are saved and manual choices
+survive rescans, corrected document details are not overwritten, edited files are re-categorised.
+HOW TO RUN
+Instrumented tests workflow or gradle connectedDebugAndroidTest.

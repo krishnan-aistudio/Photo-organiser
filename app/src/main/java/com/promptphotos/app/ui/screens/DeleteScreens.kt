@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  The safe-deletion screens: review before deleting (with an extra warning when every copy of a
+  group is selected) and the receipt that reports what Android really removed.
+*/
+
 package com.promptphotos.app.ui.screens
 
 import android.os.Build
@@ -64,6 +70,7 @@ import com.promptphotos.app.ui.theme.Brand
 @Composable
 fun ReviewDeleteScreen(vm: AppViewModel) {
     val items = remember(vm.selection, vm.media) { vm.selectedItems() }
+    // Nothing left to review (e.g. files deleted elsewhere): close the screen.
     LaunchedEffect(items.isEmpty()) { if (items.isEmpty() && !vm.deleting) vm.pop() }
     val bytes = items.sumOf { it.size }
     val whole = remember(vm.selection, vm.analysis) {
@@ -97,7 +104,9 @@ fun ReviewDeleteContent(
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = { BackTopBar("Review before deleting", onBack) },
+        // Confirm button that starts Android's own consent dialog.
         bottomBar = {
             Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,11 +177,13 @@ fun ReviewDeleteContent(
 fun ReceiptScreen(vm: AppViewModel) {
     val r = vm.receipt
     if (r == null) {
+        // No receipt to show: go back.
         LaunchedEffect(Unit) { vm.pop() }
         return
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = { BackTopBar("Clean-up result", { vm.pop() }) },
     ) { pad ->
         Column(
@@ -220,6 +231,7 @@ fun ReceiptScreen(vm: AppViewModel) {
     }
 }
 
+/** One "label: value" line of the receipt. */
 @Composable
 private fun ReceiptLine(label: String, value: String, color: Color = Color.Unspecified) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {

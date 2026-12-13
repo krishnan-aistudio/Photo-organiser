@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The top of the Compose UI: decides which phase is shown (splash, onboarding, permission, app),
+  requests permissions, hosts Android's delete/trash consent dialog, handles the Back button, maps
+  every Route to its screen and draws the bottom navigation with the five tabs.
+*/
+
 package com.promptphotos.app.ui
 
 import android.app.Activity
@@ -80,6 +87,7 @@ import com.promptphotos.app.ui.screens.SmartCategoryDetailScreen
 import com.promptphotos.app.ui.screens.SmartCategoryManageScreen
 import com.promptphotos.app.ui.screens.SplashScreen
 
+/** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
 fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -89,6 +97,7 @@ fun Context.findActivity(): Activity? {
     return null
 }
 
+/** Opens this app's page in system settings (the only way once a permission is permanently denied). */
 fun Context.openAppSettings() {
     startActivity(
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
@@ -97,13 +106,18 @@ fun Context.openAppSettings() {
 }
 
 /** Shared ways for any screen to ask for media access. */
+/** Permission actions handed to screens: ask again, open settings, and whether Android stopped asking. */
 class AccessActions(val request: () -> Unit, val openSettings: () -> Unit, val permanentlyDenied: Boolean)
 
+/** Root composable: shows the screen for the current start-up phase. */
 @Composable
 fun AppRoot(vm: AppViewModel) {
     val ctx = LocalContext.current
+    /** True once Android will no longer show the permission dialog. */
     var permanentlyDenied by remember { mutableStateOf(false) }
+    /** Media permissions plus the optional notification permission. */
     val perms = remember { MediaAccess.mediaPermissions() + MediaAccess.optionalPermissions() }
+    /** Launches Android's permission dialog and re-checks access afterwards. */
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         vm.recheckAccess()
         val act = ctx.findActivity()
@@ -111,12 +125,14 @@ fun AppRoot(vm: AppViewModel) {
         permanentlyDenied = vm.access == com.promptphotos.app.permissions.Access.NONE && act != null &&
             MediaAccess.mediaPermissions().none { p -> ActivityCompat.shouldShowRequestPermissionRationale(act, p) }
     }
+    /** Bundles the permission actions for the screens. */
     val access = AccessActions(
         request = { permLauncher.launch(perms) },
         openSettings = { ctx.openAppSettings() },
         permanentlyDenied = permanentlyDenied,
     )
 
+    // Start-up phases.
     when (vm.phase) {
         Phase.SPLASH -> SplashScreen(onDone = { vm.finishSplash() })
         Phase.ONBOARDING -> OnboardingScreen(onDone = { vm.finishOnboarding() })
@@ -125,22 +141,27 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
+/** The app after start-up: ad consent, consent dialogs, Back handling and the route -> screen mapping. */
 @Composable
 private fun MainApp(vm: AppViewModel, access: AccessActions) {
     val ctx = LocalContext.current
+    // Start the ad consent flow once.
     LaunchedEffect(Unit) { ctx.findActivity()?.let { Ads.start(it) } }
 
     // Android's own "Allow this app to move to bin / delete?" dialog.
     val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         vm.onConsentResult(it.resultCode == Activity.RESULT_OK)
     }
+    // Whenever the view model asks for consent, show Android's dialog.
     LaunchedEffect(vm.consentRequest) {
         vm.consentRequest?.let { consentLauncher.launch(IntentSenderRequest.Builder(it).build()) }
     }
 
+    // Back closes the top screen; on the main tabs it returns to Home first.
     BackHandler(enabled = vm.stack.size > 1) { vm.pop() }
     BackHandler(enabled = vm.stack.size == 1 && vm.tab != 0) { vm.tab = 0 }
 
+    // The screen for the route on top of the stack.
     when (val r = vm.stack.last()) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
@@ -171,8 +192,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
 }
 
+/** Bottom navigation with Home, Albums, Search, Clean and Settings. */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
+    /** Label, selected icon and unselected icon per tab. */
     val tabs = listOf(
         Triple("Home", Icons.Filled.Home, Icons.Outlined.Home),
         Triple("Albums", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
@@ -202,6 +225,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
         },
     ) { outer ->
         Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
+            // The content of the selected tab.
             when (vm.tab) {
                 Tabs.HOME -> HomeTab(vm, access)
                 Tabs.ALBUMS -> AlbumsTab(vm)

@@ -1,0 +1,20 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/Detection.kt
+================================================================
+
+PURPOSE
+Finds exact duplicate files and look-alike photos. Pure Kotlin, no Android, fully unit-tested.
+
+HOW IT WORKS
+- Exact copies: files are grouped by byte size; only same-size files get a SHA-256 content hash
+  (computed by ScanWorker); files with the same hash are copies. Names/dates are never proof.
+  The keeper suggestion prefers the camera folder (DCIM), then the oldest file.
+- Look-alikes: each photo has a 64-bit "difference hash" (dHash) from a tiny 9x8 grey thumbnail.
+  Photos taken within 30 minutes, with nearly the same shape and at most 8 differing bits, are
+  joined into groups (union-find). Groups with every member within 4 bits are "Very similar".
+  The recommended photo has the best quality score; BestPhoto explains why.
+
+KEY ITEMS
+DupGroup, Confidence, Detection.hashCandidates / exactGroups / similarGroups / dHash / distance.
+
+USED BY
+Insights.kt (Analysis), ScanWorker/Analyzer (fingerprints), the Clean Up screens.

@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Image analysis on the phone: loads a 720 px thumbnail from Android (never the full photo) and runs
+  ML Kit image labelling and text recognition, computes the look-alike fingerprint, sharpness and
+  brightness. Also the larger 1600 px text read and streaming SHA-256 for copy detection.
+*/
+
 package com.promptphotos.app.work
 
 import android.content.ContentResolver
@@ -25,14 +32,18 @@ import java.security.MessageDigest
  * fingerprint and a sharpness estimate. Photos never leave the phone.
  */
 class Analyzer(ctx: Context) {
+    /** Application context for the content resolver. */
     private val app = ctx.applicationContext
+    /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
     private val labeler = ImageLabeling.getClient(
         ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()
     )
+    /** ML Kit text recogniser for Latin script (offline). */
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /** Full analysis. Returns null if the file could not be read (deleted, corrupt, no access). */
     suspend fun analyse(item: MediaItem): IndexInfo? {
+        /** Thumbnail first; unreadable files return null and are counted as errors. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
             val image = InputImage.fromBitmap(bmp, 0)
@@ -61,6 +72,7 @@ class Analyzer(ctx: Context) {
     /** For items scanned by an older version: add only the fingerprints, keep labels and text. */
     fun addFingerprints(item: MediaItem, old: IndexInfo): IndexInfo? {
         if (item.isVideo) return old
+        /** Thumbnail for fingerprints only. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
             val grey = grey(bmp)
@@ -76,6 +88,7 @@ class Analyzer(ctx: Context) {
      */
     suspend fun deepText(item: MediaItem): String? {
         if (item.isVideo) return null
+        /** Larger copy for a better text read. */
         val bmp = loadLarge(item) ?: return null
         return try {
             cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
@@ -86,7 +99,9 @@ class Analyzer(ctx: Context) {
         }
     }
 
+    /** Decodes the file scaled down to at most LARGE_EDGE px on its long side. */
     private fun loadLarge(item: MediaItem): Bitmap? = try {
+        /** ImageDecoder reads the file through the content resolver. */
         val src = ImageDecoder.createSource(app.contentResolver, Uri.parse(item.uri))
         ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
@@ -100,19 +115,24 @@ class Analyzer(ctx: Context) {
         null
     }
 
+    /** Releases the ML Kit models' resources. */
     fun close() {
         labeler.close()
         textRecognizer.close()
     }
 
+    /** Asks Android for a 720 px thumbnail (fast, cached by the system). */
     private fun loadThumbnail(item: MediaItem): Bitmap? = try {
+        /** loadThumbnail may return a hardware bitmap; copy it so pixels can be read. */
         val raw = app.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(720, 720), null)
         if (raw.config == Bitmap.Config.HARDWARE) raw.copy(Bitmap.Config.ARGB_8888, false).also { raw.recycle() } else raw
     } catch (_: Throwable) {
         null // deleted, corrupt, or access revoked: skipped and counted as an error
     }
 
+    /** Shared constants and pure helpers. */
     companion object {
+        /** Long edge in px for the larger text read. */
         const val LARGE_EDGE = 1600
         /** Text kept per item; enough for a long receipt, small enough to keep in memory. */
         const val MAX_TEXT = 4000
@@ -133,6 +153,7 @@ class Analyzer(ctx: Context) {
             return Triple(px, w, h)
         }
 
+        /** 64-bit look-alike fingerprint from a 9x8 grey thumbnail. */
         fun dHash(src: Bitmap): Long {
             val s = Bitmap.createScaledBitmap(src, 9, 8, true)
             val px = IntArray(72)

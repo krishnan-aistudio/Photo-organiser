@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Performance test: 50,000 synthetic items through recompute, albums, insights and search, with
+  timing printed and upper limits asserted.
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.AlbumContext
@@ -40,6 +46,7 @@ class LargeLibraryTest {
         }
     }
 
+    // Test: Fifty thousand items stay fast.
     @Test fun fiftyThousandItemsStayFast() {
         val photos = library(50_000)
         val t0 = System.nanoTime()

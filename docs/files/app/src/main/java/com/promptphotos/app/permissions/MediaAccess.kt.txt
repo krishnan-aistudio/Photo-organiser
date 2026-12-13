@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/permissions/MediaAccess.kt
+=======================================================================
+
+PURPOSE
+Central place for photo/video permission logic.
+
+WHAT IT DOES
+- mediaPermissions(): the permissions to ask for on this Android version
+  (Android 14+: images, videos and "selected photos"; Android 13: images and videos;
+  Android 10-12: READ_EXTERNAL_STORAGE).
+- optionalPermissions(): notification permission (Android 13+) for the scan progress notification.
+- access(): NONE, LIMITED (user picked only some photos) or FULL.
+- isLimited(): used so the app never deletes its records of photos it merely can't see right now.
+
+USED BY
+AppRoot (permission requests), AppViewModel, ScanWorker, SmartCategoryWorker, tests.

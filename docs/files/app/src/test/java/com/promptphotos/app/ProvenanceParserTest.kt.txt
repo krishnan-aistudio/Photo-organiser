@@ -1,0 +1,10 @@
+FILE: app/src/test/java/com/promptphotos/app/ProvenanceParserTest.kt
+====================================================================
+
+PURPOSE
+JVM unit tests for smartcat/ProvenanceParser.kt using tiny JPEG, PNG and WebP files built in memory:
+XMP digital source type and creator tool, C2PA (APP11 / caBX) with claim generator, edit history,
+Stable Diffusion, ComfyUI (compressed) and NovelAI settings, WebP XMP after image data, stopping at
+image data without reading it, and safe handling of empty, garbage and truncated files.
+HOW TO RUN
+gradle testDebugUnitTest.

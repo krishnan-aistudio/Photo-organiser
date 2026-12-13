@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: which categories an image is shown in (manual choices win, removed ones never
+  return, confidence threshold, disabled categories hidden) and which rows a manual change writes.
+*/
+
 package com.promptphotos.app.smartcat
 
 /** One saved classification of an image, as far as deciding what to show. */
@@ -13,9 +19,12 @@ data class StoredHit(val key: String, val confidence: Float, val source: String,
  * - Disabled categories (and subcategories of a disabled parent) are hidden, not deleted.
  */
 object SmartMembership {
+    /** Effective categories of one image. */
     fun effective(stored: List<StoredHit>, enabled: (String) -> Boolean = { true }): Set<String> {
         if (stored.isEmpty()) return emptySet()
+        /** Categories the user removed. */
         val removed = stored.filter { it.source == Source.REMOVED }.mapTo(HashSet()) { it.key }
+        /** Result. */
         val out = HashSet<String>()
         for (h in stored) {
             val show = when {
@@ -37,6 +46,7 @@ object SmartMembership {
      * [remove] keys become "removed" (and so do their subcategories, so nothing stays half-assigned).
      */
     fun manualChanges(add: Set<String>, remove: Set<String>, subsOf: (String) -> List<String>): List<Pair<String, String>> {
+        /** key -> source to write. */
         val rows = LinkedHashMap<String, String>()
         for (k in remove) {
             rows[k] = Source.REMOVED

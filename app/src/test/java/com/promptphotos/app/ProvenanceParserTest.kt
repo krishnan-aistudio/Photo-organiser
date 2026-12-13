@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for the Smart Categories metadata parser: XMP source types and creator tools, C2PA in
+  JPEG APP11 and PNG caBX, edit history, Stable Diffusion / ComfyUI / NovelAI settings, WebP XMP,
+  stopping at image data, and safety on truncated or garbage files. Test files are built in memory.
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.smartcat.ProvenanceParser
@@ -56,6 +63,7 @@ class ProvenanceParserTest {
 
     private fun text(key: String, value: String) = pngChunk("tEXt", "$key\u0000$value".toByteArray(Charsets.ISO_8859_1))
 
+    // Test: Jpeg xmp digital source type and creator tool.
     @Test fun jpegXmpDigitalSourceTypeAndCreatorTool() {
         val f = jpeg(0xE1 to xmp("""Iptc4xmpExt:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia" xmp:CreatorTool="Google Imagen""""))
         val s = ProvenanceParser.parse(ByteArrayInputStream(f))
@@ -64,6 +72,7 @@ class ProvenanceParserTest {
         assertFalse(s.c2paManifest)
     }
 
+    // Test: Jpeg stops at image data and skips it.
     @Test fun jpegStopsAtImageDataAndSkipsIt() {
         val f = jpeg(0xE0 to ByteArray(14), imageBytes = 1_000_000)
         val counting = CountingStream(ByteArrayInputStream(f))
@@ -72,6 +81,7 @@ class ProvenanceParserTest {
         assertTrue("read ${counting.read} bytes", counting.read < 100)
     }
 
+    // Test: Jpeg c2pa in app11.
     @Test fun jpegC2paInApp11() {
         val jumbf = "JP\u0000\u0001jumbc2pa\u0000claim_generatorx\u0010ChatGPT image gen digitalsourcetype/trainedAlgorithmicMedia".toByteArray(Charsets.ISO_8859_1)
         val s = ProvenanceParser.parse(ByteArrayInputStream(jpeg(0xEB to jumbf)))
@@ -80,23 +90,27 @@ class ProvenanceParserTest {
         assertTrue(s.claimGenerator!!.startsWith("ChatGPT"))
     }
 
+    // Test: Jpeg edit history.
     @Test fun jpegEditHistory() {
         val s = ProvenanceParser.parse(ByteArrayInputStream(jpeg(0xE1 to xmp("""xmpMM:History="x" xmp:CreatorTool="Adobe Photoshop 25.0""""))))
         assertTrue(s.editHistory)
         assertEquals("Adobe Photoshop 25.0", s.creatorTool)
     }
 
+    // Test: Png stable diffusion parameters before image data.
     @Test fun pngStableDiffusionParametersBeforeImageData() {
         val s = ProvenanceParser.parse(ByteArrayInputStream(png(text("parameters", "a cat\nSteps: 30, Sampler: DPM++ 2M, CFG scale: 7"))))
         assertEquals("Stable Diffusion", s.embeddedGenerator)
     }
 
+    // Test: Png text after image data is ignored.
     @Test fun pngTextAfterImageDataIsIgnored() {
         // png() always appends SD parameters after IDAT; with nothing before it there is no generator.
         val s = ProvenanceParser.parse(ByteArrayInputStream(png()))
         assertNull(s.embeddedGenerator)
     }
 
+    // Test: Png comfy ui compressed and c2pa.
     @Test fun pngComfyUiCompressedAndC2pa() {
         val deflater = Deflater().apply { setInput("""{"3":{"class_type":"KSampler"}}""".toByteArray()); finish() }
         val buf = ByteArray(256); val n = deflater.deflate(buf)
@@ -106,12 +120,14 @@ class ProvenanceParserTest {
         assertTrue(s.c2paManifest)
     }
 
+    // Test: Png software text.
     @Test fun pngSoftwareText() {
         val s = ProvenanceParser.parse(ByteArrayInputStream(png(text("Software", "NovelAI"))))
         assertEquals("NovelAI", s.software)
         assertEquals("NovelAI", s.embeddedGenerator)
     }
 
+    // Test: Webp xmp chunk after image data.
     @Test fun webpXmpChunkAfterImageData() {
         val o = ByteArrayOutputStream()
         fun chunk(fourcc: String, data: ByteArray) {
@@ -129,6 +145,7 @@ class ProvenanceParserTest {
         assertEquals(setOf("compositeWithTrainedAlgorithmicMedia"), s.sourceTypes)
     }
 
+    // Test: Garbage and truncated files are safe.
     @Test fun garbageAndTruncatedFilesAreSafe() {
         assertTrue(ProvenanceParser.parse(ByteArrayInputStream(ByteArray(0))).sourceTypes.isEmpty())
         assertTrue(ProvenanceParser.parse(ByteArrayInputStream("hello world".toByteArray())).sourceTypes.isEmpty())

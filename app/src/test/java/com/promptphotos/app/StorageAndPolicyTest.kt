@@ -1,3 +1,8 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for incremental-scan rules (IndexPolicy), the folder scope filter and formatting.
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.Analysis
@@ -18,12 +23,14 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Tests for IndexPolicy, Scope and formatting helpers. */
 class StorageAndPolicyTest {
     private val MB = 1024L * 1024
     private val DAY = 24 * 60 * 60 * 1000L
 
     // ---------------------------------------------------------------- storage
 
+    // Test: Recoverable storage counts each file once.
     @Test fun recoverableStorageCountsEachFileOnce() {
         val now = 1_800_000_000_000L
         // Two old screenshots that are exact copies: one is in two suggestions but counted once.
@@ -48,6 +55,7 @@ class StorageAndPolicyTest {
         assertEquals(2 * MB, r.duplicateBytes)
     }
 
+    // Test: No suggestions means nothing recoverable.
     @Test fun noSuggestionsMeansNothingRecoverable() {
         val p = Photo(Fx.media(1), null)
         val r = StorageInsights.compute(listOf(p), Analysis.compute(listOf(p), { null }, 100 * MB), 100 * MB)
@@ -62,6 +70,7 @@ class StorageAndPolicyTest {
         algo: Int = Detection.ALGORITHM_VERSION, smart: Int = Categoriser.VERSION, deep: Long = 0,
     ) = StoredState(indexed, modified, fp, sharp, bright, algo, smart, deep)
 
+    // Test: New items are processed once.
     @Test fun newItemsAreProcessedOnce() {
         val m = Fx.media(1) // dateModified = 1_700_000_001
         assertTrue(IndexPolicy.needsIndex(null, m))
@@ -71,6 +80,7 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsSmart(state(), m))
     }
 
+    // Test: Changed files are processed again.
     @Test fun changedFilesAreProcessedAgain() {
         val m = Fx.media(1)
         val s = state(modified = 1_600_000_000)
@@ -79,6 +89,7 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsSmart(s, m)) // waits for the fresh analysis first
     }
 
+    // Test: Older methods only redo the missing part.
     @Test fun olderMethodsOnlyRedoTheMissingPart() {
         val m = Fx.media(1)
         val old = state(bright = false, algo = 2)
@@ -87,12 +98,14 @@ class StorageAndPolicyTest {
         assertTrue(IndexPolicy.needsSmart(state(smart = 0), m))
     }
 
+    // Test: Videos do not need photo fingerprints.
     @Test fun videosDoNotNeedPhotoFingerprints() {
         val v = Fx.media(1, mime = "video/mp4")
         assertFalse(IndexPolicy.needsIndex(state(fp = false, sharp = false, bright = false), v))
         assertFalse(IndexPolicy.needsDeepText(state(), v, "x".repeat(100)))
     }
 
+    // Test: Deep text only for screenshots and text and only once.
     @Test fun deepTextOnlyForScreenshotsAndTextAndOnlyOnce() {
         assertTrue(IndexPolicy.needsDeepText(state(), Fx.media(1, path = "Pictures/Screenshots/"), ""))
         // Even a few garbled letters from the small thumbnail are worth a larger read.
@@ -105,6 +118,7 @@ class StorageAndPolicyTest {
 
     // ---------------------------------------------------------------- quality
 
+    // Test: Brightness and exposure.
     @Test fun brightnessAndExposure() {
         val (mean, clipped) = ImageQuality.brightness(intArrayOf(0, 0, 255, 255))
         assertEquals(127.5, mean, 0.01); assertEquals(1.0, clipped, 0.001)
@@ -114,12 +128,14 @@ class StorageAndPolicyTest {
         assertEquals(Exposure.BRIGHT, QualityScore.exposure(170.0, 0.4))
     }
 
+    // Test: Score rewards sharp well exposed photos.
     @Test fun scoreRewardsSharpWellExposedPhotos() {
         val good = QualityScore.score(QualityScore.sharpnessPart(900.0), QualityScore.exposurePart(125.0, 0.01), QualityScore.resolutionPart(12_000_000))
         val bad = QualityScore.score(QualityScore.sharpnessPart(30.0), QualityScore.exposurePart(25.0, 0.5), QualityScore.resolutionPart(1_000_000))
         assertTrue(good >= 90); assertTrue(bad <= 20)
     }
 
+    // Test: Best photo reason explains the choice.
     @Test fun bestPhotoReasonExplainsTheChoice() {
         val sharpBright = Photo(Fx.media(1), IndexInfo(emptyList(), "", 1, 0L, 900.0, 128.0, 0.01))
         val blurDark = Photo(Fx.media(2), IndexInfo(emptyList(), "", 1, 0L, 200.0, 45.0, 0.3))

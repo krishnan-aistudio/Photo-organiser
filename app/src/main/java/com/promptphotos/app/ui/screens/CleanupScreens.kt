@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The Clean tab and its tools: exact duplicates, similar photos (with a side-by-side Compare screen),
+  large files, blurred photos, screenshots and the recycle bin. Every tool lets the user select files
+  and then goes to the review screen; nothing is deleted automatically.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
@@ -97,17 +104,21 @@ import com.promptphotos.app.ui.theme.Brand
 import java.text.DateFormat
 import java.util.Date
 
+/** Short date format for group headers. */
 private val shortDate: DateFormat = DateFormat.getDateInstance(DateFormat.MEDIUM)
 
+/** Total size of the current selection. */
 private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size }
 
 // ------------------------------------------------------------------ Clean Up tab
 
+/** The Clean tab: storage summary and the list of clean-up tools. */
 @Composable
 fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
     val a = vm.analysis
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = {
             TopAppBar(
                 title = { Text("Clean Up", fontWeight = FontWeight.Bold) },
@@ -179,6 +190,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
 
 // ------------------------------------------------------------------ Duplicates & similar
 
+/** Exact copies: groups of byte-identical files. */
 @Composable
 fun DuplicatesScreen(vm: AppViewModel) {
     val a = vm.analysis
@@ -192,6 +204,7 @@ fun DuplicatesScreen(vm: AppViewModel) {
     )
 }
 
+/** Look-alike photos grouped by similarity. */
 @Composable
 fun SimilarScreen(vm: AppViewModel) {
     val a = vm.analysis
@@ -205,6 +218,7 @@ fun SimilarScreen(vm: AppViewModel) {
     )
 }
 
+/** Shared screen for duplicate and similar groups. */
 @Composable
 private fun GroupsScreen(
     vm: AppViewModel, title: String, groups: List<DupGroup>, headline: String, sub: String,
@@ -213,7 +227,9 @@ private fun GroupsScreen(
     val exact = groups.firstOrNull()?.exact ?: title.startsWith("Dup")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title with the number of groups.
         topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group")) },
+        // "Review & delete" bar with the selection size.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
     ) { pad ->
         LazyColumn(
@@ -248,6 +264,7 @@ private fun GroupsScreen(
     }
 }
 
+/** One group: thumbnails, sizes, the suggested keeper and its reason, and select buttons. */
 @Composable
 private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
     val allSelected = g.items.all { it.media.uri in vm.selection }
@@ -292,10 +309,12 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
     }
 }
 
+/** Swipe through a look-alike group at full size with sharpness and similarity, and "Keep this one". */
 @Composable
 fun CompareScreen(vm: AppViewModel, groupId: String) {
     val g = vm.group(groupId)
     if (g == null) {
+        // The group no longer exists (files deleted): go back.
         LaunchedEffect(Unit) { vm.pop() }
         return
     }
@@ -303,7 +322,9 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
     val pager = rememberPagerState { g.items.size }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title shows which photo of the group is shown.
         topBar = { BackTopBar("Compare", { vm.pop() }, subtitle = "${pager.currentPage + 1} of ${g.items.size} · ${g.confidence.label}") },
+        // "Review & delete" bar.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
@@ -355,7 +376,9 @@ private fun SelectGrid(
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title and subtitle.
         topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle) },
+        // "Review & delete" bar.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
     ) { pad ->
         LazyVerticalGrid(
@@ -396,6 +419,7 @@ private fun SelectGrid(
     }
 }
 
+/** Large files with sort, photo/video filter and size threshold. */
 @Composable
 fun LargeFilesScreen(vm: AppViewModel) {
     var type by remember { mutableIntStateOf(0) } // 0 all, 1 photos, 2 videos
@@ -427,6 +451,7 @@ fun LargeFilesScreen(vm: AppViewModel) {
     }
 }
 
+/** Photos the sharpness estimate flags as blurred or low sharpness. */
 @Composable
 fun BlurredScreen(vm: AppViewModel) {
     var low by remember { mutableStateOf(false) }
@@ -458,6 +483,7 @@ fun BlurredScreen(vm: AppViewModel) {
     }
 }
 
+/** Screenshots, ready to select for clean-up. */
 @Composable
 fun ScreenshotsScreen(vm: AppViewModel) {
     val items = vm.analysis.screenshots
@@ -469,11 +495,13 @@ fun ScreenshotsScreen(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ Recycle bin
 
+/** System recycle bin (Android 11+): restore all or empty it. */
 @Composable
 fun RecycleBinScreen(vm: AppViewModel) {
     val items = vm.trashed
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title with item count and size.
         topBar = { BackTopBar("Recycle bin", { vm.pop() }, subtitle = "${items.size} items · ${formatBytes(items.sumOf { it.size })}") },
     ) { pad ->
         LazyVerticalGrid(

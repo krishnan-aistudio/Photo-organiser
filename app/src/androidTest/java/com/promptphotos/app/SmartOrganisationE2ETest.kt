@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  End-to-end test of smart organisation on real MediaStore files: scan, OCR, categories, receipts,
+  screenshots, tickets, search, and no repeated work on a second scan.
+*/
+
 package com.promptphotos.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +45,7 @@ class SmartOrganisationE2ETest {
         Library.get(ctx).forget(uris)
     }
 
+    // Test: Scan organises real files and does not repeat work.
     @Test fun scanOrganisesRealFilesAndDoesNotRepeatWork() = runBlocking {
         val set = media.createSet().mapValues { it.value.toString() }
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())

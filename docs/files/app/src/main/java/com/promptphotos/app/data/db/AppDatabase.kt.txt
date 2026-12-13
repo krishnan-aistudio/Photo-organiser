@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/data/db/AppDatabase.kt
+===================================================================
+
+PURPOSE
+The Room database definition.
+
+CONTENTS
+- DAOs (data access objects) with the SQL for each table group: MediaItemDao, CategoryDao,
+  DocInfoDao, ActivityDao (views/favourites), AlbumDao, HistoryDao; plus SmartCategoryDao from
+  smartcat/data.
+- AppDatabase: version 3, entity list, singleton get().
+- Migrations: 1->2 adds columns and tables for smart organisation; 2->3 adds the five Smart
+  Categories tables. No destructive fallback, so data is never wiped on upgrade.
+The generated schemas are committed under app/schemas/ and checked by MigrationTest.
+
+USED BY
+Library, AppViewModel, ScanWorker, SmartCategoryStore, instrumented tests.

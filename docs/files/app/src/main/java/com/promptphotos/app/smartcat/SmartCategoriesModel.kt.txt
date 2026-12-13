@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartCategoriesModel.kt
+=============================================================================
+
+PURPOSE
+View model for the Smart Categories screens, kept separate from AppViewModel so the feature is its
+own module.
+
+WHAT IT DOES
+Receives the photos already loaded by AppViewModel, and whenever they or the store change, computes
+(in the background) each category's images (newest first), recent counts for the "New" badge,
+Unclassified images, and progress numbers. Mirrors the worker's progress. Exposes per-image facts
+(categories, origin, language, content type, evidence) and the user actions (manual changes,
+enable/disable, create/rename/delete custom categories, rescan).
+
+USED BY
+ui/screens/SmartCategoryScreens.kt.
