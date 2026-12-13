@@ -1,6 +1,6 @@
 # Privacy Policy – Photo-Organiser
 
-*Draft. Last updated: 8 December 2026. Review it with your own legal adviser before publishing,
+*Draft. Last updated: 13 December 2026. Review it with your own legal adviser before publishing,
 and keep it in step with the in-app copy in `ui/screens/SettingsScreens.kt`.*
 
 ## Summary
@@ -36,11 +36,18 @@ From each thumbnail the app works out:
 For files that share a byte size with another file, it also calculates a SHA-256 fingerprint of
 the file contents to confirm identical copies.
 
+For **Smart Categories** it reads each image's own metadata blocks, never its pixels: camera and
+software EXIF tags (make, model, software, description, comment), XMP, C2PA Content Credentials
+and PNG text chunks. From these and the labels and text above it works out Smart Categories with a
+confidence, a content type, the script of the text, and an origin label (confirmed AI provenance,
+likely AI-generated, possibly edited, or unknown origin). Location tags are not read for this.
+
 ## Where it is stored
 
 All of this is kept in the app's private database on your phone. It never contains copies of your
 photos. You can remove it at any time with **Settings → Clear scan data**, remove just the labels,
-text, categories and document details with **Organisation → Clear derived data**, clear the viewed
+text, categories, Smart Categories and document details with **Organisation → Clear derived data**
+(categories you set by hand are kept), clear the viewed
 history there, or uninstall the app.
 
 When "Organise new photos automatically" is on, the app notices new photos through Android's media

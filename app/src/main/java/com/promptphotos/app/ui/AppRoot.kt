@@ -74,6 +74,10 @@ import com.promptphotos.app.ui.screens.ScreenshotsScreen
 import com.promptphotos.app.ui.screens.SearchTab
 import com.promptphotos.app.ui.screens.SettingsScreen
 import com.promptphotos.app.ui.screens.SimilarScreen
+import com.promptphotos.app.ui.screens.SmartCategoriesScreen
+import com.promptphotos.app.ui.screens.SmartCategoryAssignScreen
+import com.promptphotos.app.ui.screens.SmartCategoryDetailScreen
+import com.promptphotos.app.ui.screens.SmartCategoryManageScreen
 import com.promptphotos.app.ui.screens.SplashScreen
 
 fun Context.findActivity(): Activity? {
@@ -160,6 +164,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Insights -> InsightsTab(vm, asScreen = true)
         Route.Organisation -> OrganisationScreen(vm)
         is Route.EditDoc -> EditDocScreen(vm, r.uri)
+        Route.SmartCategories -> SmartCategoriesScreen(vm)
+        is Route.SmartCategoryDetail -> SmartCategoryDetailScreen(vm, r.key)
+        is Route.SmartCategoryAssign -> SmartCategoryAssignScreen(vm, r.uris)
+        Route.SmartCategoryManage -> SmartCategoryManageScreen(vm)
     }
 }
 

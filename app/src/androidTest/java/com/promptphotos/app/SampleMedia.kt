@@ -102,6 +102,41 @@ class SampleMedia(private val ctx: Context) {
         "photo" to save("po_test_photo.jpg", "Pictures/PO-Test/", gradient(1600, 1200), png = false),
     )
 
+    /** Saves bytes exactly as given (so test files can carry metadata such as PNG text chunks). */
+    fun saveBytes(name: String, relPath: String, bytes: ByteArray, mime: String): Uri {
+        val r = ctx.contentResolver
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+        r.openOutputStream(uri)!!.use { it.write(bytes) }
+        r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        uris += uri
+        return uri
+    }
+
+    /** A PNG of [bmp] with a tEXt chunk (keyword, text) placed right after the header, as image generators write them. */
+    fun pngWithText(bmp: Bitmap, keyword: String, text: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bmp.recycle()
+        val png = out.toByteArray()
+        val ihdrEnd = 8 + 4 + 4 + 13 + 4 // signature, then the IHDR chunk
+        val data = (keyword + "\u0000" + text).toByteArray(Charsets.ISO_8859_1)
+        val typeAndData = "tEXt".toByteArray(Charsets.ISO_8859_1) + data
+        val crc = java.util.zip.CRC32().apply { update(typeAndData) }.value
+        val chunk = java.io.ByteArrayOutputStream().apply {
+            val n = data.size
+            write(byteArrayOf((n ushr 24).toByte(), (n ushr 16).toByte(), (n ushr 8).toByte(), n.toByte()))
+            write(typeAndData)
+            write(byteArrayOf((crc ushr 24).toByte(), (crc ushr 16).toByte(), (crc ushr 8).toByte(), crc.toByte()))
+        }.toByteArray()
+        return png.copyOfRange(0, ihdrEnd) + chunk + png.copyOfRange(ihdrEnd, png.size)
+    }
+
     fun deleteAll() {
         uris.forEach { try { ctx.contentResolver.delete(it, null, null) } catch (_: Exception) { } }
         uris.clear()

@@ -7,9 +7,9 @@ permissions:
 
 on:
   workflow_dispatch:
-  # Also runs for the smart-organisation branch while it is in review.
+  # Also runs for branches in review.
   push:
-    branches: [smart-organisation]
+    branches: [smart-organisation, smart-categories]
 
 jobs:
   emulator:

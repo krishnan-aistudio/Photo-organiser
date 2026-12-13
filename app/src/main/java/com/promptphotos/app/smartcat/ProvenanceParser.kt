@@ -55,6 +55,9 @@ object ProvenanceParser {
         }
     }
 
+    /** Reads signals from XMP or other metadata text obtained elsewhere (e.g. HEIF XMP through ExifInterface). */
+    fun parseText(text: String): ProvenanceSignals = fromText(Collected().apply { sb.append(text.take(MAX_BYTES)) })
+
     // ------------------------------------------------------------------ formats
 
     private fun jpeg(r: Reader, head: ByteArray): Collected {
