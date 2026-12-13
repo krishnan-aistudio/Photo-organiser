@@ -3,6 +3,7 @@ package com.promptphotos.app
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
+import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
@@ -41,7 +42,18 @@ class SmartCategoriesE2ETest {
 
     private fun scanAndSort() = runBlocking {
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())
+        // A finished scan queues the real background job; stop it so only this test's run writes.
+        quiesce()
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork())
+    }
+
+    private fun quiesce() {
+        val wm = WorkManager.getInstance(ctx)
+        wm.cancelUniqueWork(SmartCategoryWorker.NAME).result.get()
+        repeat(100) {
+            if (wm.getWorkInfosForUniqueWork(SmartCategoryWorker.NAME).get().all { it.state.isFinished }) return
+            Thread.sleep(100)
+        }
     }
 
     @Test fun realFilesAreSortedAndUserChoicesSurvive() {
