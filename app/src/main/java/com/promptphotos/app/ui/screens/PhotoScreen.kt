@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,6 +109,13 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(16.dp)),
             )
+            if (p.media.isVideo) Button(
+                onClick = { vm.push(Route.VideoPlayer(p.media.uri)) },
+                modifier = Modifier.fillMaxWidth().testTag("playVideo"),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Text("Play video", modifier = Modifier.padding(start = 8.dp))
+            }
             AppCard {
                 Text(formatBytes(p.media.size) + if (p.media.width > 0) " · ${p.media.width} × ${p.media.height}" else "", fontWeight = FontWeight.Bold)
                 if (p.media.isVideo && p.media.durationMs > 0) Text("Length ${formatDuration(p.media.durationMs)}")

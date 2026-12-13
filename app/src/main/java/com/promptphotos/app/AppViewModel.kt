@@ -61,6 +61,8 @@ import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.smartcat.SmartCategoryScheduler
 import com.promptphotos.app.smartcat.SmartCategoryStore
+import com.promptphotos.app.video.VideoScheduler
+import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +129,15 @@ sealed interface Route {
     data class SmartCategoryAssign(val uris: Set<String>) : Route
     /** Manage Smart Categories (on/off, your own categories). */
     data object SmartCategoryManage : Route
+    // Videos and the unified gallery (v2.3)
+    /** Built-in player for [uri]; next/previous move through [playlist]. */
+    data class VideoPlayer(val uri: String, val playlist: List<String> = emptyList()) : Route
+    /** Video Review Centre overview. */
+    data object VideoReview : Route
+    /** One Video Review Centre list (large, old, long, duplicates, similar, unreadable). */
+    data class VideoReviewList(val kind: String) : Route
+    /** Unified gallery with Photos, Videos and Albums sections. */
+    data class Gallery(val section: Int = 0) : Route
 }
 
 /** Bottom navigation tabs. */
@@ -677,6 +688,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun clearSmartCategories() {
         SmartCategoryScheduler.stop(getApplication())
         SmartCategoryStore.get(getApplication()).apply { ensureLoaded(); clearAuto() }
+        // Video metadata is derived data too; the next run rebuilds it.
+        VideoScheduler.stop(getApplication())
+        VideoStore.get(getApplication()).apply { ensureLoaded(); clear() }
     }
 
     // ---------- scanning ----------

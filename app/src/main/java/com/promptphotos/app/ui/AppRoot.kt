@@ -85,6 +85,10 @@ import com.promptphotos.app.ui.screens.SmartCategoriesScreen
 import com.promptphotos.app.ui.screens.SmartCategoryAssignScreen
 import com.promptphotos.app.ui.screens.SmartCategoryDetailScreen
 import com.promptphotos.app.ui.screens.SmartCategoryManageScreen
+import com.promptphotos.app.ui.screens.GalleryScreen
+import com.promptphotos.app.ui.screens.VideoPlayerScreen
+import com.promptphotos.app.ui.screens.VideoReviewListScreen
+import com.promptphotos.app.ui.screens.VideoReviewScreen
 import com.promptphotos.app.ui.screens.SplashScreen
 
 /** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
@@ -189,6 +193,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.SmartCategoryDetail -> SmartCategoryDetailScreen(vm, r.key)
         is Route.SmartCategoryAssign -> SmartCategoryAssignScreen(vm, r.uris)
         Route.SmartCategoryManage -> SmartCategoryManageScreen(vm)
+        is Route.VideoPlayer -> VideoPlayerScreen(vm, r.uri, r.playlist)
+        Route.VideoReview -> VideoReviewScreen(vm)
+        is Route.VideoReviewList -> VideoReviewListScreen(vm, r.kind)
+        is Route.Gallery -> GalleryScreen(vm, r.section)
     }
 }
 

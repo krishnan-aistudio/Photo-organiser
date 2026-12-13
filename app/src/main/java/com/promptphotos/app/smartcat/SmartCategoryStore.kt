@@ -47,6 +47,8 @@ data class SmartCategory(
     val isTop: Boolean get() = parentKey == null
     /** True for the Unclassified category. */
     val isUnclassified: Boolean get() = key == SmartCatalog.UNCLASSIFIED
+    /** True for video categories (built-in "vid_" or the user's "custom_vid_"). */
+    val isVideo: Boolean get() = SmartCatalog.isVideoKey(key)
 }
 
 /** Saved origin of an image, as the screens use it. */
@@ -178,6 +180,13 @@ class SmartCategoryStore private constructor(ctx: Context) {
 
     /** Category keys an image is shown in (manual choices, confident results, enabled categories only). */
     fun effective(uri: String): Set<String> = SmartMembership.effective(hits[uri].orEmpty(), ::isEnabled)
+
+    /**
+     * Like [effective], plus live categories that are never stored (a video's Large / Long /
+     * Recently Added). The user's manual choices still win over them.
+     */
+    fun effectiveWith(uri: String, extra: List<StoredHit>): Set<String> =
+        if (extra.isEmpty()) effective(uri) else SmartMembership.effective(hits[uri].orEmpty() + extra, ::isEnabled)
 
     /** True once the image was sorted successfully. */
     fun isProcessed(uri: String): Boolean = states[uri]?.status == STATUS_DONE
@@ -312,12 +321,12 @@ class SmartCategoryStore private constructor(ctx: Context) {
     }
 
     /** Creates a custom category with an optional keyword list; returns its key. */
-    fun createCustom(name: String, keywords: List<String>): String {
-        /** Unique key. */
-        val key = "custom_${System.currentTimeMillis()}"
+    fun createCustom(name: String, keywords: List<String>, forVideo: Boolean = false): String {
+        /** Unique key ("custom_vid_" for video categories). */
+        val key = (if (forVideo) "custom_vid_" else "custom_") + System.currentTimeMillis()
         dao.insertCategory(
             ImageCategoryEntity(
-                categoryKey = key, name = name.trim().take(40), description = "Your category", icon = "Label",
+                categoryKey = key, name = name.trim().take(40), description = "Your category", icon = if (forVideo) "VideoLabel" else "Label",
                 isSystemCategory = false, keywords = cleanKeywords(keywords), sortOrder = 10_000, createdAt = System.currentTimeMillis(),
             )
         )

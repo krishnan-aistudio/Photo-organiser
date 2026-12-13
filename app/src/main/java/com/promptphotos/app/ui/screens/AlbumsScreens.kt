@@ -135,6 +135,7 @@ fun AlbumsTab(vm: AppViewModel) {
                 }
             }
             item { SmartCategoriesEntryCard(vm) }
+            item { GalleryEntryCard(vm) }
             // Automatic albums kept up to date from the scan.
             item { SectionTitle("Smart Albums") }
             if (notScanned) {

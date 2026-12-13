@@ -43,6 +43,7 @@ import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.smartcat.SmartCategoryScheduler
+import com.promptphotos.app.video.VideoScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -195,6 +196,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         }
         // Smart Categories build on this scan's labels and text; sort any new or changed images next.
         if (status == "COMPLETED") try { SmartCategoryScheduler.runSoon(ctx) } catch (_: Exception) {}
+        // Videos: metadata and video categories for new or changed videos.
+        if (status == "COMPLETED") try { VideoScheduler.runSoon(ctx) } catch (_: Exception) {}
         if (status == "FAILED") Result.retry() else Result.success()
     }
 

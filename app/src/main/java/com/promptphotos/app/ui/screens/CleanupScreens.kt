@@ -170,6 +170,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
                     plural(a.screenshots.size, "screenshot"), formatBytes(a.breakdown.screenshotBytes),
                 ) { vm.openCleanup(Route.Screenshots) }
             }
+            if (vm.includeVideos) item { VideoReviewEntryRow(vm) }
             if (Build.VERSION.SDK_INT >= 30) {
                 item {
                     CategoryRow(

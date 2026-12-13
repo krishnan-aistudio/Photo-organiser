@@ -58,16 +58,20 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val store = SmartCategoryStore.get(ctx)
         store.ensureLoaded()
         try {
-            val all = MediaRepo.query(ctx, includeVideos = false)
-            // Forget images deleted elsewhere — but never because of an empty query or limited access.
-            if (all.isNotEmpty() && !MediaAccess.isLimited(ctx)) {
-                val present = all.mapTo(HashSet()) { it.uri }
+            // Videos are included in the "still present" check (their categories live in the same store),
+            // but only images are sorted here; VideoWorker sorts videos.
+            val everything = MediaRepo.query(ctx, includeVideos = true)
+            val all = everything.filter { !it.isVideo }
+            // Forget items deleted elsewhere — but never because of an empty query or limited access.
+            if (everything.isNotEmpty() && !MediaAccess.isLimited(ctx)) {
+                val present = everything.mapTo(HashSet()) { it.uri }
                 store.forget(store.knownUris().filter { it !in present })
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
             val rules = store.rulesStamp()
-            val custom = store.customRules()
+            // Only image categories here; the user's video categories are matched by VideoWorker.
+            val custom = store.customRules().filter { !SmartCatalog.isVideoKey(it.key) }
             val todo = scoped.filter { needs(lib, store, it, rules) }
             if (todo.isEmpty()) return@withContext Result.success()
             tryForeground(0, todo.size)

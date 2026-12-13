@@ -24,6 +24,9 @@ import com.promptphotos.app.smartcat.data.ImageOriginAnalysisEntity
 import com.promptphotos.app.smartcat.data.ImageProcessingStateEntity
 import com.promptphotos.app.smartcat.data.ImageTagEntity
 import com.promptphotos.app.smartcat.data.SmartCategoryDao
+import com.promptphotos.app.video.data.VideoDao
+import com.promptphotos.app.video.data.VideoInfoEntity
+import com.promptphotos.app.video.data.VideoPlaybackEntity
 import kotlinx.coroutines.flow.Flow
 
 /** Queries on media_item. */
@@ -265,8 +268,10 @@ interface HistoryDao {
         // version 3: Smart Categories
         ImageCategoryEntity::class, ImageClassificationEntity::class, ImageTagEntity::class,
         ImageOriginAnalysisEntity::class, ImageProcessingStateEntity::class,
+        // version 4: videos
+        VideoInfoEntity::class, VideoPlaybackEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 /** The database. Room generates the implementation at build time (KSP). */
@@ -285,6 +290,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun activity(): ActivityDao
     /** Smart Categories queries (version 3). */
     abstract fun smartCategories(): SmartCategoryDao
+    /** Video metadata and playback positions (version 4). */
+    abstract fun videos(): VideoDao
 
     /** Singleton holder. */
     companion object {
@@ -379,6 +386,28 @@ object Migrations {
         "CREATE INDEX IF NOT EXISTS `index_image_processing_state_status` ON `image_processing_state` (`status`)",
     )
 
+    /**
+     * Version 4: videos. Only adds two new tables (video metadata, playback positions); no existing
+     * table or column is changed or removed.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        /** Runs the SQL below inside Room's migration transaction. */
+        override fun migrate(db: SupportSQLiteDatabase) {
+            STATEMENTS_3_4.forEach { db.execSQL(it) }
+        }
+    }
+
+    /** SQL for 3 -> 4. Must match Room's generated schema 4.json exactly. */
+    val STATEMENTS_3_4 = listOf(
+        "CREATE TABLE IF NOT EXISTS `video_info` (`mediaUri` TEXT NOT NULL, `contentStamp` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, " +
+            "`width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `rotation` INTEGER NOT NULL, `bitrate` INTEGER NOT NULL, " +
+            "`frameRate` REAL NOT NULL, `hasAudio` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `frameHashes` TEXT NOT NULL, " +
+            "`readable` INTEGER NOT NULL, `error` TEXT, `encoder` TEXT, `analysisVersion` INTEGER NOT NULL, `analysedAt` INTEGER NOT NULL, " +
+            "PRIMARY KEY(`mediaUri`))",
+        "CREATE TABLE IF NOT EXISTS `video_playback` (`mediaUri` TEXT NOT NULL, `positionMs` INTEGER NOT NULL, " +
+            "`durationMs` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`mediaUri`))",
+    )
+
     /** Every migration, registered with the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }
