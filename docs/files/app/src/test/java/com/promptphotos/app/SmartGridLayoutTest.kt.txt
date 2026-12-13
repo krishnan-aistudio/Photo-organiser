@@ -1,0 +1,8 @@
+FILE: app/src/test/java/com/promptphotos/app/SmartGridLayoutTest.kt
+===================================================================
+
+PURPOSE
+JVM unit test for SmartGridLayout.columns(): two columns below 320 dp of available width, three
+from regular phones (360 dp) up.
+HOW TO RUN
+gradle testDebugUnitTest.

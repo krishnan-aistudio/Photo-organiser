@@ -1,0 +1,9 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/SmartCategoriesLayoutTest.kt
+================================================================================
+
+PURPOSE
+Compose UI test of the compact Smart Categories grid. It renders the real screen at 320, 360, 411
+and 600 dp wide and checks: 2 columns when narrow and 3 otherwise, compact tiles, both sections
+present, collapse and expand. It saves a screenshot per width (smart_compact_<width>dp.png).
+HOW TO RUN
+Instrumented tests workflow (emulator) or gradle connectedDebugAndroidTest.

@@ -10,6 +10,14 @@ package com.promptphotos.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.promptphotos.app.AlbumRef
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -185,17 +193,27 @@ fun SmartCategoriesEntryCard(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ the category grid
 
-/** The category grid. */
+/**
+ * The Smart Categories overview: a compact 3-column grid (2 on narrow screens) in two sections,
+ * Smart Photo Categories and Smart Video Categories, each with View all and collapse controls.
+ * Layout only: the data, order and click targets are the same as before.
+ */
 @Composable
 fun SmartCategoriesScreen(vm: AppViewModel) {
     /** Smart Categories state. */
     val m = smartModel(vm)
     /** Overflow menu open? */
     var menu by remember { mutableStateOf(false) }
-    /** Enabled top-level categories. */
+    /** Enabled top-level categories, in the existing catalog order. */
     val top = m.categories.filter { it.isTop && it.enabled }
-    /** Categories with images first, empty ones after. */
+    /** Categories with images first, empty ones after (same order as before). */
     val (filled, empty) = top.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
+    /** Section states: collapsed, and showing every category. Kept across rotation. */
+    var photosOpen by rememberSaveable { mutableStateOf(true) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var videosOpen by rememberSaveable { mutableStateOf(true) }
+    /** Videos in the chosen folders (Smart Categories sort images only). */
+    val videoCount = remember(vm.photos) { vm.photos.count { it.media.isVideo } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -213,28 +231,119 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
             }
         },
     ) { pad ->
+      BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
+        /** Columns from the real available width (also right in split-screen): 3, or 2 when narrow. */
+        val cols = SmartGridLayout.columns((maxWidth - 32.dp).value)
+        /** Preview shows three rows of categories that have images; View all shows every category. */
+        val shown = if (showAll) filled + empty else filled.take(cols * 3)
+        val hidden = (filled.size + empty.size) - shown.size
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp),
-            modifier = Modifier.fillMaxSize().padding(pad).testTag("smartGrid"),
+            columns = GridCells.Fixed(cols),
+            modifier = Modifier.fillMaxSize().testTag("smartGrid"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { StatusBanner(vm, m) }
-            items(filled, key = { it.key }) { c -> CategoryCard(m, c) { vm.push(Route.SmartCategoryDetail(c.key)) } }
-            if (empty.isNotEmpty() && m.ready) {
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("No images yet") }
-                items(empty, key = { it.key }) { c -> CategoryCard(m, c, dim = true) { vm.push(Route.SmartCategoryDetail(c.key)) } }
+
+            // ---- Smart Photo Categories
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CompactSectionHeader(
+                    title = "Smart Photo Categories",
+                    detail = "${filled.size} of ${top.size} with images",
+                    open = photosOpen,
+                    onToggle = { photosOpen = !photosOpen },
+                    action = if (hidden > 0 || showAll) (if (showAll) "Show less" else "View all") else null,
+                    onAction = { showAll = !showAll; photosOpen = true },
+                    tag = "photoSection",
+                )
             }
+            if (photosOpen) {
+                items(shown, key = { it.key }) { c ->
+                    CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
+                }
+                if (m.ready && shown.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            "No categorised images yet. Categories fill in after the photo scan.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // ---- Smart Video Categories
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CompactSectionHeader(
+                    title = "Smart Video Categories",
+                    detail = plural(videoCount, "video"),
+                    open = videosOpen,
+                    onToggle = { videosOpen = !videosOpen },
+                    action = if (videoCount > 0) "View all" else null,
+                    onAction = { vm.push(Route.AlbumDetail(AlbumRef.Smart("videos"))) },
+                    tag = "videoSection",
+                )
+            }
+            if (videosOpen) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Text(
+                                when {
+                                    !vm.includeVideos -> "Videos are turned off in Settings."
+                                    videoCount == 0 -> "No videos in the chosen folders."
+                                    else -> "Videos aren't sorted into Smart Categories yet. View all opens your videos."
+                                },
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     "Sorted on your phone from on-device labels, the text in each image and the file's own details. Nothing is uploaded. " +
                         "Faces are not recognised, so leaders and celebrities are found only from text. " +
                         "\"AI Generated\" uses the file's provenance data (C2PA, IPTC, generator settings), never how an image looks. " +
                         "Guesses below ${(SmartClassifier.SHOW_AT * 100).toInt()}% confidence are not shown. You can correct any image.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                 )
             }
+        }
+      }
+    }
+}
+
+/** Column rule for the compact category grid, kept separate so it can be unit-tested. */
+object SmartGridLayout {
+    /** Width (dp, after side padding) below which only two columns fit comfortably. */
+    const val NARROW_DP = 320f
+
+    /** Three columns on regular phones, two on narrow screens. */
+    fun columns(availableDp: Float): Int = if (availableDp < NARROW_DP) 2 else 3
+}
+
+/** Compact section heading: title, a short detail, an optional action (View all) and a collapse arrow. */
+@Composable
+private fun CompactSectionHeader(
+    title: String, detail: String, open: Boolean, onToggle: () -> Unit,
+    action: String?, onAction: () -> Unit, tag: String,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.semantics { heading() })
+            Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (action != null) TextButton(onClick = onAction, modifier = Modifier.testTag("${tag}_action")) { Text(action, fontSize = 13.sp) }
+        IconButton(onClick = onToggle, modifier = Modifier.testTag("${tag}_toggle")) {
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (open) "Collapse $title" else "Expand $title")
         }
     }
 }
@@ -264,32 +373,58 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
     }
 }
 
-/** One category card: cover, icon, name, count and "New" badge. */
+/**
+ * One compact category tile: small thumbnail (newest image) or the category icon, the name on up
+ * to two lines, and the count. Neutral surface with a thin border; tiles in a row line up because
+ * the name always reserves two lines.
+ */
 @Composable
-private fun CategoryCard(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
-    /** The category's images. */
+private fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+    /** The category's images (existing data, newest first). */
     val g = m.groups[c.key]
     /** Number of images. */
     val count = g?.items?.size ?: 0
-    /** Newest image as cover. */
+    /** Newest image as the thumbnail. */
     val cover: Photo? = g?.items?.firstOrNull()
-    AppCard(Modifier.alpha(if (dim) 0.6f else 1f).testTag("cat_${c.key}"), onClick = onClick, padding = 0.dp) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 400)
-            Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) { IconBadge(smartIcon(c.icon), tintFor(c), 34.dp) }
+    /** Images added in the last 7 days. */
+    val recent = g?.recent ?: 0
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.alpha(if (dim) 0.55f else 1f).testTag("cat_${c.key}")
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${c.name}, ${plural(count, "image")}" + if (recent > 0) ", $recent new" else ""
+            },
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 240)
+                else Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(28.dp))
+                if (cover != null) {
+                    // Small icon chip so the category is recognisable on top of any photo.
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp)
+                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(14.dp)) }
+                }
+                if (recent > 0) {
+                    Text(
+                        "New", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Brand.Green, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
-            if ((g?.recent ?: 0) > 0) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 Text(
-                    "New ${g!!.recent}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Brand.Green, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    c.name, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp,
+                    maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                Text(plural(count, "image"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-        }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(c.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(plural(count, "image"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
