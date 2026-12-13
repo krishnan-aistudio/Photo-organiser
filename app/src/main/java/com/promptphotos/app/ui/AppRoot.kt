@@ -2,7 +2,8 @@
   FILE OVERVIEW
   The top of the Compose UI: decides which phase is shown (splash, onboarding, permission, app),
   requests permissions, hosts Android's delete/trash consent dialog, handles the Back button, maps
-  every Route to its screen and draws the bottom navigation with the five tabs.
+  every Route to its screen, draws the bottom navigation (Home, Photos, Videos, Albums), and hosts
+  the shared delete confirmation dialog and feedback snackbar used by every screen.
 */
 
 package com.promptphotos.app.ui
@@ -18,19 +19,19 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.Collections
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -44,7 +45,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.core.app.ActivityCompat
@@ -90,6 +93,10 @@ import com.promptphotos.app.ui.screens.VideoPlayerScreen
 import com.promptphotos.app.ui.screens.VideoReviewListScreen
 import com.promptphotos.app.ui.screens.VideoReviewScreen
 import com.promptphotos.app.ui.screens.SplashScreen
+import com.promptphotos.app.ui.screens.PhotosTab
+import com.promptphotos.app.ui.screens.VideosTab
+import com.promptphotos.app.ui.components.DeleteMediaDialog
+import com.promptphotos.app.ui.components.FeedbackSnackbar
 
 /** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
 fun Context.findActivity(): Activity? {
@@ -162,9 +169,11 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
 
     // Back closes the top screen; on the main tabs it returns to Home first.
+    // (Screens in selection mode register their own Back handler, which wins and leaves selection mode.)
     BackHandler(enabled = vm.stack.size > 1) { vm.pop() }
-    BackHandler(enabled = vm.stack.size == 1 && vm.tab != 0) { vm.tab = 0 }
+    BackHandler(enabled = vm.stack.size == 1 && vm.tab != Tabs.HOME) { vm.selectTab(Tabs.HOME) }
 
+    Box(Modifier.fillMaxSize()) {
     // The screen for the route on top of the stack.
     when (val r = vm.stack.last()) {
         Route.Main -> MainTabs(vm, access)
@@ -197,19 +206,29 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.VideoReview -> VideoReviewScreen(vm)
         is Route.VideoReviewList -> VideoReviewListScreen(vm, r.kind)
         is Route.Gallery -> GalleryScreen(vm, r.section)
+        Route.Search -> SearchTab(vm)
+        Route.CleanUp -> CleanUpTab(vm, access)
     }
+        // Shared by every screen: result messages above the bottom navigation.
+        FeedbackSnackbar(
+            vm,
+            Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                .padding(bottom = if (vm.stack.size == 1) 80.dp else 8.dp),
+        )
+    }
+    // The one delete confirmation dialog (any screen).
+    DeleteMediaDialog(vm)
 }
 
-/** Bottom navigation with Home, Albums, Search, Clean and Settings. */
+/** Bottom navigation with Home, Photos, Videos and Albums. */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
     /** Label, selected icon and unselected icon per tab. */
     val tabs = listOf(
         Triple("Home", Icons.Filled.Home, Icons.Outlined.Home),
-        Triple("Albums", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
-        Triple("Search", Icons.Filled.Search, Icons.Outlined.Search),
-        Triple("Clean", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
-        Triple("Settings", Icons.Filled.Settings, Icons.Outlined.Settings),
+        Triple("Photos", Icons.Filled.Image, Icons.Outlined.Image),
+        Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
+        Triple("Albums", Icons.Filled.Collections, Icons.Outlined.Collections),
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -218,7 +237,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
                 tabs.forEachIndexed { i, (label, on, off) ->
                     NavigationBarItem(
                         selected = vm.tab == i,
-                        onClick = { vm.tab = i },
+                        onClick = { vm.selectTab(i) },
                         icon = { Icon(if (vm.tab == i) on else off, contentDescription = null) },
                         label = { Text(label, maxLines = 1) },
                         modifier = Modifier.testTag("tab_$i"),
@@ -236,10 +255,9 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
             // The content of the selected tab.
             when (vm.tab) {
                 Tabs.HOME -> HomeTab(vm, access)
-                Tabs.ALBUMS -> AlbumsTab(vm)
-                Tabs.SEARCH -> SearchTab(vm)
-                Tabs.CLEAN -> CleanUpTab(vm, access)
-                else -> SettingsScreen(vm, asTab = true)
+                Tabs.PHOTOS -> PhotosTab(vm)
+                Tabs.VIDEOS -> VideosTab(vm)
+                else -> AlbumsTab(vm)
             }
         }
     }

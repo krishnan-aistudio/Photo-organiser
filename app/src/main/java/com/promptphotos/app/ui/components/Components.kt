@@ -368,9 +368,12 @@ fun Banner(text: String, tone: Color = Brand.Blue, modifier: Modifier = Modifier
     }
 }
 
-/** Fixed bottom bar for the delete action. Opens the review screen, never deletes directly. */
+/**
+ * Fixed bottom bar for the clean-up screens' selection: count, size, Cancel and the delete action.
+ * Opens the review screen, never deletes directly.
+ */
 @Composable
-fun DeleteBar(count: Int, bytes: Long, label: String = "Review & delete", onClick: () -> Unit) {
+fun DeleteBar(count: Int, bytes: Long, label: String = "Review & delete", onCancel: (() -> Unit)? = null, onClick: () -> Unit) {
     if (count == 0) return
     Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -379,12 +382,17 @@ fun DeleteBar(count: Int, bytes: Long, label: String = "Review & delete", onClic
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 6.dp),
             )
-            Button(
-                onClick = onClick,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(26.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            ) { Text(label, fontSize = 16.sp) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onCancel != null) androidx.compose.material3.OutlinedButton(
+                    onClick = onCancel, modifier = Modifier.height(52.dp), shape = RoundedCornerShape(26.dp),
+                ) { Text("Cancel") }
+                Button(
+                    onClick = onClick,
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                ) { Text(label, fontSize = 16.sp) }
+            }
         }
     }
 }

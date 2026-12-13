@@ -26,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
@@ -84,6 +85,9 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
         // Title bar with the favourite button.
         topBar = {
             BackTopBar(p.media.name, { vm.pop() }) {
+                IconButton(onClick = { vm.askDelete(listOf(p.media.uri)) }, modifier = Modifier.testTag("photoDelete")) {
+                    Icon(Icons.Filled.Delete, contentDescription = if (p.media.isVideo) "Delete video" else "Delete photo")
+                }
                 IconButton(
                     onClick = { vm.toggleFavourite(p.media.uri) },
                     enabled = !p.media.isFavorite,
@@ -163,11 +167,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                     ctx.startActivity(Intent.createChooser(i, "Share"))
                 }) { Text("Share") }
                 OutlinedButton(onClick = { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }) { Text("Add to album") }
-                OutlinedButton(onClick = {
-                    vm.clearSelection()
-                    vm.toggle(p.media.uri)
-                    vm.reviewSelection()
-                }) { Text("Delete…", color = MaterialTheme.colorScheme.error) }
+                OutlinedButton(onClick = { vm.askDelete(listOf(p.media.uri)) }) { Text("Delete…", color = MaterialTheme.colorScheme.error) }
             }
             vm.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }

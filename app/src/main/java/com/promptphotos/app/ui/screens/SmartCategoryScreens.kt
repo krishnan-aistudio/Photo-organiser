@@ -142,13 +142,17 @@ import com.promptphotos.app.ui.components.IconBadge
 import com.promptphotos.app.ui.components.SectionTitle
 import com.promptphotos.app.ui.components.SelectableThumb
 import com.promptphotos.app.ui.components.Thumb
+import com.promptphotos.app.ui.components.SelectionAction
+import com.promptphotos.app.ui.components.SelectionBackHandler
+import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ shared bits
 
 /** The model shared by all Smart Categories screens, fed with the main view model's photos. */
 @Composable
-private fun smartModel(vm: AppViewModel): SmartCategoriesModel {
+internal fun smartModel(vm: AppViewModel): SmartCategoriesModel {
     /** The same model instance for all these screens (scoped to the Activity). */
     val m: SmartCategoriesModel = viewModel()
     LaunchedEffect(vm.photos) { m.setPhotos(vm.photos) }
@@ -408,7 +412,7 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
  * the name always reserves two lines.
  */
 @Composable
-private fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
     /** The category's images (existing data, newest first). */
     val g = m.groups[c.key]
     /** Number of images. */
@@ -477,10 +481,11 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     var newestFirst by remember { mutableStateOf(true) }
     /** Sort menu open? */
     var sortMenu by remember { mutableStateOf(false) }
+    /** Selection scope of this screen (shared, app-wide selection). */
+    val scope = "cat:$key"
     /** Selection mode on? */
-    var selecting by remember { mutableStateOf(false) }
-    /** Selected image URIs. */
-    var picked by remember { mutableStateOf(setOf<String>()) }
+    val selecting = vm.isSelecting(scope)
+    SelectionBackHandler(vm, scope)
     /** "Remove from here" dialog open? */
     var confirmRemove by remember { mutableStateOf(false) }
 
@@ -496,7 +501,14 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            BackTopBar(cat?.name ?: "Category", { vm.pop() }, subtitle = plural(items.size, if (cat?.isVideo == true) "video" else "image")) {
+            if (selecting) SelectionTopBar(
+                vm, items,
+                more = buildList {
+                    add(SelectionAction("Change categories…", "changeCategories") { vm.push(Route.SmartCategoryAssign(vm.selection)) })
+                    if (cat != null && !cat.isUnclassified) add(SelectionAction("Remove from this category", "removeFromCategory") { confirmRemove = true })
+                    add(SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) })
+                },
+            ) else BackTopBar(cat?.name ?: "Category", { vm.pop() }, subtitle = plural(items.size, if (cat?.isVideo == true) "video" else "image")) {
                 Box {
                     IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("smartSort")) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = if (newestFirst) "Sort: newest first" else "Sort: oldest first")
@@ -506,23 +518,8 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                         DropdownMenuItem(text = { Text("Oldest first" + if (!newestFirst) " ✓" else "") }, onClick = { newestFirst = false; sortMenu = false })
                     }
                 }
-                IconButton(onClick = { selecting = !selecting; picked = emptySet() }, modifier = Modifier.testTag("smartSelect")) {
-                    Icon(if (selecting) Icons.Filled.Close else Icons.Filled.Checklist, contentDescription = if (selecting) "Stop selecting" else "Select images")
-                }
-            }
-        },
-        bottomBar = {
-            if (selecting && picked.isNotEmpty()) {
-                Surface(shadowElevation = 8.dp) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(onClick = { vm.push(Route.SmartCategoryAssign(picked)) }, modifier = Modifier.testTag("changeCategories")) { Text("Categories…") }
-                        if (cat != null && !cat.isUnclassified) OutlinedButton(onClick = { confirmRemove = true }) { Text("Remove from here") }
-                        OutlinedButton(onClick = { vm.push(Route.AddToAlbum(picked)) }) { Text("Add to album") }
-                        OutlinedButton(onClick = { shareImages(ctx, picked) }) { Text("Share") }
-                    }
+                IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("smartSelect")) {
+                    Icon(Icons.Filled.Checklist, contentDescription = "Select")
                 }
             }
         },
@@ -550,7 +547,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                             }
                         }
                     }
-                    if (selecting) Text("Tap images to select them. Long-press to open one.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    if (selecting) Text("Tap items to select them. Use the bin icon to delete, or ⋮ for categories and albums.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
             if (items.isEmpty()) {
@@ -562,17 +559,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                     )
                 }
             }
-            items(items, key = { it.media.uri }) { p ->
-                if (selecting) {
-                    SelectableThumb(
-                        p, p.media.uri in picked, Modifier.aspectRatio(1f),
-                        onToggle = { picked = if (p.media.uri in picked) picked - p.media.uri else picked + p.media.uri },
-                        onOpen = { vm.push(openRoute(p, items)) },
-                    )
-                } else {
-                    Thumb(p, Modifier.aspectRatio(1f)) { vm.push(openRoute(p, items)) }
-                }
-            }
+            mediaItems(vm, scope, items) { p -> vm.push(openRoute(p, items)) }
         }
     }
 
@@ -581,12 +568,12 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
         val target = m.categories.firstOrNull { it.key == shownKey } ?: cat
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove ${plural(picked.size, "image")} from \"${target.name}\"?") },
-            text = { Text("Only the category is changed; the images stay on your phone. Later scans won't put them back here.") },
+            title = { Text("Remove ${plural(vm.selection.size, "item")} from \"${target.name}\"?") },
+            text = { Text("Only the category is changed; the files stay on your phone and are never deleted by this. Later scans won't put them back here.") },
             confirmButton = {
                 TextButton(onClick = {
-                    m.setManual(picked, emptySet(), setOf(target.key))
-                    confirmRemove = false; picked = emptySet(); selecting = false
+                    m.setManual(vm.selection, emptySet(), setOf(target.key))
+                    confirmRemove = false; vm.endSelection()
                 }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
@@ -597,21 +584,6 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
 /** Where tapping an item goes: the built-in player for videos (with the list for next/previous), details for photos. */
 fun openRoute(p: Photo, list: List<Photo>): Route =
     if (p.media.isVideo) Route.VideoPlayer(p.media.uri, list.filter { it.media.isVideo }.map { it.media.uri }) else Route.PhotoDetail(p.media.uri)
-
-/** Opens Android's share sheet for one or more images. */
-private fun shareImages(ctx: android.content.Context, uris: Collection<String>) {
-    /** Image URIs. */
-    val list = ArrayList(uris.map { Uri.parse(it) })
-    /** SEND for one image, SEND_MULTIPLE for several. */
-    val type = when {
-        uris.all { it.contains("/video/") } -> "video/*"
-        uris.none { it.contains("/video/") } -> "image/*"
-        else -> "*/*"
-    }
-    val i = if (list.size == 1) Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, list.first())
-    else Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
-    ctx.startActivity(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
-}
 
 // ------------------------------------------------------------------ assign categories to images
 

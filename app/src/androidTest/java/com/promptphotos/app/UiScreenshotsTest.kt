@@ -19,6 +19,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -100,16 +104,31 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
+    /** Opens a screen from Home's More menu. */
+    private fun more(tag: String) {
+        tab(Tabs.HOME)
+        rule.onNodeWithTag("homeMore").performClick()
+        rule.onNodeWithTag(tag).performClick()
+    }
+
     // Test: Walk through main screens.
     @Test fun walkThroughMainScreens() {
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
             shot("01_home")
+            rule.onNodeWithTag("homeMore").performClick()
+            shot("01b_home_more_menu")
+            androidx.test.espresso.Espresso.pressBack()
 
+            tab(Tabs.PHOTOS)
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
+            shot("02a_photos")
             tab(Tabs.ALBUMS); shot("02_albums")
 
-            tab(Tabs.SEARCH); shot("03_search_suggestions")
+            tab(Tabs.HOME)
+            rule.onNodeWithTag("homeSearch").performClick()
+            shot("03_search_suggestions")
             rule.onNodeWithTag("searchField").performTextInput("screenshots containing payment details")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
             shot("04_search_payment")
@@ -117,11 +136,14 @@ class UiScreenshotsTest {
             rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png")[0].performClick()
             shot("05_photo_screenshot_details")
             androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
 
-            tab(Tabs.CLEAN); shot("06_clean")
-            tab(Tabs.SETTINGS); shot("07_settings")
+            rule.onNodeWithTag("qa_clean").performClick(); shot("06_clean")
+            androidx.test.espresso.Espresso.pressBack()
+            rule.onNodeWithTag("homeSettings").performClick(); shot("07_settings")
+            androidx.test.espresso.Espresso.pressBack()
 
-            tab(Tabs.SEARCH)
+            rule.onNodeWithTag("homeSearch").performClick()
             rule.onNodeWithTag("searchField").performTextClearance()
             rule.onNodeWithTag("searchField").performTextInput("cafe")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
@@ -133,13 +155,13 @@ class UiScreenshotsTest {
             shot("10_review_receipt")
             androidx.test.espresso.Espresso.pressBack()
             androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
 
-            tab(Tabs.HOME)
-            rule.onNodeWithText("Smart Organisation").performClick()
+            more("more_org")
             rule.onNodeWithTag("orgStatus").assertExists()
             shot("11_organisation")
             androidx.test.espresso.Espresso.pressBack()
-            rule.onNodeWithText("Storage insights").performClick()
+            rule.onNodeWithTag("storageOverview").performClick()
             shot("12_storage_insights")
             androidx.test.espresso.Espresso.pressBack()
 
@@ -167,6 +189,40 @@ class UiScreenshotsTest {
             androidx.test.espresso.Espresso.pressBack()
             rule.onNodeWithTag("manageCategories").performClick()
             shot("18_manage_categories")
+        }
+    }
+
+    // Test: Selection and deletion from the Photos tab: long-press selects, Select all, the shared
+    // dialog (cancel keeps everything), then deleting one of the app's own test photos for real.
+    @Test fun selectAndDeleteFromPhotos() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(3000)
+            tab(Tabs.PHOTOS)
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performTouchInput { longClick() }
+            rule.onNodeWithTag("selectionCount").assertTextEquals("1 selected")
+            shot("26_photos_selection")
+            rule.onNodeWithTag("selectAll").performClick()
+            shot("27_photos_select_all")
+            rule.onNodeWithTag("selectionDelete").performClick()
+            rule.onNodeWithTag("deleteDialog").assertExists()
+            shot("28_delete_dialog_bulk")
+            rule.onNodeWithTag("deleteCancel").performClick()
+            assertTrue("cancel keeps the files", MediaRepo.stillPresent(ctx, media.uris.map { it.toString() }).size == media.uris.size)
+            rule.onNodeWithTag("selectionCancel").performClick()
+
+            // Open one photo and delete it from its own screen (the app created it, so Android allows it without a dialog).
+            val mine = media.uris.map { it.toString() }.toSet()
+            val receipt = MediaRepo.query(ctx, false).first { it.name == "po_test_receipt.jpg" && it.uri in mine }.uri
+            rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            rule.onNodeWithTag("photoDelete").performClick()
+            rule.onNodeWithTag("deleteName").assertTextEquals("po_test_receipt.jpg")
+            shot("29_delete_dialog_single")
+            rule.onNodeWithTag("deleteConfirm").performClick()
+            rule.waitUntil(15_000) { MediaRepo.stillPresent(ctx, listOf(receipt)).isEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isEmpty() }
+            shot("30_after_delete")
         }
     }
 
@@ -210,9 +266,11 @@ class UiScreenshotsTest {
             androidx.test.espresso.Espresso.pressBack()
             androidx.test.espresso.Espresso.pressBack()
             androidx.test.espresso.Espresso.pressBack()
-            tab(Tabs.CLEAN)
-            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Video Review Centre"))
-            rule.onNodeWithText("Video Review Centre").performClick()
+            tab(Tabs.VIDEOS)
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
+            shot("23b_videos_tab")
+            tab(Tabs.HOME)
+            rule.onNodeWithTag("qa_videos").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("videoReview").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(1500) // the report is worked out in the background
             shot("24_video_review")

@@ -91,6 +91,10 @@ import com.promptphotos.app.ui.components.IconBadge
 import com.promptphotos.app.ui.components.SectionTitle
 import com.promptphotos.app.ui.components.SelectableThumb
 import com.promptphotos.app.ui.components.Thumb
+import com.promptphotos.app.ui.components.SelectionAction
+import com.promptphotos.app.ui.components.SelectionBackHandler
+import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.theme.Brand
 import com.promptphotos.app.video.GalleryModel
 import com.promptphotos.app.video.GalleryRules
@@ -100,7 +104,7 @@ import com.promptphotos.app.video.VideoReview
 
 /** The Gallery model, fed with the main view model's photos and copy groups. */
 @Composable
-private fun galleryModel(vm: AppViewModel): GalleryModel {
+internal fun galleryModel(vm: AppViewModel): GalleryModel {
     val g: GalleryModel = viewModel()
     LaunchedEffect(vm.photos, vm.analysis) { g.setInput(vm.photos, vm.analysis.exact) }
     return g
@@ -108,7 +112,7 @@ private fun galleryModel(vm: AppViewModel): GalleryModel {
 
 /** The Smart Categories model (for the category filter), fed with the same photos. */
 @Composable
-private fun categoriesModel(vm: AppViewModel): SmartCategoriesModel {
+internal fun categoriesModel(vm: AppViewModel): SmartCategoriesModel {
     val m: SmartCategoriesModel = viewModel()
     LaunchedEffect(vm.photos) { m.setPhotos(vm.photos) }
     return m
@@ -130,7 +134,7 @@ fun GalleryEntryCard(vm: AppViewModel) {
     }
 }
 
-/** Entry row on the Clean tab: the Video Review Centre. */
+/** Entry row on the Clean up screen: the Video Review Centre. */
 @Composable
 fun VideoReviewEntryRow(vm: AppViewModel) {
     val videos = remember(vm.photos) { vm.photos.filter { it.media.isVideo } }
@@ -168,10 +172,14 @@ fun GalleryScreen(vm: AppViewModel, section: Int) {
         GalleryRules.apply(vm.photos, media, date, catUris, query, sort, vm.largeThresholdMb * 1024L * 1024L, durationOf = g::durationOf)
     }
 
+    val scope = "gallery"
+    SelectionBackHandler(vm, scope)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Column {
+            if (vm.isSelecting(scope)) SelectionTopBar(
+                vm, items, more = listOf(SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) }),
+            ) else Column {
                 BackTopBar("Gallery", { vm.pop() }, subtitle = if (tab == 3) plural(vm.albums.size, "album") else plural(items.size, "item")) {
                     IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("gallerySearch")) {
                         Icon(Icons.Filled.Search, contentDescription = "Search")
@@ -179,7 +187,7 @@ fun GalleryScreen(vm: AppViewModel, section: Int) {
                 }
                 TabRow(selectedTabIndex = tab) {
                     SECTIONS.forEachIndexed { i, t ->
-                        Tab(selected = tab == i, onClick = { tab = i; category = null }, text = { Text(t) }, modifier = Modifier.testTag("galleryTab$i"))
+                        Tab(selected = tab == i, onClick = { tab = i; category = null; vm.endSelection() }, text = { Text(t) }, modifier = Modifier.testTag("galleryTab$i"))
                     }
                 }
             }
@@ -243,9 +251,7 @@ fun GalleryScreen(vm: AppViewModel, section: Int) {
             if (items.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(Icons.Filled.Collections, "Nothing here", if (query.isNotBlank() || category != null || date != DateFilter.ANY) "Try other filters." else "No items in the chosen folders.")
             }
-            items(items, key = { it.media.uri }) { p ->
-                Thumb(p, Modifier.aspectRatio(1f)) { vm.push(openRoute(p, items)) }
-            }
+            mediaItems(vm, scope, items, durationOf = g::durationOf) { p -> vm.push(openRoute(p, items)) }
         }
     }
 }
@@ -288,7 +294,7 @@ private fun AlbumRow(name: String, detail: String, cover: Photo?, onClick: () ->
 
 /** Progress of the video job. */
 @Composable
-private fun VideoProgress(g: GalleryModel) {
+internal fun VideoProgress(g: GalleryModel) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(if (g.progressTotal > 0) "Analysing videos ${g.progressDone} of ${g.progressTotal}…" else "Analysing videos…", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
         if (g.progressTotal > 0) LinearProgressIndicator(progress = { g.progressDone / g.progressTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -366,7 +372,7 @@ fun VideoReviewListScreen(vm: AppViewModel, kind: String) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { BackTopBar(title, { vm.pop() }, subtitle = groups?.let { plural(it.size, "group") } ?: plural(list.size, "video")) },
-        bottomBar = { DeleteBar(vm.selection.size, selectedBytes) { vm.reviewSelection() } },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes, onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
         if (groups != null) {
             LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

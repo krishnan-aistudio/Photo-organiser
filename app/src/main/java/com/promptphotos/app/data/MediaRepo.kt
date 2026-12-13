@@ -83,6 +83,33 @@ object MediaRepo {
         return present
     }
 
+    /**
+     * Which of these items were created by this app ([pkg]), so they can be removed without asking.
+     * Uses MediaStore's OWNER_PACKAGE_NAME column (Android 10+). Anything unknown counts as not owned,
+     * so the user is asked; Android's consent rules are never bypassed.
+     */
+    fun ownedBy(ctx: Context, uris: Collection<String>, pkg: String): Set<String> {
+        val owned = HashSet<String>()
+        uris.groupBy { it.substringBeforeLast('/') }.forEach { (base, list) ->
+            val baseUri = Uri.parse(base)
+            list.mapNotNull { it.substringAfterLast('/').toLongOrNull() }.chunked(400).forEach { ids ->
+                try {
+                    ctx.contentResolver.query(
+                        baseUri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.OWNER_PACKAGE_NAME),
+                        "${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",")})", null, null,
+                    )?.use { c ->
+                        while (c.moveToNext()) {
+                            if (!c.isNull(1) && c.getString(1) == pkg) owned += ContentUris.withAppendedId(baseUri, c.getLong(0)).toString()
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Column unknown or permission missing: treat as not owned (Android will ask).
+                }
+            }
+        }
+        return owned
+    }
+
     /** Shared cursor loop: runs one query and converts each row into a MediaItem. */
     private fun queryCollection(
         ctx: Context, base: Uri, out: MutableList<MediaItem>, args: Bundle?, selection: String?, order: String?,

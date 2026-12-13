@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.BrightnessMedium
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -165,6 +166,18 @@ fun VideoPlayerScreen(vm: AppViewModel, uri: String, playlist: List<String>) {
     val current = pm.current
     val photo = current?.let { vm.photoByUri(it) }
 
+    // After the playing video is deleted (from this screen or elsewhere): play the next one in the
+    // list, or close the player when nothing is left. Only reacts to files known to be gone.
+    LaunchedEffect(vm.media, current) {
+        val now = current ?: return@LaunchedEffect
+        val byUri = vm.mediaByUri()
+        if (vm.media.isNotEmpty() && now !in byUri) {
+            val left = pm.playlist.filter { it in byUri }
+            val next = pm.playlist.drop(pm.index + 1).firstOrNull { it in byUri } ?: left.lastOrNull()
+            if (next != null) pm.open(left, next) else vm.pop()
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("videoPlayer")) {
         // The video surface (ExoPlayer's PlayerView without its own controls).
         AndroidView(
@@ -239,6 +252,9 @@ fun VideoPlayerScreen(vm: AppViewModel, uri: String, playlist: List<String>) {
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { showInfo = true }, modifier = Modifier.testTag("playerInfo")) { Icon(Icons.Filled.Info, "Video details", tint = Color.White) }
+                IconButton(onClick = { current?.let { pm.pause(); vm.askDelete(listOf(it)) } }, enabled = current != null, modifier = Modifier.testTag("playerDelete")) {
+                    Icon(Icons.Filled.Delete, "Delete video", tint = Color.White)
+                }
                 Box {
                     IconButton(onClick = { speedMenu = true }, modifier = Modifier.testTag("playerSpeed")) { Icon(Icons.Filled.Speed, "Playback speed", tint = Color.White) }
                     DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {

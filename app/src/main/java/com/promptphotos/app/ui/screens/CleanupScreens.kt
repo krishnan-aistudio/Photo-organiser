@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The Clean tab and its tools: exact duplicates, similar photos (with a side-by-side Compare screen),
+  The Clean up screen (opened from Home) and its tools: exact duplicates, similar photos (with a side-by-side Compare screen),
   large files, blurred photos, screenshots and the recycle bin. Every tool lets the user select files
   and then goes to the review screen; nothing is deleted automatically.
 */
@@ -112,19 +112,14 @@ private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size
 
 // ------------------------------------------------------------------ Clean Up tab
 
-/** The Clean tab: storage summary and the list of clean-up tools. */
+/** Clean up (opened from Home): scan status, suggestions and the list of clean-up tools. */
 @Composable
 fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
     val a = vm.analysis
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar.
-        topBar = {
-            TopAppBar(
-                title = { Text("Clean Up", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
+        topBar = { BackTopBar("Clean up", { vm.pop() }) },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
@@ -133,6 +128,8 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
         ) {
             item { AccessBanner(vm, access) }
             item { ScanCard(vm) }
+            // Clean-up suggestions with the space they can free (moved here from Home).
+            item { RecommendationsCard(vm, vm.storage) }
             item {
                 CategoryRow(
                     Icons.Filled.PieChart, Brand.Green, "Storage insights",
@@ -231,7 +228,7 @@ private fun GroupsScreen(
         // Title with the number of groups.
         topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group")) },
         // "Review & delete" bar with the selection size.
-        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
@@ -326,7 +323,7 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
         // Title shows which photo of the group is shown.
         topBar = { BackTopBar("Compare", { vm.pop() }, subtitle = "${pager.currentPage + 1} of ${g.items.size} · ${g.confidence.label}") },
         // "Review & delete" bar.
-        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             HorizontalPager(pager, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp) { i ->
@@ -380,7 +377,7 @@ private fun SelectGrid(
         // Title and subtitle.
         topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle) },
         // "Review & delete" bar.
-        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm)) { vm.reviewSelection() } },
+        bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(108.dp),

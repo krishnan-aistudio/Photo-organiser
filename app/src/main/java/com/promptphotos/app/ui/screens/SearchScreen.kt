@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The Search tab: search box, filter chips (media, date, category), suggestions and recent searches,
+  Search (opened from Home): search box, filter chips (media, date, category), suggestions and recent searches,
   an explanation of what is being matched, and the result grid.
 */
 
@@ -72,6 +72,11 @@ import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.EmptyState
 import com.promptphotos.app.ui.components.SectionTitle
+import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.SelectionAction
+import com.promptphotos.app.ui.components.SelectionBackHandler
+import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.components.Thumb
 import com.promptphotos.app.ui.theme.Brand
 
@@ -81,20 +86,24 @@ private val SUGGESTIONS = listOf(
     "Payment screenshots", "Train ticket", "Large videos", "Photos from last month",
 )
 
-/** The Search tab. */
+/** Selection scope of the search results. */
+private const val SEARCH_SCOPE = "search"
+
+/** Search (opened from Home and Photos). Results can be selected, shared and deleted like any grid. */
 @Composable
 fun SearchTab(vm: AppViewModel) {
     val focus = LocalFocusManager.current
     val f = vm.searchFilters
     val active = vm.searchText.isNotBlank() || f != SearchFilters()
+    SelectionBackHandler(vm, SEARCH_SCOPE)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Search field in the top bar.
         topBar = {
-            TopAppBar(
-                title = { Text("Search", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            if (vm.isSelecting(SEARCH_SCOPE)) SelectionTopBar(
+                vm, vm.searchResults,
+                more = listOf(SelectionAction("Add to album") { vm.push(Route.AddToAlbum(vm.selection)) }),
+            ) else BackTopBar("Search", { vm.pop() })
         },
     ) { pad ->
         LazyVerticalGrid(
@@ -183,11 +192,9 @@ fun SearchTab(vm: AppViewModel) {
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) { SearchNote(vm) }
             }
-            items(vm.searchResults, key = { it.media.uri }) { p ->
-                Thumb(p, Modifier.aspectRatio(1f)) {
-                    vm.commitSearch()
-                    vm.push(Route.PhotoDetail(p.media.uri))
-                }
+            mediaItems(vm, SEARCH_SCOPE, vm.searchResults) { p ->
+                vm.commitSearch()
+                vm.push(openRoute(p, vm.searchResults))
             }
         }
     }

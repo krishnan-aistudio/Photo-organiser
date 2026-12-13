@@ -219,6 +219,10 @@ interface AlbumDao {
     @Query("DELETE FROM album_media WHERE albumId = :albumId AND mediaUri IN (:uris)")
     suspend fun removeMedia(albumId: Long, uris: List<String>)
 
+    /** Removes deleted files from every album (no schema change; the album itself stays). */
+    @Query("DELETE FROM album_media WHERE mediaUri IN (:uris)")
+    fun removeMediaEverywhere(uris: List<String>)
+
     /** URIs in an album. */
     @Query("SELECT mediaUri FROM album_media WHERE albumId = :albumId")
     suspend fun mediaOf(albumId: Long): List<String>

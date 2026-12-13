@@ -1,15 +1,30 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums tab (prompt organiser card, Smart Categories card, smart albums, category
-  and document albums, your own albums), one album's photos, picking photos for an album, adding
-  photos to an album, and "Organise with a prompt" with its results.
+  Album screens: the Albums tab (links to Organise with a prompt, Smart Categories and the Gallery;
+  phone folders such as Camera, Screenshots, WhatsApp and Downloads; your own albums; smart,
+  category and document albums, all as compact tiles with photo and video counts), one album's
+  photos and videos with sorting and the app-wide selection (select, share, delete, remove from
+  album), picking photos for an album, adding photos to an album, and "Organise with a prompt".
 */
 
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.promptphotos.app.domain.DeviceAlbums
+import com.promptphotos.app.ui.components.SelectionAction
+import com.promptphotos.app.ui.components.SelectionBackHandler
+import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.mediaItems
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,7 +74,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -102,11 +116,14 @@ import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ Albums tab
 
-/** The Albums tab. */
+/** The Albums tab: compact links, then phone folders, your albums and smart albums as small tiles. */
 @Composable
 fun AlbumsTab(vm: AppViewModel) {
     var creating by remember { mutableStateOf(false) }
+    var allFolders by rememberSaveable { mutableStateOf(false) }
     val notScanned = vm.photos.isNotEmpty() && vm.photos.none { it.info != null }
+    val folders = remember(vm.photos) { DeviceAlbums.build(vm.photos) }
+    val byUri = remember(vm.photos) { vm.photos.associateBy { it.media.uri } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar with a "New album" button.
@@ -118,73 +135,81 @@ fun AlbumsTab(vm: AppViewModel) {
             )
         },
     ) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
+      BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
+        val cols = SmartGridLayout.columns((maxWidth - 32.dp).value)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(cols),
+            modifier = Modifier.fillMaxSize().testTag("albumsGrid"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
-                AppCard(onClick = { vm.push(Route.Organise) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Filled.AutoAwesome, Brand.Blue, 44.dp)
-                        Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Text("Organise with a prompt", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Text("\"Group by trip\", \"Find receipts\", \"Photos of my dog\"…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AlbumLink(Icons.Filled.AutoAwesome, Brand.Blue, "Organise with a prompt", "\"Group by trip\", \"Find receipts\"…", "organiseEntry") { vm.push(Route.Organise) }
+                    AlbumLink(Icons.Filled.Category, Brand.Purple, "Smart Categories", "Politics, festivals, memes, documents and more", "smartCategoriesEntry") { vm.push(Route.SmartCategories) }
+                    AlbumLink(Icons.Filled.PhotoLibrary, Brand.Cyan, "All media", "Photos and videos together, with filters", "galleryEntry") { vm.push(Route.Gallery(0)) }
+                }
+            }
+
+            // ---- folders on the phone
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                SectionTitle("On this phone") {
+                    if (folders.size > cols * 2) TextButton(onClick = { allFolders = !allFolders }, modifier = Modifier.testTag("foldersAll")) {
+                        Text(if (allFolders) "Show less" else "View all ${folders.size}")
                     }
                 }
             }
-            item { SmartCategoriesEntryCard(vm) }
-            item { GalleryEntryCard(vm) }
-            // Automatic albums kept up to date from the scan.
-            item { SectionTitle("Smart Albums") }
-            if (notScanned) {
-                item { Banner("Smart albums fill in as photos are analysed. Start a scan from Home or Clean.", Brand.Blue) }
+            if (folders.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(if (vm.loading) "Reading your library…" else "No photos or videos in the chosen folders.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            smartGroup(vm, AlbumGroup.SMART, hideEmpty = false)
-            item { SectionTitle("Categories") }
-            smartGroup(vm, AlbumGroup.CATEGORY, hideEmpty = true)
-            item { SectionTitle("Documents & screenshots") }
-            smartGroup(vm, AlbumGroup.DOCUMENTS, hideEmpty = true)
-            item {
-                Text(
-                    "Smart albums are kept up to date automatically from on-device labels, text and file details. Nothing is moved or copied. " +
-                        "There is no face recognition or location lookup, and categories are estimates you can correct on any photo.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            items(if (allFolders) folders else folders.take(cols * 2), key = { "dev_" + it.key }) { f ->
+                CompactAlbumTile(f.name, countLabel(f.photos, f.videos), f.items.firstOrNull(), "album_${f.key}") {
+                    vm.push(Route.AlbumDetail(AlbumRef.Folder(f.key)))
+                }
             }
-            item {
-                // Albums the user created.
+
+            // ---- your albums
+            item(span = { GridItemSpan(maxLineSpan) }) {
                 SectionTitle("My Albums") {
                     IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album", tint = MaterialTheme.colorScheme.primary) }
                 }
             }
-            if (vm.albums.isEmpty()) {
-                item {
-                    AppCard(onClick = { creating = true }) {
-                        Text("No albums yet", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Create an album and add photos to it. Albums are lists inside the app; your files stay where they are.",
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            } else {
-                items(vm.albums.chunked(2)) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { al ->
-                            val list = vm.userItems(al.id)
-                            AlbumTile(al.name, list.size, list.maxByOrNull { it.media.dateTaken }, Modifier.weight(1f), list.sumOf { it.media.size }) {
-                                vm.push(Route.AlbumDetail(AlbumRef.User(al.id)))
-                            }
-                        }
-                        if (row.size == 1) Spacer(Modifier.weight(1f))
-                    }
+            if (vm.albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                AppCard(onClick = { creating = true }, padding = 12.dp) {
+                    Text("No albums yet", fontWeight = FontWeight.Bold)
+                    Text(
+                        "Create an album and add photos or videos. Albums are lists inside the app; your files stay where they are.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
+            items(vm.albums, key = { "user_" + it.id }) { al ->
+                val members = vm.albumLinks[al.id].orEmpty().mapNotNull { byUri[it] }
+                val v = members.count { it.media.isVideo }
+                CompactAlbumTile(al.name, countLabel(members.size - v, v), members.maxByOrNull { it.media.dateTaken }, "user_${al.id}") {
+                    vm.push(Route.AlbumDetail(AlbumRef.User(al.id)))
+                }
+            }
+
+            // ---- automatic albums
+            if (notScanned) item(span = { GridItemSpan(maxLineSpan) }) {
+                Banner("Smart albums fill in as photos are analysed. Start a scan from Home → Clean up.", Brand.Blue)
+            }
+            smartGroup(vm, "Smart Albums", AlbumGroup.SMART, hideEmpty = false)
+            smartGroup(vm, "Categories", AlbumGroup.CATEGORY, hideEmpty = true)
+            smartGroup(vm, "Documents & screenshots", AlbumGroup.DOCUMENTS, hideEmpty = true)
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "Albums are views: nothing is moved or copied. Smart albums update automatically from on-device labels, text and file details. " +
+                        "There is no face recognition or location lookup, and categories are estimates you can correct on any photo.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             // Ad banner (only after consent).
-            item { BannerAd() }
+            item(span = { GridItemSpan(maxLineSpan) }) { BannerAd() }
         }
+      }
     }
     if (creating) NameDialog("New album", "", "Create", onDismiss = { creating = false }) { name ->
         creating = false
@@ -192,22 +217,61 @@ fun AlbumsTab(vm: AppViewModel) {
     }
 }
 
-/** Rows of smart album cards for one group. Empty category albums are hidden to keep the list short. */
-private fun androidx.compose.foundation.lazy.LazyListScope.smartGroup(vm: AppViewModel, group: AlbumGroup, hideEmpty: Boolean) {
+/** "3 photos · 1 video" style count. */
+fun countLabel(photos: Int, videos: Int): String = when {
+    videos == 0 -> plural(photos, "photo")
+    photos == 0 -> plural(videos, "video")
+    else -> "${"%,d".format(photos)} · ${plural(videos, "video")}"
+}
+
+/** One group of smart albums as compact tiles. Empty category albums are hidden to keep the list short. */
+private fun LazyGridScope.smartGroup(vm: AppViewModel, title: String, group: AlbumGroup, hideEmpty: Boolean) {
     val albums = SmartAlbums.ALL.filter { it.group == group }.filter { !hideEmpty || vm.smartItems(it.key).isNotEmpty() }
-    if (albums.isEmpty()) {
-        item { Text("Nothing here yet.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        return
+    if (albums.isEmpty()) return
+    item(span = { GridItemSpan(maxLineSpan) }, key = "title_${group.name}") { SectionTitle(title) }
+    items(albums, key = { "smart_" + it.key }) { sa ->
+        val list = vm.smartItems(sa.key)
+        val v = list.count { it.media.isVideo }
+        CompactAlbumTile(sa.name, countLabel(list.size - v, v), list.firstOrNull(), "smart_${sa.key}") {
+            vm.push(Route.AlbumDetail(AlbumRef.Smart(sa.key)))
+        }
     }
-    items(albums.chunked(2), key = { row -> "${group.name}:" + row.joinToString { it.key } }) { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            row.forEach { sa ->
-                val list = vm.smartItems(sa.key)
-                AlbumTile(sa.name, list.size, list.firstOrNull(), Modifier.weight(1f), list.sumOf { it.media.size }) {
-                    vm.push(Route.AlbumDetail(AlbumRef.Smart(sa.key)))
-                }
+}
+
+/** A compact link row (icon, title, one line) used at the top of the Albums tab. */
+@Composable
+private fun AlbumLink(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, sub: String, tag: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().testTag(tag),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(icon, tint, 36.dp)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+/** Compact album tile: square cover (or icon), name and photo/video counts. */
+@Composable
+fun CompactAlbumTile(name: String, detail: String, cover: Photo?, tag: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.testTag(tag).semantics(mergeDescendants = true) { contentDescription = "$name, $detail" },
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 240)
+                else Icon(Icons.Filled.PhotoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(28.dp))
+            }
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                Text(name, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -255,17 +319,20 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
 
 // ------------------------------------------------------------------ Album detail
 
-/** Shows one album (smart or user) with sorting; user albums can add, remove, rename and delete. */
+/**
+ * Shows one album (smart, phone folder or your own) with sorting and the app-wide selection:
+ * long-press to select, then Select all, Share, Delete, Add to album, and for your albums
+ * Remove from album (the files stay). Your albums can also add photos, be renamed or deleted.
+ */
 @Composable
 fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
     val natural = (ref as? AlbumRef.Smart)?.let { SmartAlbums.byKey(it.key)?.naturalOrder } == true
     // null = the album's own order (e.g. most recently viewed first); otherwise the user's choice.
     var sort by remember { mutableStateOf<AlbumSort?>(if (natural) null else AlbumSort.NEWEST) }
     var sortMenu by remember { mutableStateOf(false) }
-    var selecting by remember { mutableStateOf(false) }
-    var picked by remember { mutableStateOf(setOf<String>()) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val scope = "album:" + when (ref) { is AlbumRef.Smart -> "s:${ref.key}"; is AlbumRef.User -> "u:${ref.id}"; is AlbumRef.Folder -> "f:${ref.key}" }
 
     val (title, description, raw) = when (ref) {
         is AlbumRef.Smart -> {
@@ -274,17 +341,35 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
         }
         is AlbumRef.User -> {
             val al = vm.albums.firstOrNull { it.id == ref.id }
-            Triple(al?.name ?: "Album", "Your album. Removing a photo here doesn't delete the file.", remember(vm.albumLinks, vm.media) { vm.userItems(ref.id) })
+            Triple(al?.name ?: "Album", "Your album. Removing an item here doesn't delete the file.", remember(vm.albumLinks, vm.media) { vm.userItems(ref.id) })
+        }
+        is AlbumRef.Folder -> {
+            val list = remember(vm.photos, ref.key) { DeviceAlbums.items(ref.key, vm.photos) }
+            Triple(
+                remember(vm.photos, ref.key) { DeviceAlbums.name(ref.key, vm.photos) },
+                list.firstOrNull()?.media?.folderLabel?.let { "Folder on your phone: $it/" } ?: "Folder on your phone.",
+                list,
+            )
         }
     }
     val items = remember(raw, sort) { sort?.apply(raw) ?: raw }
     val user = ref as? AlbumRef.User
+    val selecting = vm.isSelecting(scope)
+    SelectionBackHandler(vm, scope)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        // Title, sort menu, and for user albums: add, select, rename, delete.
+        // Title, sort menu, select, and for your albums: add, rename, delete.
         topBar = {
-            BackTopBar(title, { vm.pop() }, subtitle = plural(items.size, "item") + " · " + formatBytes(items.sumOf { it.media.size })) {
+            if (selecting) SelectionTopBar(
+                vm, items,
+                more = buildList {
+                    if (user != null) add(SelectionAction("Remove from album", "sel_removeFromAlbum") {
+                        vm.removeFromAlbum(user.id, vm.selection); vm.showFeedback("Removed ${plural(vm.selection.size, "item")} from the album. The files stay on your phone."); vm.endSelection()
+                    })
+                    add(SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) })
+                },
+            ) else BackTopBar(title, { vm.pop() }, subtitle = plural(items.size, "item") + " · " + formatBytes(items.sumOf { it.media.size })) {
                 Box {
                     IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("sort")) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort: ${sort?.label ?: "album order"}")
@@ -296,35 +381,23 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                         }
                     }
                 }
+                IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("albumSelect")) {
+                    Icon(Icons.Filled.Checklist, contentDescription = "Select")
+                }
                 if (user != null) {
                     IconButton(onClick = { vm.push(Route.PickPhotos(user.id)) }) { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "Add photos") }
-                    IconButton(onClick = { selecting = !selecting; picked = emptySet() }) {
-                        Icon(if (selecting) Icons.Filled.Close else Icons.Filled.Checklist, contentDescription = "Select to remove")
-                    }
                     IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = "Rename") }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete album") }
-                }
-            }
-        },
-        // "Remove from album" bar while selecting (files are never deleted here).
-        bottomBar = {
-            if (user != null && selecting && picked.isNotEmpty()) {
-                Surface(shadowElevation = 8.dp) {
-                    Button(
-                        onClick = { vm.removeFromAlbum(user.id, picked); picked = emptySet(); selecting = false },
-                        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(52.dp),
-                        shape = RoundedCornerShape(26.dp),
-                    ) { Text("Remove ${plural(picked.size, "photo")} from album") }
                 }
             }
         },
     ) { pad ->
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
-            modifier = Modifier.fillMaxSize().padding(pad),
+            modifier = Modifier.fillMaxSize().padding(pad).testTag("albumGrid"),
             contentPadding = PaddingValues(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
@@ -336,21 +409,11 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
                         Icons.Filled.PhotoLibrary, "Nothing here yet",
-                        if (user != null) "Tap the add-photo button to choose photos." else "Photos appear here once they are analysed.",
+                        if (user != null) "Tap the add-photo button to choose photos." else "Items appear here once they are analysed.",
                     )
                 }
             }
-            items(items, key = { it.media.uri }) { p ->
-                if (selecting) {
-                    SelectableThumb(
-                        p, p.media.uri in picked, Modifier.aspectRatio(1f),
-                        onToggle = { picked = if (p.media.uri in picked) picked - p.media.uri else picked + p.media.uri },
-                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
-                    )
-                } else {
-                    Thumb(p, Modifier.aspectRatio(1f)) { vm.push(Route.PhotoDetail(p.media.uri)) }
-                }
-            }
+            mediaItems(vm, scope, items) { p -> vm.push(openRoute(p, items)) }
         }
     }
 
