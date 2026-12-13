@@ -1,0 +1,21 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartClassifier.kt
+========================================================================
+
+PURPOSE
+The rule-based multi-label classifier behind Smart Categories.
+
+HOW IT WORKS
+Inputs: ML Kit labels, OCR text, the existing categories, document/screenshot type, folder and
+file name, image shape, the origin result and the user's custom keyword rules.
+1. Words and phrases (English, Malayalam script, romanised Malayalam; normalised so old/new
+   Malayalam encodings match) add weighted evidence to categories and subcategories.
+2. Labels add evidence; existing categories, document types, screenshot types and app folders too.
+3. Qualifiers combine evidence (e.g. politics + news -> political news graphic).
+4. Wallpapers: tall, nearly text-free, not a screenshot/document/camera photo.
+5. AI Generated: only from the origin result (provenance), never from looks.
+6. Custom categories match their keywords.
+7. A subcategory lifts its parent.
+Results >= 0.40 are stored, >= 0.60 shown; also content type, text languages and evidence tags.
+
+USED BY
+SmartCategoryWorker, unit tests (SmartCategoriesTest).

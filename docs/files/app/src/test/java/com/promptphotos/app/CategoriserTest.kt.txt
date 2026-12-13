@@ -1,0 +1,9 @@
+FILE: app/src/test/java/com/promptphotos/app/CategoriserTest.kt
+===============================================================
+
+PURPOSE
+JVM unit tests for domain/Categories.kt (the original 13 categories): labels map to categories with
+confidence, a photo can be in several categories, weak labels are not shown, "Likely/Possibly"
+wording, "Other", and manual add/remove rules.
+HOW TO RUN
+gradle testDebugUnitTest (also runs in GitHub Actions on every push).

@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/SettingsScreens.kt
+==========================================================================
+
+PURPOSE
+Settings UI.
+
+CONTENTS
+SettingsScreen (theme, smart organisation, scan preferences, deleting, optional Claude prompts,
+privacy, help, about), FoldersScreen (whole phone or chosen folders, including Android's folder
+picker), PrivacyPolicyScreen and the PRIVACY_POLICY text.
+
+USED BY
+AppRoot (Tabs.SETTINGS, Route.Settings, Route.Folders, Route.Privacy).

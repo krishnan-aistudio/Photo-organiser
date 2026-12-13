@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/data/SmartEntities.kt
+===========================================================================
+
+PURPOSE
+Database tables and queries of Smart Categories (database version 3).
+
+TABLES
+- image_category: built-in, sub and custom categories (unique key, parent, system flag, enabled,
+  keywords, order).
+- image_classification: one row per image + category (confidence, source, model version, time);
+  deleted with its category.
+- image_tag: content type, languages and matched words per image.
+- image_origin_analysis: one origin result per image.
+- image_processing_state: per-image status and stamps for incremental, resumable processing.
+SmartCategoryDao holds every query, including paging and counts.
+
+USED BY
+AppDatabase (entities + DAO), SmartCategoryStore, MigrationTest.

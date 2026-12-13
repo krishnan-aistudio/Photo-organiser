@@ -1,0 +1,7 @@
+FILE: app/schemas/com.promptphotos.app.data.db.AppDatabase/2.json
+=================================================================
+
+PURPOSE
+Room's generated description of database version 2 (all tables, columns, indexes, keys). Written
+automatically at build time and committed so migrations can be written and tested against it.
+Do not edit by hand. JSON has no comments, so it is documented here instead.

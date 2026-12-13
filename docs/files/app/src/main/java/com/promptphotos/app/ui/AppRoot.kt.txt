@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/AppRoot.kt
+==========================================================
+
+PURPOSE
+The entry point of the user interface.
+
+WHAT IT DOES
+- AppRoot: shows Splash -> Onboarding -> Permission -> the app, based on AppViewModel.phase, and
+  owns the permission request launcher (remembering when Android stops showing the dialog).
+- MainApp: starts ad consent, launches Android's own trash/delete consent dialogs when the view
+  model asks, handles Back, and maps every Route (Duplicates, PhotoDetail, SmartCategories, ...)
+  to its screen composable.
+- MainTabs: Scaffold with the bottom navigation bar (Home, Albums, Search, Clean, Settings).
+- findActivity / openAppSettings / AccessActions helpers.
+
+RELATED
+AppViewModel.kt (Route, Tabs, Phase), every file in ui/screens.

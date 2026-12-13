@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/IndexPolicy.kt
+==================================================================
+
+PURPOSE
+Decides what work the background scan must do for each item, so a re-scan of an unchanged library
+does almost nothing.
+
+RULES
+- needsIndex: never analysed, file changed, or missing a newer fingerprint/measurement.
+- needsFullIndex: labels and text must be read again (new or changed file).
+- needsSmart: categories must be worked out again (Categoriser.VERSION changed).
+- needsDeepText: screenshots and photos with any text (or text-like labels) get one extra OCR read
+  at 1600 px.
+
+USED BY
+Library.kt (needsIndex/needsSmart/needsDeepText), ScanWorker, unit tests.

@@ -1,0 +1,14 @@
+FILE: app/src/test/java/com/promptphotos/app/SmartCategoriesTest.kt
+===================================================================
+
+PURPOSE
+JVM unit tests for Smart Categories (smartcat package): catalog integrity; every key the rules can
+produce exists; the brief's example (AI-generated Malayalam political poster -> Politics + AI
+Generated + "Political poster" + Malayalam); one weak word is not enough; nothing -> Unclassified;
+AI never from looks; multi-label; festivals in three writings; Malayalam encodings; news+politics;
+religion; finance; sports; WhatsApp folder; business cards; wallpapers; custom keywords; videos
+skipped; manual-choice rules; script detection; 50,000 classifications in under a minute.
+OriginAnalyserTest: confirmed/likely/possibly edited/unknown rules, camera photos never AI, whole-word
+matching of tool names.
+HOW TO RUN
+gradle testDebugUnitTest.

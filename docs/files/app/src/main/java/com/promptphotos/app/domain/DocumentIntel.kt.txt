@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/DocumentIntel.kt
+====================================================================
+
+PURPOSE
+Reads documents and receipts from the OCR text found on the phone.
+
+WHAT IT DOES
+- classify(): bill, invoice, receipt, ticket, identity document, general document, or not a document,
+  by counting typical phrases (identity needs two official phrases).
+- extract(): merchant ("Paid to X" or the first name-like line), date (several formats, day-first),
+  total amount and currency (keyword-first, then largest amount with a currency sign) and a reference
+  number. Identity documents get nothing extracted (privacy).
+- formatDate / parseUserDate for the review screen.
+All results are suggestions; the user can correct them and corrections are kept.
+
+USED BY
+ScanWorker (organise stage), Categories, Photo (Model.kt), SmartScreens (review screen), search.

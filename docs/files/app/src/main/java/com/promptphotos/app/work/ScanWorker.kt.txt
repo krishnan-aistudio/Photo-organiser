@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/work/ScanWorker.kt
+===============================================================
+
+PURPOSE
+The background scanning engine and its scheduling.
+
+CONTENTS
+- ScanWorker (WorkManager job with a progress notification):
+  1. Copies: only files sharing a byte size are hashed with SHA-256.
+  2. Analysis: new/changed items get labels, text, fingerprint and quality measurements.
+  3. Organise: categories, screenshot type and document details (with a larger text read first).
+  Results are saved in batches, so a stopped or killed scan resumes; a history row records each scan.
+  When it completes it queues SmartCategoryWorker.
+- AutoScanWorker: daily scan while charging (if the user turned it on).
+- NewMediaWorker: woken by Android when photos are added; starts an incremental scan.
+- ScanScheduler: runNow, stop, setAuto, watchNewMedia.
+
+USED BY
+AppViewModel (start/stop/progress), App.kt (watcher), tests.

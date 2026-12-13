@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/Categories.kt
+=================================================================
+
+PURPOSE
+The original photo categories of the Smart Albums feature and the logic that assigns them.
+
+CONTENTS
+- Category: 13 categories (People & family, Nature, Food, Vehicles, Pets, Travel, Screenshots,
+  Documents, Receipts & bills, Possible memes, Products, Social media, Other).
+- CategorySource: automatic, added by the user, or removed by the user.
+- CategoryHit: one category with a confidence; "Likely" (>= 0.75) or "Possibly" (0.60-0.75).
+- Categoriser.categorise(): combines ML Kit label weights, screenshot/document/receipt detection,
+  app folders and meme hints using 1 - product(1 - evidence).
+- Categoriser.effective(): what to show: manual choices win, removed ones never return.
+
+USED BY
+Photo (Model.kt), Library, ScanWorker, SmartAlbums, search, Smart Categories (as extra evidence).

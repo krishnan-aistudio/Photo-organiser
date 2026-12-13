@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/work/Analyzer.kt
+=============================================================
+
+PURPOSE
+Looks at each photo on the phone. Photos never leave the device.
+
+WHAT IT DOES
+- analyse(): from a 720 px Android thumbnail: ML Kit labels (offline), ML Kit text (offline,
+  Latin script), 64-bit dHash fingerprint, sharpness (Laplacian variance) and brightness/clipping.
+- addFingerprints(): only the new measurements for items scanned by an older version.
+- deepText(): a second text read from a ~1600 px copy, so small print on receipts is legible.
+- sha256(): streams a file through SHA-256 in 64 KB chunks for exact-copy detection.
+- cleanText(), grey(), dHash(): helpers.
+
+USED BY
+ScanWorker.

@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/data/MediaRepo.kt
+==============================================================
+
+PURPOSE
+The only code that reads Android's media library (MediaStore). It is strictly read-only.
+
+WHAT IT DOES
+- query(): every photo and optionally video, as MediaItem objects (id, URI, name, folder, dates,
+  size, dimensions, MIME type, video length, gallery favourite flag), newest first.
+- queryTrashed(): items in the system recycle bin (Android 11+), for the Recycle Bin screen.
+- stillPresent(): which URIs still exist; used before and after deletion to report honestly.
+- folders(): folders with item counts for the folder picker.
+Rows are streamed from a database cursor, so even 50,000 items load without reading any image.
+
+USED BY
+AppViewModel, ScanWorker, SmartCategoryWorker, tests.

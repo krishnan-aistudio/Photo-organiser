@@ -1,0 +1,740 @@
+/*
+  FILE OVERVIEW
+  Smart Categories UI: entry card on the Albums tab, the category grid, one category's images,
+  assigning categories to images, managing categories, and the section on the photo screen.
+*/
+
+@file:OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+
+package com.promptphotos.app.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.HowToVote
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Newspaper
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SentimentVerySatisfied
+import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.SportsCricket
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TriStateCheckbox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.promptphotos.app.AppViewModel
+import com.promptphotos.app.Route
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.plural
+import com.promptphotos.app.smartcat.SmartCatalog
+import com.promptphotos.app.smartcat.SmartCategoriesModel
+import com.promptphotos.app.smartcat.SmartCategory
+import com.promptphotos.app.smartcat.SmartClassifier
+import com.promptphotos.app.smartcat.SmartTag
+import com.promptphotos.app.smartcat.ProvenanceStatus
+import com.promptphotos.app.smartcat.Source
+import com.promptphotos.app.ui.components.AppCard
+import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.Banner
+import com.promptphotos.app.ui.components.EmptyState
+import com.promptphotos.app.ui.components.IconBadge
+import com.promptphotos.app.ui.components.SectionTitle
+import com.promptphotos.app.ui.components.SelectableThumb
+import com.promptphotos.app.ui.components.Thumb
+import com.promptphotos.app.ui.theme.Brand
+
+// ------------------------------------------------------------------ shared bits
+
+/** The model shared by all Smart Categories screens, fed with the main view model's photos. */
+@Composable
+private fun smartModel(vm: AppViewModel): SmartCategoriesModel {
+    /** The same model instance for all these screens (scoped to the Activity). */
+    val m: SmartCategoriesModel = viewModel()
+    LaunchedEffect(vm.photos) { m.setPhotos(vm.photos) }
+    return m
+}
+
+/** Material icon for an icon name stored in the database. */
+fun smartIcon(name: String): ImageVector = when (name) {
+    "HowToVote" -> Icons.Filled.HowToVote
+    "AutoAwesome" -> Icons.Filled.AutoAwesome
+    "Newspaper" -> Icons.Filled.Newspaper
+    "SentimentVerySatisfied" -> Icons.Filled.SentimentVerySatisfied
+    "Campaign" -> Icons.Filled.Campaign
+    "School" -> Icons.Filled.School
+    "Spa" -> Icons.Filled.Spa
+    "Celebration" -> Icons.Filled.Celebration
+    "ShowChart" -> Icons.AutoMirrored.Filled.ShowChart
+    "Devices" -> Icons.Filled.Devices
+    "Flight" -> Icons.Filled.Flight
+    "Restaurant" -> Icons.Filled.Restaurant
+    "SportsCricket" -> Icons.Filled.SportsCricket
+    "Description" -> Icons.Filled.Description
+    "Forum" -> Icons.Filled.Forum
+    "Wallpaper" -> Icons.Filled.Wallpaper
+    "HelpOutline" -> Icons.AutoMirrored.Filled.HelpOutline
+    "Label" -> Icons.AutoMirrored.Filled.Label
+    else -> Icons.Filled.Category
+}
+
+/** Card accent colours, chosen by display order. */
+private val TINTS = listOf(Brand.Blue, Brand.Purple, Brand.Amber, Brand.Green, Brand.ChartVideos, Brand.Cyan, Brand.Red, Brand.BlueDeep)
+/** Accent colour of a category (grey for Unclassified). */
+private fun tintFor(c: SmartCategory): Color = if (c.isUnclassified) Brand.Muted else TINTS[(c.sortOrder.coerceAtLeast(0)) % TINTS.size]
+
+/** Entry card on the Albums tab. */
+@Composable
+fun SmartCategoriesEntryCard(vm: AppViewModel) {
+    AppCard(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCategoriesEntry")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Filled.Category, Brand.Purple, 44.dp)
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text("Smart Categories", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(
+                    "Politics, festivals, memes, news, documents and more — sorted on your phone.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ the category grid
+
+/** The category grid. */
+@Composable
+fun SmartCategoriesScreen(vm: AppViewModel) {
+    /** Smart Categories state. */
+    val m = smartModel(vm)
+    /** Overflow menu open? */
+    var menu by remember { mutableStateOf(false) }
+    /** Enabled top-level categories. */
+    val top = m.categories.filter { it.isTop && it.enabled }
+    /** Categories with images first, empty ones after. */
+    val (filled, empty) = top.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            BackTopBar("Smart Categories", { vm.pop() }, subtitle = "${"%,d".format(m.processed)} of ${"%,d".format(m.images)} images sorted") {
+                IconButton(onClick = { vm.push(Route.SmartCategoryManage) }, modifier = Modifier.testTag("manageCategories")) {
+                    Icon(Icons.Filled.Tune, contentDescription = "Manage categories")
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Re-sort all images") }, onClick = { menu = false; m.rescan(metadata = false) })
+                        DropdownMenuItem(text = { Text("Re-check AI provenance too") }, onClick = { menu = false; m.rescan(metadata = true) })
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(160.dp),
+            modifier = Modifier.fillMaxSize().padding(pad).testTag("smartGrid"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { StatusBanner(vm, m) }
+            items(filled, key = { it.key }) { c -> CategoryCard(m, c) { vm.push(Route.SmartCategoryDetail(c.key)) } }
+            if (empty.isNotEmpty() && m.ready) {
+                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("No images yet") }
+                items(empty, key = { it.key }) { c -> CategoryCard(m, c, dim = true) { vm.push(Route.SmartCategoryDetail(c.key)) } }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "Sorted on your phone from on-device labels, the text in each image and the file's own details. Nothing is uploaded. " +
+                        "Faces are not recognised, so leaders and celebrities are found only from text. " +
+                        "\"AI Generated\" uses the file's provenance data (C2PA, IPTC, generator settings), never how an image looks. " +
+                        "Guesses below ${(SmartClassifier.SHOW_AT * 100).toInt()}% confidence are not shown. You can correct any image.",
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Scan/sort status above the grid. */
+@Composable
+private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        when {
+            m.images > 0 && m.analysed == 0 -> Banner(
+                "Smart Categories use the photo scan's results. Scan your photos first; sorting starts by itself afterwards.", Brand.Blue,
+            ) { TextButton(onClick = { vm.startScan() }) { Text("Scan now") } }
+            m.running -> {
+                Text(
+                    if (m.progressTotal > 0) "Sorting ${"%,d".format(m.progressDone)} of ${"%,d".format(m.progressTotal)}…" else "Sorting…",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
+                )
+                if (m.progressTotal > 0) LinearProgressIndicator(progress = { m.progressDone / m.progressTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            vm.scanning -> Text("Photo scan running — Smart Categories update when it finishes.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+            m.analysed > m.processed -> Banner("${"%,d".format(m.analysed - m.processed)} analysed images still to sort.", Brand.Amber) {
+                TextButton(onClick = { m.start() }) { Text("Sort now") }
+            }
+            else -> {}
+        }
+    }
+}
+
+/** One category card: cover, icon, name, count and "New" badge. */
+@Composable
+private fun CategoryCard(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+    /** The category's images. */
+    val g = m.groups[c.key]
+    /** Number of images. */
+    val count = g?.items?.size ?: 0
+    /** Newest image as cover. */
+    val cover: Photo? = g?.items?.firstOrNull()
+    AppCard(Modifier.alpha(if (dim) 0.6f else 1f).testTag("cat_${c.key}"), onClick = onClick, padding = 0.dp) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 400)
+            Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) { IconBadge(smartIcon(c.icon), tintFor(c), 34.dp) }
+            }
+            if ((g?.recent ?: 0) > 0) {
+                Text(
+                    "New ${g!!.recent}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Brand.Green, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(c.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(plural(count, "image"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+// ------------------------------------------------------------------ one category
+
+/** One category's images with subcategory filter, sort, selection and actions. */
+@Composable
+fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
+    /** Smart Categories state. */
+    val m = smartModel(vm)
+    /** For sharing. */
+    val ctx = LocalContext.current
+    /** The category. */
+    val cat = m.categories.firstOrNull { it.key == key }
+    /** Its enabled subcategories. */
+    val subs = m.subcategories(key).filter { it.enabled }
+    /** Selected subcategory filter (null = all). */
+    var sub by remember(key) { mutableStateOf<String?>(null) }
+    /** Sort order. */
+    var newestFirst by remember { mutableStateOf(true) }
+    /** Sort menu open? */
+    var sortMenu by remember { mutableStateOf(false) }
+    /** Selection mode on? */
+    var selecting by remember { mutableStateOf(false) }
+    /** Selected image URIs. */
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    /** "Remove from here" dialog open? */
+    var confirmRemove by remember { mutableStateOf(false) }
+
+    /** All images of the category. */
+    val all = m.groups[key]?.items.orEmpty()
+    /** Category the remove action applies to. */
+    val shownKey = sub ?: key
+    /** Images shown (filtered by subcategory). */
+    val base = if (sub == null) all else m.groups[sub!!]?.items.orEmpty()
+    /** Sorted by date. */
+    val items = remember(base, newestFirst) { if (newestFirst) base else base.asReversed() }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            BackTopBar(cat?.name ?: "Category", { vm.pop() }, subtitle = plural(items.size, "image")) {
+                Box {
+                    IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("smartSort")) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = if (newestFirst) "Sort: newest first" else "Sort: oldest first")
+                    }
+                    DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        DropdownMenuItem(text = { Text("Newest first" + if (newestFirst) " ✓" else "") }, onClick = { newestFirst = true; sortMenu = false })
+                        DropdownMenuItem(text = { Text("Oldest first" + if (!newestFirst) " ✓" else "") }, onClick = { newestFirst = false; sortMenu = false })
+                    }
+                }
+                IconButton(onClick = { selecting = !selecting; picked = emptySet() }, modifier = Modifier.testTag("smartSelect")) {
+                    Icon(if (selecting) Icons.Filled.Close else Icons.Filled.Checklist, contentDescription = if (selecting) "Stop selecting" else "Select images")
+                }
+            }
+        },
+        bottomBar = {
+            if (selecting && picked.isNotEmpty()) {
+                Surface(shadowElevation = 8.dp) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = { vm.push(Route.SmartCategoryAssign(picked)) }, modifier = Modifier.testTag("changeCategories")) { Text("Categories…") }
+                        if (cat != null && !cat.isUnclassified) OutlinedButton(onClick = { confirmRemove = true }) { Text("Remove from here") }
+                        OutlinedButton(onClick = { vm.push(Route.AddToAlbum(picked)) }) { Text("Add to album") }
+                        OutlinedButton(onClick = { shareImages(ctx, picked) }) { Text("Share") }
+                    }
+                }
+            }
+        },
+    ) { pad ->
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(104.dp),
+            modifier = Modifier.fillMaxSize().padding(pad),
+            contentPadding = PaddingValues(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    cat?.description?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    val withItems = subs.filter { (m.groups[it.key]?.items?.size ?: 0) > 0 }
+                    if (withItems.isNotEmpty()) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item { FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All ${all.size}") }) }
+                            items(withItems, key = { it.key }) { s ->
+                                FilterChip(
+                                    selected = sub == s.key, onClick = { sub = if (sub == s.key) null else s.key },
+                                    label = { Text("${s.name} ${m.groups[s.key]?.items?.size ?: 0}") },
+                                    modifier = Modifier.testTag("sub_${s.key}"),
+                                )
+                            }
+                        }
+                    }
+                    if (selecting) Text("Tap images to select them. Long-press to open one.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            if (items.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        smartIcon(cat?.icon ?: ""), "Nothing here yet",
+                        if (key == SmartCatalog.AI) "Only images whose files declare AI provenance, or come from known AI tools, appear here."
+                        else "Images appear here once they are scanned and sorted. You can also add images by hand from any photo.",
+                    )
+                }
+            }
+            items(items, key = { it.media.uri }) { p ->
+                if (selecting) {
+                    SelectableThumb(
+                        p, p.media.uri in picked, Modifier.aspectRatio(1f),
+                        onToggle = { picked = if (p.media.uri in picked) picked - p.media.uri else picked + p.media.uri },
+                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                    )
+                } else {
+                    Thumb(p, Modifier.aspectRatio(1f)) { vm.push(Route.PhotoDetail(p.media.uri)) }
+                }
+            }
+        }
+    }
+
+    if (confirmRemove && cat != null) {
+        /** The category (or subcategory) to remove from. */
+        val target = m.categories.firstOrNull { it.key == shownKey } ?: cat
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text("Remove ${plural(picked.size, "image")} from \"${target.name}\"?") },
+            text = { Text("Only the category is changed; the images stay on your phone. Later scans won't put them back here.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    m.setManual(picked, emptySet(), setOf(target.key))
+                    confirmRemove = false; picked = emptySet(); selecting = false
+                }) { Text("Remove") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Opens Android's share sheet for one or more images. */
+private fun shareImages(ctx: android.content.Context, uris: Collection<String>) {
+    /** Image URIs. */
+    val list = ArrayList(uris.map { Uri.parse(it) })
+    /** SEND for one image, SEND_MULTIPLE for several. */
+    val i = if (list.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, list.first())
+    else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
+    ctx.startActivity(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+}
+
+// ------------------------------------------------------------------ assign categories to images
+
+/** Tick categories for one or more images; Save writes only what changed. */
+@Composable
+fun SmartCategoryAssignScreen(vm: AppViewModel, uris: Set<String>) {
+    /** Smart Categories state. */
+    val m = smartModel(vm)
+    /** Categories that can be assigned. */
+    val cats = m.categories.filter { it.enabled && !it.isUnclassified }
+    /** Top-level categories. */
+    val tops = cats.filter { it.isTop }
+    // How many of the chosen images are in each category now.
+    val initial = remember(uris, m.groups) {
+        /** How many of the images are in each category now. */
+        val counts = HashMap<String, Int>()
+        uris.forEach { u -> m.effective(u).forEach { counts.merge(it, 1, Int::plus) } }
+        counts
+    }
+    /** Starting checkbox state: none, all or some of the images. */
+    fun startState(k: String) = when (initial[k] ?: 0) {
+        0 -> ToggleableState.Off
+        uris.size -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    /** Checkbox changes made by the user. */
+    val state = remember(uris) { mutableStateMapOf<String, ToggleableState>() }
+    /** Which categories show their subcategories. */
+    val open = remember { mutableStateMapOf<String, Boolean>() }
+    /** Current checkbox state. */
+    fun current(k: String) = state[k] ?: startState(k)
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar("Categories", { vm.pop() }, subtitle = plural(uris.size, "image")) },
+        bottomBar = {
+            Surface(shadowElevation = 8.dp) {
+                Button(
+                    onClick = {
+                        val add = state.filter { it.value == ToggleableState.On && startState(it.key) != ToggleableState.On }.keys
+                        val remove = state.filter { it.value == ToggleableState.Off && startState(it.key) != ToggleableState.Off }.keys
+                        m.setManual(uris, add.toSet(), remove.toSet())
+                        vm.message = "Categories updated"
+                        vm.pop()
+                    },
+                    enabled = state.any { it.value != startState(it.key) },
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(52.dp).testTag("saveCategories"),
+                    shape = RoundedCornerShape(26.dp),
+                ) { Text("Save") }
+            }
+        },
+    ) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            item {
+                Text(
+                    "Your choices are kept: later scans never undo them. Removing a category doesn't delete any image.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+            items(tops, key = { it.key }) { c ->
+                val subs = cats.filter { it.parentKey == c.key }
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        TriStateCheckbox(
+                            state = current(c.key),
+                            onClick = { state[c.key] = if (current(c.key) == ToggleableState.On) ToggleableState.Off else ToggleableState.On },
+                            modifier = Modifier.testTag("assign_${c.key}"),
+                        )
+                        Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(20.dp))
+                        Text(c.name, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                        if (subs.isNotEmpty()) IconButton(onClick = { open[c.key] = open[c.key] != true }) {
+                            Icon(if (open[c.key] == true) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = "Subcategories")
+                        }
+                    }
+                    if (open[c.key] == true) subs.forEach { s ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 32.dp)) {
+                            TriStateCheckbox(
+                                state = current(s.key),
+                                onClick = {
+                                    val on = current(s.key) != ToggleableState.On
+                                    state[s.key] = if (on) ToggleableState.On else ToggleableState.Off
+                                    if (on) state[c.key] = ToggleableState.On
+                                },
+                            )
+                            Text(s.name, fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ manage categories
+
+/** Turn built-in categories on/off; create, rename and delete your own; rescan. */
+@Composable
+fun SmartCategoryManageScreen(vm: AppViewModel) {
+    /** Smart Categories state. */
+    val m = smartModel(vm)
+    /** Category being edited. */
+    var editing by remember { mutableStateOf<SmartCategory?>(null) }
+    /** "New category" dialog open? */
+    var creating by remember { mutableStateOf(false) }
+    /** Category being deleted. */
+    var deleting by remember { mutableStateOf<SmartCategory?>(null) }
+    /** Built-in top-level categories. */
+    val system = m.categories.filter { it.isSystem && it.isTop }
+    /** Custom categories. */
+    val custom = m.categories.filter { !it.isSystem }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            BackTopBar("Manage categories", { vm.pop() }) {
+                IconButton(onClick = { creating = true }, modifier = Modifier.testTag("newCategory")) { Icon(Icons.Filled.Add, contentDescription = "New category") }
+            }
+        },
+    ) { pad ->
+        LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                SectionTitle("Your categories") {
+                    TextButton(onClick = { creating = true }) { Text("New") }
+                }
+            }
+            if (custom.isEmpty()) {
+                item {
+                    Text(
+                        "Create your own category. Add keywords (for example \"Kathakali, temple festival\") and images whose labels or text " +
+                            "contain them are added automatically, or assign images by hand.",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(custom, key = { it.key }) { c ->
+                AppCard(padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(smartIcon(c.icon), tintFor(c))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(c.name, fontWeight = FontWeight.Bold)
+                            Text(
+                                (if (c.keywords.isEmpty()) "No keywords: assign images by hand" else "Keywords: " + c.keywords.joinToString(", ")) +
+                                    " · " + plural(m.groups[c.key]?.items?.size ?: 0, "image"),
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { editing = c }) { Icon(Icons.Filled.Edit, contentDescription = "Rename ${c.name}") }
+                        IconButton(onClick = { deleting = c }) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${c.name}") }
+                    }
+                }
+            }
+            item { SectionTitle("Built-in categories") }
+            item { Text("Turn off categories you don't want to see. Nothing is deleted; turn them back on any time.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            items(system, key = { it.key }) { c ->
+                AppCard(padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(smartIcon(c.icon), tintFor(c))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(c.name, fontWeight = FontWeight.Bold)
+                            Text(c.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Switch(checked = c.enabled, onCheckedChange = { m.setEnabled(c.key, it) }, modifier = Modifier.testTag("enable_${c.key}"))
+                    }
+                }
+            }
+            item { SectionTitle("Sorting") }
+            item {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { m.rescan(metadata = false); vm.message = "Re-sorting all images" }) { Text("Re-sort all images") }
+                    OutlinedButton(onClick = { m.rescan(metadata = true); vm.message = "Re-sorting and re-checking provenance" }) { Text("Re-check AI provenance") }
+                }
+            }
+            vm.message?.let { msg -> item { Text(msg, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp) } }
+        }
+    }
+
+    if (creating) CategoryDialog("New category", "", "", "Create", onDismiss = { creating = false }) { name, kw ->
+        creating = false
+        m.createCustom(name, kw)
+    }
+    editing?.let { c ->
+        CategoryDialog("Edit category", c.name, c.keywords.joinToString(", "), "Save", onDismiss = { editing = null }) { name, kw ->
+            editing = null
+            m.updateCustom(c.key, name, kw)
+        }
+    }
+    deleting?.let { c ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete \"${c.name}\"?") },
+            text = { Text("Only the category is deleted. Your photos stay on your phone and in your albums.") },
+            confirmButton = { TextButton(onClick = { m.deleteCustom(c.key); deleting = null }) { Text("Delete category") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Dialog for a category's name and keywords. */
+@Composable
+private fun CategoryDialog(title: String, name: String, keywords: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String, List<String>) -> Unit) {
+    /** Name being typed. */
+    var n by remember { mutableStateOf(name) }
+    /** Keywords being typed. */
+    var k by remember { mutableStateOf(keywords) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = n, onValueChange = { n = it.take(40) }, singleLine = true, label = { Text("Name") }, modifier = Modifier.testTag("categoryName"))
+                OutlinedTextField(value = k, onValueChange = { k = it.take(400) }, label = { Text("Keywords, comma separated (optional)") })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(n.trim(), k.split(',').map { it.trim() }.filter { it.isNotEmpty() }) }, enabled = n.isNotBlank()) { Text(confirm) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+// ------------------------------------------------------------------ section on the photo screen
+
+/** Smart Categories facts for one image on the photo screen. */
+@Composable
+fun SmartCategorySection(vm: AppViewModel, p: Photo) {
+    if (p.media.isVideo) return
+    /** Smart Categories state. */
+    val m = smartModel(vm)
+    /** The image URI. */
+    val uri = p.media.uri
+    // Recomputed whenever the store changes (the model's groups change with it).
+    val eff = remember(uri, m.groups) { m.effective(uri) }
+    /** Saved classifications by key. */
+    val hits = remember(uri, m.groups) { m.hits(uri).associateBy { it.key } }
+    /** Saved origin. */
+    val origin = remember(uri, m.groups) { m.origin(uri) }
+    /** Matched words/labels ("Why these categories?"). */
+    var why by remember(uri) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(uri, m.groups) { why = m.tags(uri).filter { it.kind == SmartTag.EVIDENCE }.map { it.value } }
+    /** Explanation expanded? */
+    var showWhy by remember { mutableStateOf(false) }
+    /** Top-level categories, manual first, then by confidence. */
+    val tops = m.categories.filter { it.key in eff && it.isTop }.sortedByDescending { hits[it.key]?.let { h -> if (h.source == Source.MANUAL) 2f else h.confidence } ?: 0f }
+    /** Subcategories. */
+    val subs = m.categories.filter { it.key in eff && !it.isTop }
+
+    AppCard(Modifier.testTag("smartSection")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Smart Categories", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { vm.push(Route.SmartCategoryAssign(setOf(uri))) }, modifier = Modifier.testTag("editSmart")) { Text("Change") }
+        }
+        if (!m.isProcessed(uri) && eff.isEmpty()) {
+            Text(
+                if (p.info == null) "Not sorted yet — it will be after the photo scan." else "Not sorted yet.",
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (tops.isEmpty()) {
+            Text("Unclassified: no category fits with enough confidence.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(
+                "Primary: ${tops.first().name}" + if (tops.size > 1) " · Also: " + tops.drop(1).joinToString(", ") { it.name } else "",
+                fontSize = 14.sp,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (tops + subs).forEach { c ->
+                    val h = hits[c.key]
+                    val word = when {
+                        h == null -> ""
+                        h.source == Source.MANUAL -> " · set by you"
+                        h.confidence >= SmartClassifier.LIKELY -> " · likely"
+                        else -> " · possibly"
+                    }
+                    AssistChip(onClick = { vm.push(Route.SmartCategoryDetail(c.key)) }, label = { Text(c.name + word, fontSize = 12.sp) })
+                }
+            }
+        }
+        m.contentType(uri)?.let { Text("Content type: $it", fontSize = 14.sp) }
+        m.language(uri)?.let { Text("Text language: ${it.title}", fontSize = 14.sp) }
+        origin?.let { o ->
+            Spacer(Modifier.height(4.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(4.dp))
+            val color = when (o.status) {
+                ProvenanceStatus.CONFIRMED_AI, ProvenanceStatus.LIKELY_AI -> Brand.Purple
+                ProvenanceStatus.POSSIBLY_EDITED -> Brand.Amber
+                ProvenanceStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            Text("Origin: ${o.status.title}" + (o.generator?.let { " ($it)" } ?: ""), color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            o.evidence.forEach { Text("• $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (why.isNotEmpty()) {
+            Text(
+                if (showWhy) "Hide why" else "Why these categories?", color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
+                modifier = Modifier.padding(top = 4.dp).clickable { showWhy = !showWhy },
+            )
+            if (showWhy) Text("Matched: " + why.joinToString(", "), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(1.dp))
+    }
+}

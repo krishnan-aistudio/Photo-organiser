@@ -1,0 +1,6 @@
+FILE: .gitignore
+================
+
+PURPOSE
+Lists files Git must not track: Gradle caches, build output (APKs), local.properties (SDK path),
+Android Studio settings and OS clutter.

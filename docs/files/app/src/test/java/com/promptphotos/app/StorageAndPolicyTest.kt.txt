@@ -1,0 +1,8 @@
+FILE: app/src/test/java/com/promptphotos/app/StorageAndPolicyTest.kt
+====================================================================
+
+PURPOSE
+JVM unit tests for domain/IndexPolicy.kt (what the incremental scan must redo), Scope.filter (folders
+and videos) and formatting helpers.
+HOW TO RUN
+gradle testDebugUnitTest.

@@ -1,0 +1,6 @@
+FILE: app/src/main/res/drawable/ic_launcher_foreground.xml
+==========================================================
+
+PURPOSE
+Vector drawable for the launcher icon foreground: two stacked photo frames with a sun and mountains.
+Also used as the Android 12+ splash icon.

@@ -1,0 +1,9 @@
+FILE: app/src/test/java/com/promptphotos/app/DetectionTest.kt
+=============================================================
+
+PURPOSE
+JVM unit tests for domain/Detection.kt: copies need a matching SHA-256 (same size or name is not
+enough), look-alike grouping by time window, shape and fingerprint distance, confidence labels,
+keeper suggestions, dHash and similarity.
+HOW TO RUN
+gradle testDebugUnitTest.

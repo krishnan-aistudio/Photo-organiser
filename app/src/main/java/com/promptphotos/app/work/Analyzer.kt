@@ -1,0 +1,179 @@
+/*
+  FILE OVERVIEW
+  Image analysis on the phone: loads a 720 px thumbnail from Android (never the full photo) and runs
+  ML Kit image labelling and text recognition, computes the look-alike fingerprint, sharpness and
+  brightness. Also the larger 1600 px text read and streaming SHA-256 for copy detection.
+*/
+
+package com.promptphotos.app.work
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.util.Size
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.label.ImageLabeling
+import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.promptphotos.app.domain.Detection
+import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.IndexInfo
+import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.brightness
+import kotlinx.coroutines.tasks.await
+import java.security.MessageDigest
+
+/**
+ * Looks at each photo on the phone itself, using one 720 px thumbnail from Android
+ * (never the full-size file): ML Kit labels and text (offline, free), a look-alike
+ * fingerprint and a sharpness estimate. Photos never leave the phone.
+ */
+class Analyzer(ctx: Context) {
+    /** Application context for the content resolver. */
+    private val app = ctx.applicationContext
+    /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
+    private val labeler = ImageLabeling.getClient(
+        ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()
+    )
+    /** ML Kit text recogniser for Latin script (offline). */
+    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    /** Full analysis. Returns null if the file could not be read (deleted, corrupt, no access). */
+    suspend fun analyse(item: MediaItem): IndexInfo? {
+        /** Thumbnail first; unreadable files return null and are counted as errors. */
+        val bmp = loadThumbnail(item) ?: return null
+        return try {
+            val image = InputImage.fromBitmap(bmp, 0)
+            val labels = try {
+                labeler.process(image).await().map { it.text to it.confidence }
+            } catch (_: Exception) { emptyList() }
+            val text = if (item.isVideo) "" else try {
+                cleanText(textRecognizer.process(image).await().text)
+            } catch (_: Exception) { "" }
+            if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
+            else {
+                val grey = grey(bmp)
+                val (bright, clipped) = ImageQuality.brightness(grey.first)
+                IndexInfo(
+                    labels, text, System.currentTimeMillis(),
+                    dhash = dHash(bmp),
+                    sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third),
+                    brightness = bright, clipped = clipped,
+                )
+            }
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    /** For items scanned by an older version: add only the fingerprints, keep labels and text. */
+    fun addFingerprints(item: MediaItem, old: IndexInfo): IndexInfo? {
+        if (item.isVideo) return old
+        /** Thumbnail for fingerprints only. */
+        val bmp = loadThumbnail(item) ?: return null
+        return try {
+            val grey = grey(bmp)
+            val (bright, clipped) = ImageQuality.brightness(grey.first)
+            old.copy(dhash = dHash(bmp), sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third), brightness = bright, clipped = clipped)
+        } finally { bmp.recycle() }
+    }
+
+    /**
+     * Reads the text again from a larger copy (about 1600 px on the long side), so the small
+     * print on screenshots, bills and tickets is legible. Still never the full-size photo.
+     * Returns null if the file can't be read.
+     */
+    suspend fun deepText(item: MediaItem): String? {
+        if (item.isVideo) return null
+        /** Larger copy for a better text read. */
+        val bmp = loadLarge(item) ?: return null
+        return try {
+            cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
+        } catch (_: Exception) {
+            null
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    /** Decodes the file scaled down to at most LARGE_EDGE px on its long side. */
+    private fun loadLarge(item: MediaItem): Bitmap? = try {
+        /** ImageDecoder reads the file through the content resolver. */
+        val src = ImageDecoder.createSource(app.contentResolver, Uri.parse(item.uri))
+        ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val long = maxOf(info.size.width, info.size.height)
+            if (long > LARGE_EDGE) {
+                val scale = LARGE_EDGE.toFloat() / long
+                decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+            }
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /** Releases the ML Kit models' resources. */
+    fun close() {
+        labeler.close()
+        textRecognizer.close()
+    }
+
+    /** Asks Android for a 720 px thumbnail (fast, cached by the system). */
+    private fun loadThumbnail(item: MediaItem): Bitmap? = try {
+        /** loadThumbnail may return a hardware bitmap; copy it so pixels can be read. */
+        val raw = app.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(720, 720), null)
+        if (raw.config == Bitmap.Config.HARDWARE) raw.copy(Bitmap.Config.ARGB_8888, false).also { raw.recycle() } else raw
+    } catch (_: Throwable) {
+        null // deleted, corrupt, or access revoked: skipped and counted as an error
+    }
+
+    /** Shared constants and pure helpers. */
+    companion object {
+        /** Long edge in px for the larger text read. */
+        const val LARGE_EDGE = 1600
+        /** Text kept per item; enough for a long receipt, small enough to keep in memory. */
+        const val MAX_TEXT = 4000
+
+        /** Keeps line breaks (needed to find a shop's name or a total), tidies spaces, caps the length. */
+        fun cleanText(raw: String): String =
+            raw.lines().map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotEmpty() }.joinToString("\n").take(MAX_TEXT)
+
+        /** A grey copy [SAMPLE_WIDTH] wide, used for sharpness and brightness: (pixels, width, height). */
+        fun grey(src: Bitmap): Triple<IntArray, Int, Int> {
+            val w = ImageQuality.SAMPLE_WIDTH
+            val h = (src.height * w.toFloat() / src.width).toInt().coerceIn(3, w * 3)
+            val s = Bitmap.createScaledBitmap(src, w, h, true)
+            val px = IntArray(w * h)
+            s.getPixels(px, 0, w, 0, 0, w, h)
+            if (s !== src) s.recycle()
+            for (i in px.indices) px[i] = Detection.luminance(px[i])
+            return Triple(px, w, h)
+        }
+
+        /** 64-bit look-alike fingerprint from a 9x8 grey thumbnail. */
+        fun dHash(src: Bitmap): Long {
+            val s = Bitmap.createScaledBitmap(src, 9, 8, true)
+            val px = IntArray(72)
+            s.getPixels(px, 0, 9, 0, 0, 9, 8)
+            if (s !== src) s.recycle()
+            return Detection.dHash(IntArray(72) { Detection.luminance(px[it]) })
+        }
+
+        /** Streams the file in 64 KB chunks; never loads it whole. Null if unreadable. */
+        fun sha256(resolver: ContentResolver, uri: Uri): String? = try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            resolver.openInputStream(uri)?.use { input ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    digest.update(buf, 0, n)
+                }
+                digest.digest().joinToString("") { b -> "%02x".format(b) }
+            }
+        } catch (_: Exception) { null }
+    }
+}

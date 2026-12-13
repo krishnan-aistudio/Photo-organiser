@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/SmartSearch.kt
+==================================================================
+
+PURPOSE
+The search tab's logic.
+
+CONTENTS
+- SearchFilters / MediaFilter / DateFilter: the chips on the search screen.
+- SearchQuery: what was recognised in the typed text, with explain() for the "Searching for" line.
+- QueryParser.parse(): recognises categories, screenshot types, document collections, videos,
+  large files, months, years and relative dates ("last month", "yesterday"); the remaining words
+  become terms.
+- PhotoSearcher: interface so an on-device AI (embedding) search can be added later.
+- KeywordSearcher: matches terms against labels (>= 60%), OCR text, file and folder names and the
+  merchant; "ticket" also finds "tickets".
+
+USED BY
+AppViewModel (search loop), SearchScreen, unit tests.

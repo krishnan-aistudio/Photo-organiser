@@ -1,0 +1,12 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/theme/Theme.kt
+==============================================================
+
+PURPOSE
+The app's look: electric blue and cyan brand colours, light grey background, white cards and navy text.
+
+CONTENTS
+Brand colour constants (also chart colours and gradients), light and dark Material 3 colour schemes,
+rounded shapes, typography, and AppTheme(mode) which applies them (system / light / dark).
+
+USED BY
+MainActivity (wraps the whole UI) and every screen through MaterialTheme and Brand.

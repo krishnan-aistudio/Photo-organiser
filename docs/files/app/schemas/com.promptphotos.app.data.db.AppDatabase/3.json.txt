@@ -1,0 +1,7 @@
+FILE: app/schemas/com.promptphotos.app.data.db.AppDatabase/3.json
+=================================================================
+
+PURPOSE
+Room's generated description of database version 3 (version 2 plus the five Smart Categories
+tables). The 2->3 migration SQL in AppDatabase.kt was checked to match it exactly. Generated at build
+time; do not edit by hand. JSON has no comments, so it is documented here instead.

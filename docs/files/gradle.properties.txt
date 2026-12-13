@@ -1,0 +1,5 @@
+FILE: gradle.properties
+=======================
+
+PURPOSE
+Build switches: Gradle daemon memory (3 GB), AndroidX, non-transitive R classes, Kotlin code style.

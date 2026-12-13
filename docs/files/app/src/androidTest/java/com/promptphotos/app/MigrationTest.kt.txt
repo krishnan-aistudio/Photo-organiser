@@ -1,0 +1,10 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/MigrationTest.kt
+====================================================================
+
+PURPOSE
+Instrumented tests of database upgrades. Builds a real version-1 database, migrates it to the
+latest version and checks scan results, albums and history survive; builds a version-2 database
+with a manual category, migrates to version 3 and checks everything survives and the new Smart
+Categories tables work (unique keys, one row per image+category, paging, counts).
+HOW TO RUN
+Instrumented tests workflow or gradle connectedDebugAndroidTest.

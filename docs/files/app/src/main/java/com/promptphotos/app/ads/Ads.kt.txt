@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ads/Ads.kt
+=======================================================
+
+PURPOSE
+Isolates all advertising code.
+
+WHAT IT DOES
+- Ads.start(): shows Google's consent form where required (EEA/UK), then initialises AdMob once.
+- Ads.showPrivacyOptions(): lets the user change consent from Settings.
+- BannerAd(): a labelled adaptive banner, shown only when ads are enabled and ready.
+Ad unit ids and the ADS_ENABLED switch are set in app/build.gradle.kts (Google test ids by default).
+
+USED BY
+AppRoot (start), Home/Albums/Insights screens (BannerAd), Settings (privacy options).

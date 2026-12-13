@@ -1,0 +1,203 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: the background WorkManager job that sorts new or changed images after each scan,
+  in resumable batches, plus SmartCategoryScheduler to queue, rescan and stop it.
+*/
+
+package com.promptphotos.app.smartcat
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.promptphotos.app.data.Library
+import com.promptphotos.app.data.MediaRepo
+import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.Scope
+import com.promptphotos.app.permissions.MediaAccess
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Sorts images into Smart Categories in the background, after the photo scan.
+ *
+ * New image → (the existing scan reads labels and text) → read provenance metadata → check
+ * the saved classification → classify → save results → the Smart Categories screen updates.
+ *
+ * - Only images that are new, changed, re-scanned, or sorted by older rules are processed;
+ *   everything else is skipped from the saved processing status.
+ * - Work is done in batches of [BATCH], each saved in one transaction, so a stopped or killed
+ *   run resumes where it left off (WorkManager restarts it; nothing is lost).
+ * - No image is decoded: labels and text come from the existing scan, and the provenance check
+ *   reads only the file's metadata blocks. Nothing leaves the phone.
+ */
+class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    /** Notification if WorkManager starts the job as a foreground service. */
+    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(0, 0)
+
+    /** The job itself, on a background (IO) thread. */
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        /** Application context. */
+        val ctx = applicationContext
+        /** Scan results (labels, text, categories) from the existing scan. */
+        val lib = Library.get(ctx)
+        lib.ensureLoaded()
+        /** Smart Categories store. */
+        val store = SmartCategoryStore.get(ctx)
+        store.ensureLoaded()
+        try {
+            val all = MediaRepo.query(ctx, includeVideos = false)
+            // Forget images deleted elsewhere — but never because of an empty query or limited access.
+            if (all.isNotEmpty() && !MediaAccess.isLimited(ctx)) {
+                val present = all.mapTo(HashSet()) { it.uri }
+                store.forget(store.knownUris().filter { it !in present })
+            }
+            val prefs = Prefs(ctx)
+            val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
+            val rules = store.rulesStamp()
+            val custom = store.customRules()
+            val todo = scoped.filter { needs(lib, store, it, rules) }
+            if (todo.isEmpty()) return@withContext Result.success()
+            tryForeground(0, todo.size)
+
+            val batch = ArrayList<Processed>(BATCH)
+            for ((i, m) in todo.withIndex()) {
+                if (isStopped) break
+                batch += process(ctx, lib, store, m, custom)
+                val done = i + 1
+                if (batch.size >= BATCH || done == todo.size) {
+                    store.saveBatch(batch, rules)
+                    batch.clear()
+                    setProgress(workDataOf(DONE to done, TOTAL to todo.size))
+                    tryForeground(done, todo.size)
+                }
+            }
+            if (batch.isNotEmpty()) store.saveBatch(batch, rules)
+            Result.success()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Result.retry()
+        }
+    }
+
+    /** Processes one image: origin (re-read only if needed) + classification. */
+    private fun process(ctx: Context, lib: Library, store: SmartCategoryStore, m: MediaItem, custom: List<CustomRule>): Processed {
+        /** The image with its scan results. */
+        val photo = lib.photo(m)
+        /** Stamp of the current scan results. */
+        val stamp = inputStamp(lib, m)
+        /** Saved processing status. */
+        val st = store.state(m.uri)
+        /** Saved origin. */
+        val saved = store.origin(m.uri)
+        /** The saved origin is still valid if the file and the rules didn't change. */
+        val originFresh = st != null && st.contentStamp == m.contentStamp && st.originVersion >= OriginAnalyser.VERSION && saved != null
+        /** Saved origin, or read the file's metadata now. */
+        val origin: OriginResult = if (originFresh) {
+            OriginResult(saved!!.type, saved.status, saved.confidence, saved.evidence, saved.generator)
+        } else {
+            MetadataReader.read(ctx, m)?.let { (signals, exif) -> OriginAnalyser.analyse(signals, exif, m.name, m.relPath + "/" + m.bucket) }
+                ?: return Processed(m.uri, m.contentStamp, stamp, null, null, failed = true)
+        }
+        /** Sort the image. */
+        val result = SmartClassifier.classify(photo, origin, custom)
+        return Processed(m.uri, m.contentStamp, stamp, result, if (originFresh) null else origin)
+    }
+
+    /** Names, keys and helpers shared with the UI and tests. */
+    companion object {
+        /** Unique work name: one run at a time. */
+        const val NAME = "smart_categories"
+        /** Progress key: images done. */
+        const val DONE = "done"
+        /** Progress key: images in this run. */
+        const val TOTAL = "total"
+        /** Images per saved batch. */
+        const val BATCH = 100
+        /** Notification channel (shared with the scan). */
+        private const val CHANNEL = "scan"
+        /** Notification id. */
+        private const val NOTIFICATION_ID = 1002
+
+        /** Changes when the scan's labels or text for an image change. */
+        fun inputStamp(lib: Library, m: MediaItem): String {
+            val info = lib[m.uri]
+            return "${info?.indexedAt ?: 0}|${info?.text?.hashCode() ?: 0}|${if (lib.isCategorised(m.uri)) 1 else 0}"
+        }
+
+        /** True if the image has been analysed by the scan and its Smart Categories are missing or out of date. */
+        fun needs(lib: Library, store: SmartCategoryStore, m: MediaItem, rules: String): Boolean {
+            if (m.isVideo || lib[m.uri] == null || lib.needsIndex(m)) return false
+            val st = store.state(m.uri) ?: return true
+            if (st.contentStamp != m.contentStamp) return true
+            if (st.status == SmartCategoryStore.STATUS_FAILED) return st.attempts < SmartCategoryStore.MAX_ATTEMPTS
+            return st.inputStamp != inputStamp(lib, m) || st.rulesStamp != rules || st.originVersion < OriginAnalyser.VERSION
+        }
+    }
+
+    /** Shows/updates the progress notification; ignores refusals. */
+    private suspend fun tryForeground(done: Int, total: Int) {
+        try { setForeground(foregroundInfo(done, total)) } catch (_: Exception) { /* not allowed now: carry on */ }
+    }
+
+    /** Builds the progress notification. */
+    private fun foregroundInfo(done: Int, total: Int): ForegroundInfo {
+        /** Notification manager. */
+        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Photo scanning", NotificationManager.IMPORTANCE_LOW))
+        /** Silent ongoing notification with a progress bar. */
+        val n = Notification.Builder(applicationContext, CHANNEL)
+            .setContentTitle("Sorting Smart Categories")
+            .setContentText(if (total > 0) "$done of $total" else "Getting ready…")
+            .setSmallIcon(android.R.drawable.ic_menu_gallery)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .apply { if (total > 0) setProgress(total, done, false) }
+            .build()
+        return if (Build.VERSION.SDK_INT >= 35) ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        else ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }
+}
+
+/** Queues, restarts and stops the Smart Categories job. */
+object SmartCategoryScheduler {
+    /**
+     * Queues a run. Only one runs at a time; asking again while one is queued does nothing.
+     * Waits while the battery is low; WorkManager keeps the request across app restarts and reboots.
+     */
+    fun runSoon(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            SmartCategoryWorker.NAME, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<SmartCategoryWorker>()
+                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                .build(),
+        )
+    }
+
+    /** Manual rescan: re-sort every image (and with [metadata], read provenance again), starting now. */
+    fun rescan(ctx: Context, metadata: Boolean) {
+        /** The store. */
+        val store = SmartCategoryStore.get(ctx)
+        store.ensureLoaded()
+        store.resetForRescan(metadata)
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            SmartCategoryWorker.NAME, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<SmartCategoryWorker>().build(),
+        )
+    }
+
+    /** Stops a run. */
+    fun stop(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(SmartCategoryWorker.NAME)
+}

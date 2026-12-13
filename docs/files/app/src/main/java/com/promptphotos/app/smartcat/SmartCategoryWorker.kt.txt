@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartCategoryWorker.kt
+============================================================================
+
+PURPOSE
+Background processing for Smart Categories.
+
+WHAT IT DOES
+After each completed scan (and when the Smart Categories screen opens), finds images that are
+analysed by the scan but new, changed, re-scanned or sorted by older rules; for each it reads
+provenance metadata only if needed, classifies it, and saves results in batches of 100 (one
+transaction each), so a stopped run resumes. Forgets deleted images. Shows a progress notification.
+SmartCategoryScheduler: runSoon (battery not low, one run at a time), rescan, stop.
+
+USED BY
+ScanWorker (queues it), SmartCategoriesModel, AppViewModel (stop on privacy clear), tests.

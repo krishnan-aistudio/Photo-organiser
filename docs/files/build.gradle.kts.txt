@@ -1,0 +1,7 @@
+FILE: build.gradle.kts
+======================
+
+PURPOSE
+Root build script. Declares the plugin versions for the whole project: Android Gradle Plugin 8.7.3,
+Kotlin 2.0.21, the Compose compiler plugin and KSP (generates Room database code). The plugins are
+applied in app/build.gradle.kts.

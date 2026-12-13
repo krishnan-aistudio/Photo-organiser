@@ -1,0 +1,12 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/SmartCategoriesE2ETest.kt
+=============================================================================
+
+PURPOSE
+End-to-end Smart Categories test with real files: a "Happy Onam" poster, a breaking-news image, a
+PNG carrying Stable Diffusion settings and a plain picture go through the real scan and the Smart
+Categories worker. Checks festival/news/politics categories, Confirmed AI provenance for the PNG,
+plain photo never AI, classification rows have method/version, a second run redoes nothing, manual
+choices survive a full rescan, and deleting a custom category keeps the photo. Also checks seeding
+and enable/disable.
+HOW TO RUN
+Instrumented tests workflow (runs on API 29 and 34).

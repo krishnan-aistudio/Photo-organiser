@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/App.kt
+===================================================
+
+PURPOSE
+The Android Application class. Android creates it once, before any screen, whenever the app's
+process starts (including when a background job wakes the app up).
+
+WHAT IT DOES
+- Turns on the "new photo" watcher (ScanScheduler.watchNewMedia) if the user kept
+  "Organise new photos automatically" on, so new photos are organised even with the app closed.
+- Builds the Coil ImageLoader used by every thumbnail: video-frame support, a memory cache limited
+  to 20% of the app's memory, and a 150 MB disk cache of thumbnails in the app's cache folder.
+
+USED BY
+AndroidManifest.xml (android:name=".App"); Coil calls newImageLoader() automatically.

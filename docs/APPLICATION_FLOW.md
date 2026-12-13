@@ -1,0 +1,332 @@
+# How Photo-Organiser works: application flow
+
+This document explains how the whole app fits together: what happens when it starts, how photos
+are scanned and organised, how the screens get their data, and how deleting, searching, prompts
+and Smart Categories work. For what each file does, see the per-file notes in
+[`docs/files/`](files/) (one `.txt` file for each file in the repository, at the same path).
+
+---
+
+## 1. The big picture
+
+Photo-Organiser is a single-module Android app written in Kotlin with Jetpack Compose.
+Everything is analysed **on the phone**. Photos are never uploaded, never moved and never deleted
+without the user's confirmation in Android's own dialog.
+
+```mermaid
+flowchart TB
+    subgraph UI["UI layer (Jetpack Compose)"]
+        MA[MainActivity] --> AR[AppRoot<br/>phases, routes, tabs]
+        AR --> Screens[Screens<br/>Home, Albums, Search, Clean, Settings,<br/>Photo, Smart Categories...]
+    end
+    subgraph State["State layer (view models)"]
+        VM[AppViewModel]
+        SCM[SmartCategoriesModel]
+    end
+    subgraph Data["Data layer"]
+        LIB[Library<br/>in-memory index]
+        SCS[SmartCategoryStore]
+        DB[(Room database<br/>photo_organiser.db)]
+        MR[MediaRepo<br/>MediaStore, read-only]
+        PR[Prefs<br/>settings]
+    end
+    subgraph Work["Background work (WorkManager)"]
+        SW[ScanWorker<br/>copies, analysis, organise]
+        SCW[SmartCategoryWorker]
+        NMW[NewMediaWorker / AutoScanWorker]
+    end
+    subgraph Domain["Domain logic (pure Kotlin, unit-tested)"]
+        DET[Detection, ImageQuality,<br/>Insights, SmartAlbums]
+        INT[Categories, ScreenshotIntel,<br/>DocumentIntel, SmartSearch]
+        SC[SmartClassifier, OriginAnalyser,<br/>ProvenanceParser, SmartRules]
+    end
+    Screens --> VM
+    Screens --> SCM
+    VM --> LIB & MR & PR & DB
+    SCM --> SCS
+    LIB --> DB
+    SCS --> DB
+    SW --> LIB & MR
+    SW -- "when complete" --> SCW
+    SCW --> SCS & LIB
+    NMW --> SW
+    VM & SW & SCW --> Domain
+```
+
+| Layer | Main files | Job |
+|---|---|---|
+| UI | `MainActivity.kt`, `ui/AppRoot.kt`, `ui/screens/*`, `ui/components/Components.kt`, `ui/theme/Theme.kt` | Draws everything; reads state, calls actions |
+| State | `AppViewModel.kt`, `smartcat/SmartCategoriesModel.kt` | Holds UI state, navigation and actions; recomputes derived data in the background |
+| Data | `data/Library.kt`, `data/MediaRepo.kt`, `data/Prefs.kt`, `data/db/*`, `smartcat/SmartCategoryStore.kt`, `smartcat/data/*` | MediaStore reading, Room database, settings |
+| Work | `work/ScanWorker.kt`, `work/Analyzer.kt`, `smartcat/SmartCategoryWorker.kt`, `smartcat/MetadataReader.kt` | Long-running scans with progress notifications, resumable |
+| Domain | `domain/*`, `organise/*`, most of `smartcat/*` | Pure Kotlin rules: detection, quality, categories, documents, search, albums, Smart Categories |
+
+---
+
+## 2. Start-up flow
+
+```mermaid
+sequenceDiagram
+    participant A as Android
+    participant App as App.kt
+    participant MA as MainActivity
+    participant VM as AppViewModel
+    participant R as AppRoot
+    A->>App: process starts
+    App->>App: arm new-photo watcher (if enabled), set up Coil thumbnail loader
+    A->>MA: open the app
+    MA->>VM: create (by viewModels)
+    VM->>VM: load Library from Room, start recompute & search loops,<br/>observe scan job, views, favourites, albums, history,<br/>watch MediaStore for changes
+    MA->>R: setContent { AppTheme { AppRoot } }
+    R->>R: Phase.SPLASH -> SplashScreen
+    R->>VM: finishSplash()
+    VM-->>R: phase = ONBOARDING (first run) / PERMISSION (no access) / APP
+    R->>R: Phase.APP -> MainApp -> MainTabs (Home, Albums, Search, Clean, Settings)
+    VM->>VM: refreshMedia(autoScan = true): query MediaStore, prune deleted files,<br/>start an incremental scan if new items exist and a scan ran before
+```
+
+1. **`App.kt`** runs when the process starts. It arms the new-photo watcher (a WorkManager job
+   triggered by MediaStore changes) and configures the thumbnail loader.
+2. **`MainActivity`** creates the `AppViewModel` and shows `AppTheme { AppRoot(vm) }`. Every time
+   the user comes back, it re-checks permissions (they can change in system settings).
+3. **`AppRoot`** shows the phase: Splash, then Onboarding (first run only), then Permission (if no
+   access), then the app. The permission request launcher lives here.
+4. **`AppViewModel.init`** loads the `Library` from Room, starts the background loops and watches
+   MediaStore so photos added or deleted by other apps appear automatically.
+
+---
+
+## 3. Navigation
+
+Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` objects (defined in
+`AppViewModel.kt`); the last one is on screen.
+
+- `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
+- `Route.Main` shows the five tabs; `vm.tab` selects one (`Tabs.HOME`...`Tabs.SETTINGS`).
+- `MainApp` in `AppRoot.kt` maps each route to its composable (for example
+  `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
+- The Back button pops the stack; on the main tabs it first returns to Home.
+
+The stack lives in the view model, so it survives screen rotation.
+
+---
+
+## 4. How the screens get their data
+
+```mermaid
+flowchart LR
+    MS[(MediaStore)] -->|MediaRepo.query| media[vm.media]
+    media -->|Scope.filter + Library.photo| photos[vm.photos]
+    photos --> RL{{recomputeLoop<br/>debounced 250 ms}}
+    RL --> analysis[vm.analysis<br/>copies, look-alikes,<br/>large, blurred]
+    RL --> albums[vm.smartAlbums]
+    RL --> storage[vm.storage<br/>insights & recommendations]
+    RL --> stats[vm.orgStats]
+    LIBV[Library.version] -->|changes| RL
+    analysis & albums & storage & stats --> UI[Compose screens]
+```
+
+- `vm.media` is every photo/video from MediaStore. `vm.photos` is the subset in the folders the
+  user chose, each joined with its scan results (`Library.photo()` builds a `Photo`).
+- Whenever the media list, settings, the Library or views/favourites change, `invalidate()`
+  bumps a counter. `recomputeLoop()` then rebuilds everything derived from it in the background
+  (`Analysis.compute`, `SmartAlbums.buildAll`, `StorageInsights.compute`, stats). Updates are
+  debounced to at most one every 250 ms.
+- Compose observes these `mutableStateOf` properties and redraws the screens that use them.
+
+---
+
+## 5. The photo scan (ScanWorker)
+
+The scan is a WorkManager job (`work/ScanWorker.kt`). It runs with a progress notification, so it
+keeps going when the app is closed. Only one scan can run at a time (unique work `photo_scan`).
+
+```mermaid
+flowchart TD
+    S[Start: manual, daily auto-scan,<br/>new-photo trigger, or app start] --> Q[MediaRepo.query<br/>+ prune deleted files]
+    Q --> SC[Scope.filter: chosen folders, videos?]
+    SC --> S1["Stage 1 – Copies<br/>files sharing a byte size -> SHA-256<br/>(Analyzer.sha256, 64 KB chunks)"]
+    S1 --> S2["Stage 2 – Analysis (new/changed items)<br/>720 px thumbnail -> ML Kit labels + text,<br/>dHash fingerprint, sharpness, brightness"]
+    S2 --> S3["Stage 3 – Organise<br/>larger 1600 px text read when useful,<br/>categories (Categoriser), screenshot type,<br/>document details (DocumentIntel)"]
+    S3 --> H[Scan history row + Analysis summary]
+    H --> N[Queue SmartCategoryWorker]
+```
+
+- **Incremental:** `IndexPolicy` decides what each item needs. New or changed files (different
+  `dateModified`) are analysed again. Items processed by an older method only get what's
+  missing. Unchanged items are skipped, so a re-scan of an unchanged library does almost nothing.
+- **Resumable:** results are kept in the `Library` and written to Room in batches (`lib.save()`
+  every 25-100 items). A scan that is stopped or killed resumes where it left off.
+- **Private:** only Android thumbnails are decoded, never full-size photos. ML Kit runs offline.
+- **Triggers:** the Scan button (`vm.startScan()`), `NewMediaWorker` (when photos are added, if
+  "Organise new photos automatically" is on), `AutoScanWorker` (daily while charging, if on), and
+  app start when new items exist.
+
+---
+
+## 6. Smart Categories (version 2.2)
+
+Smart Categories is a separate module (`smartcat/`) built on top of the scan. It sorts images into
+16 categories, about 100 subcategories and Unclassified, and records each image's origin
+(AI or not) from its metadata.
+
+```mermaid
+flowchart TD
+    SW[ScanWorker completes] --> Q[SmartCategoryScheduler.runSoon<br/>battery not low, one run at a time]
+    OPEN[Smart Categories screen opened] --> Q
+    Q --> W[SmartCategoryWorker]
+    W --> F["Forget deleted images;<br/>pick images analysed by the scan that are new,<br/>changed, re-scanned or sorted by older rules<br/>(image_processing_state)"]
+    F --> B[[Batches of 100]]
+    B --> M{"Origin still valid?"}
+    M -- no --> MR["MetadataReader: ProvenanceParser (XMP, C2PA, PNG text)<br/>+ ExifInterface -> OriginAnalyser"]
+    M -- yes --> C
+    MR --> C["SmartClassifier.classify(photo, origin, custom rules)<br/>labels + OCR text + existing categories +<br/>document/screenshot type + folder + shape"]
+    C --> SV["SmartCategoryStore.saveBatch: one transaction<br/>image_classification, image_tag,<br/>image_origin_analysis, image_processing_state"]
+    SV --> UI[SmartCategoriesModel recomputes -> screens update]
+```
+
+**Classification.** Each matching word or phrase (English, Malayalam script, romanised Malayalam),
+ML Kit label, existing category, document or screenshot type, or app folder adds weighted
+evidence, combined as `1 − Π(1 − w)`.
+- One ordinary word (0.45) is never enough on its own.
+- Results of 0.40 or more are stored, results of 0.60 or more are shown, and anything under 0.75 is worded "possibly".
+- Images with nothing confident go to **Unclassified**.
+
+**AI Generated** comes only from provenance, in this order:
+1. **Confirmed AI provenance:** the file declares itself AI-made (IPTC/C2PA "trainedAlgorithmicMedia"), or it carries generator settings (Stable Diffusion, ComfyUI and others).
+2. **Likely AI-generated:** a known AI tool is named in the metadata, file name or folder.
+3. **Possibly edited:** an editing app, an edit history, or an AI composite declaration.
+4. **Unknown origin:** none of the above.
+
+Camera EXIF downgrades weak AI hints, so a camera photo is never called AI.
+
+**User choices win.** Manual additions are always shown. Removed categories never come back,
+even after a full rescan. Disabled categories are hidden, not deleted. Deleting a custom
+category removes only its assignments; photos are never touched. All of these rules are in
+`smartcat/SmartRules.kt`.
+
+**Screens:** Albums tab → Smart Categories card → grid (`SmartCategoriesScreen`) → category
+(`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
+add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens
+`SmartCategoryManageScreen`.
+
+---
+
+## 7. Data storage
+
+All data is in the app's private storage. Photos themselves are never copied.
+
+| Where | What |
+|---|---|
+| Room `media_item` | One row per photo/video: metadata, SHA-256 + stamp, dHash, sharpness, brightness, quality, labels, OCR text, versions |
+| Room `media_category`, `doc_info` | Original categories (auto/manual/removed) and document details (with user corrections) |
+| Room `album`, `album_media` | User albums (references only) |
+| Room `view_history`, `favourite` | Recently Viewed and in-app favourites |
+| Room `scan_history`, `cleanup_event` | History shown on Insights/Organisation |
+| Room `image_category` … `image_processing_state` | Smart Categories (database version 3) |
+| SharedPreferences `settings` | All settings, recent searches, saved prompt views |
+| Cache folder `thumbs/` | Coil thumbnail cache (150 MB max) |
+
+`Library` and `SmartCategoryStore` keep in-memory copies (metadata and short text only), so
+screens are instant even with 50,000 photos. Writes go through batched transactions. Migrations
+1→2 and 2→3 only add columns and tables, and there is no destructive fallback, so data is never
+wiped on upgrade (`data/db/AppDatabase.kt`, checked by `MigrationTest`).
+
+---
+
+## 8. Safe deletion flow
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant S as Clean-up screen
+    participant VM as AppViewModel
+    participant A as Android
+    U->>S: select files (nothing pre-selected for look-alikes)
+    S->>VM: reviewSelection() -> ReviewDeleteScreen
+    U->>VM: confirm (extra warning if every copy of a group is selected)
+    VM->>VM: MediaRepo.stillPresent(): skip files already gone
+    VM->>A: Android 11+: createTrashRequest / createDeleteRequest<br/>Android 10: per-file RecoverableSecurityException
+    A-->>U: system confirmation dialog
+    U-->>A: Allow / Deny
+    A-->>VM: onConsentResult(ok)
+    VM->>VM: reconcile(): re-check MediaStore, forget removed files,<br/>write cleanup_event, refresh storage
+    VM->>S: ReceiptScreen: deleted, already gone, not deleted, space freed
+```
+
+The app never assumes a deletion worked. It checks MediaStore again afterwards and reports what
+really happened. On Android 11+ files go to the system recycle bin by default, and the Recycle
+Bin screen can restore them or empty it.
+
+---
+
+## 9. Search flow
+
+`SearchTab` → `vm.setSearch(text)` / `vm.setFilters(f)` → `searchLoop()` (debounced 200 ms) →
+`QueryParser.parse(text)` recognises categories, screenshot types, document collections, videos,
+"large", months, years and relative dates. The remaining words become terms.
+`KeywordSearcher.search()` then matches the terms against labels, OCR text, file and folder
+names and merchants, applies the filter chips, and sorts newest first. The screen shows what was
+understood (`SearchQuery.explain()`) and says honestly that this is keyword search. The
+`PhotoSearcher` interface allows an on-device AI search to be added later.
+
+---
+
+## 10. "Organise with a prompt" flow
+
+`OrganiseScreen` → `vm.organize(prompt)`:
+1. **Plan.** With a Claude API key, `Planner.askClaude()` sends the prompt and a text summary of
+   the library (counts, folders, labels, common words; never photos) to Anthropic's API and gets
+   back a JSON plan. Without a key, `Planner.offlinePlan()` builds a keyword plan on the phone.
+2. **Apply.** `Organizer.apply()` turns the plan into virtual albums: named rule albums, optional
+   grouping by event/month/year/folder/kind/label, and "Everything else".
+3. The result can be saved as a view (stored in Prefs) or kept as a real user album.
+
+---
+
+## 11. Background jobs at a glance
+
+| Job | Unique name | Started by | Constraints |
+|---|---|---|---|
+| `ScanWorker` | `photo_scan` | Scan button, app start (new items), auto-scan, new-photo trigger | none (foreground notification) |
+| `AutoScanWorker` | `photo_scan_auto` | Settings → Auto-scan | charging, battery not low, every 24 h |
+| `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (10 s – 2 min) |
+| `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |
+
+---
+
+## 12. Privacy controls
+
+- **Settings → Clear scan data** removes all scan results and automatic Smart Categories.
+  The user's own categories and document corrections are kept.
+- **Organisation → Clear derived data** removes labels, text, categories, document details and
+  automatic Smart Categories. Copy fingerprints are kept.
+- **Organisation → Clear viewed history** clears Recently Viewed.
+- Network use is limited to ads (after consent) and the optional Claude prompt (text only).
+
+---
+
+## 13. Tests and builds
+
+- **Unit tests** (`app/src/test`, plain JVM) cover all domain logic: detection, quality, categories,
+  documents, screenshots, search, albums, insights, incremental-scan rules, Smart Categories
+  classifier, origin analysis and the metadata parser, including 50,000-item performance checks.
+- **Instrumented tests** (`app/src/androidTest`, on emulators) cover Room and migrations, the
+  Library, WorkManager, the end-to-end scan and Smart Categories pipelines on real MediaStore files,
+  Compose UI tests and a screenshot walkthrough.
+- **GitHub Actions:** `build.yml` runs unit tests and builds APKs on every push (and publishes them
+  to Releases from `main`); `instrumented-tests.yml` runs the emulator tests on API 29 and 34.
+
+---
+
+## 14. Where to change things
+
+| To… | Edit |
+|---|---|
+| Add a Smart Category | `smartcat/SmartCatalog.kt` (definition), `smartcat/SmartClassifier.kt` (rules, bump `VERSION`), a unit test |
+| Change the original categories | `domain/Categories.kt` (bump `Categoriser.VERSION`) |
+| Add a smart album | `domain/SmartAlbums.kt` |
+| Add a screen | a `Route` in `AppViewModel.kt`, a branch in `AppRoot.kt`, the composable in `ui/screens/` |
+| Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
+| Change colours or fonts | `ui/theme/Theme.kt` |
+| Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |

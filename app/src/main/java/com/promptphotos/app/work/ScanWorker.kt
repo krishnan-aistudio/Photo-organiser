@@ -1,0 +1,361 @@
+/*
+  FILE OVERVIEW
+  The background scan (WorkManager): stage 1 copy hashing, stage 2 analysis, stage 3 organise. It is
+  incremental and resumable, shows a progress notification, records scan history, and queues the
+  Smart Categories worker when it completes. Also: the daily auto-scan, the new-photo watcher and
+  ScanScheduler, which starts/stops these jobs.
+*/
+
+package com.promptphotos.app.work
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.promptphotos.app.data.Library
+import com.promptphotos.app.data.MediaRepo
+import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.data.db.AppDatabase
+import com.promptphotos.app.data.db.ScanHistoryEntity
+import com.promptphotos.app.domain.Analysis
+import com.promptphotos.app.domain.Detection
+import com.promptphotos.app.domain.Categoriser
+import com.promptphotos.app.domain.DocInfo
+import com.promptphotos.app.domain.DocumentIntel
+import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.ScreenshotIntel
+import com.promptphotos.app.domain.ScreenshotType
+import com.promptphotos.app.domain.Scope
+import com.promptphotos.app.permissions.Access
+import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.smartcat.SmartCategoryScheduler
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+
+/**
+ * The scanning engine. Runs in WorkManager with a progress notification, so it keeps
+ * going if you leave the app, and it is resumable: results are written to the database
+ * in batches, so a scan that is stopped or killed carries on where it left off.
+ *
+ * Stage 1 – copies: only files that share a byte size with another file are read and
+ *           fingerprinted (SHA-256), so most files are never read at all.
+ * Stage 2 – analysis: each new or changed item gets labels, text, a look-alike
+ *           fingerprint and sharpness/brightness estimates from a small thumbnail.
+ * Stage 3 – organise: categories with confidence, screenshot type and document details
+ *           are worked out from what stage 2 found. Screenshots and photos with text get
+ *           one extra text read at a larger size first. Nothing leaves the phone.
+ *
+ * Every stage is incremental: only items that are new, changed, or processed by an
+ * older method are touched, so a re-scan of an unchanged library does almost nothing.
+ */
+class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+
+    /** Notification shown if WorkManager starts the job as a foreground service. */
+    override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo("Getting ready…", 0, 0)
+
+    /** The scan itself, on a background (IO) thread. */
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        /** Application context. */
+        val ctx = applicationContext
+        /** The shared index of scan results. */
+        val lib = Library.get(ctx)
+        lib.ensureLoaded()
+        /** User settings (folders, videos, thresholds). */
+        val prefs = Prefs(ctx)
+        /** Scan history table access. */
+        val history = AppDatabase.get(ctx).history()
+        /** A history row for this scan, marked RUNNING. */
+        val scanId = history.insertScan(
+            ScanHistoryEntity(scanType = inputData.getString(KEY_TYPE) ?: "manual", startTime = System.currentTimeMillis())
+        )
+        history.markInterrupted(scanId)
+
+        /** Final status written to history. */
+        var status = "COMPLETED"
+        /** Counters for the history row. */
+        var analysed = 0
+        var hashed = 0
+        var errors = 0
+        var groups = 0
+        var bytes = 0L
+        var organised = 0
+        try {
+            /** Every item MediaStore reports. */
+            val all = MediaRepo.query(ctx, includeVideos = true)
+            // Forget files deleted elsewhere (never on an empty list or limited access).
+            lib.prune(all.mapTo(HashSet()) { it.uri }, MediaAccess.isLimited(ctx))
+            /** Only the folders and media types the user chose. */
+            val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, prefs.includeVideos)
+
+            // ---- stage 1: exact-copy candidates
+            val toHash = Detection.hashCandidates(scoped).filter { lib.shaFor(it) == null }
+            if (toHash.isNotEmpty()) tryForeground("Checking for copies", 0, toHash.size)
+            for ((i, m) in toHash.withIndex()) {
+                // Stopping the job (user pressed Stop or Android stopped it) ends the scan cleanly.
+                if (isStopped) throw CancellationException()
+                /** Streams the file through SHA-256 (64 KB at a time). */
+                val sha = Analyzer.sha256(ctx.contentResolver, Uri.parse(m.uri))
+                if (sha != null) { lib.putSha(m, sha); hashed++ } else errors++
+                val done = i + 1
+                if (done % 10 == 0 || done == toHash.size) report(STAGE_COPIES, done, toHash.size)
+                // Save progress every 50 files, so a killed scan resumes here.
+                if (done % 50 == 0) { lib.save(); tryForeground("Checking for copies", done, toHash.size) }
+            }
+            lib.save()
+
+            // ---- stage 2: analysis
+            val todo = scoped.filter { lib.needsIndex(it) }
+            if (todo.isNotEmpty()) {
+                tryForeground("Analysing photos", 0, todo.size)
+                val analyzer = Analyzer(ctx)
+                try {
+                    for ((i, m) in todo.withIndex()) {
+                        if (isStopped) throw CancellationException()
+                        /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
+                        val old = lib[m.uri]
+                        val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
+                        if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
+                        val done = i + 1
+                        if (done % 10 == 0 || done == todo.size) report(STAGE_ANALYSE, done, todo.size)
+                        if (done % 25 == 0) {
+                            lib.save()
+                            tryForeground("Analysing photos", done, todo.size)
+                        }
+                    }
+                } finally {
+                    analyzer.close()
+                }
+            }
+            lib.save()
+
+            // ---- stage 3: organise
+            val toOrganise = scoped.filter { lib.needsSmart(it) }
+            if (toOrganise.isNotEmpty()) {
+                tryForeground("Organising photos", 0, toOrganise.size)
+                val analyzer = Analyzer(ctx)
+                try {
+                    for ((i, m) in toOrganise.withIndex()) {
+                        if (isStopped) throw CancellationException()
+                        if (lib.needsDeepText(m)) {
+                            // If the larger read fails, keep the quick text and don't try again for this file version.
+                            lib.putDeepText(m, analyzer.deepText(m) ?: lib[m.uri]?.text.orEmpty())
+                        }
+                        organise(lib, m)
+                        organised++
+                        val done = i + 1
+                        if (done % 20 == 0 || done == toOrganise.size) report(STAGE_ORGANISE, done, toOrganise.size)
+                        if (done % 100 == 0) {
+                            lib.save()
+                            tryForeground("Organising photos", done, toOrganise.size)
+                        }
+                    }
+                } finally {
+                    analyzer.close()
+                }
+            }
+            lib.save()
+
+            val photos = scoped.map { lib.photo(it) }
+            val a = Analysis.compute(photos, lib::shaFor, prefs.largeThresholdMb * MB)
+            groups = a.exact.size + a.similar.size
+            bytes = a.exactBytes + a.similarBytes
+        } catch (_: CancellationException) {
+            status = "CANCELLED"
+        } catch (_: Exception) {
+            status = "FAILED"
+        } finally {
+            withContext(NonCancellable) {
+                lib.save()
+                history.updateScan(
+                    (history.scan(scanId) ?: ScanHistoryEntity(id = scanId, scanType = "manual", startTime = System.currentTimeMillis())).copy(
+                        completionTime = System.currentTimeMillis(), status = status,
+                        filesScanned = analysed + organised, filesHashed = hashed, errors = errors,
+                        groupsFound = groups, bytesIdentified = bytes,
+                    )
+                )
+            }
+        }
+        // Smart Categories build on this scan's labels and text; sort any new or changed images next.
+        if (status == "COMPLETED") try { SmartCategoryScheduler.runSoon(ctx) } catch (_: Exception) {}
+        if (status == "FAILED") Result.retry() else Result.success()
+    }
+
+    /** Categories, screenshot type and document details for one analysed item. No image is read here. */
+    private fun organise(lib: Library, m: MediaItem) {
+        /** Quick text from the analysis stage (or the larger read). */
+        val info = lib[m.uri]
+        val text = info?.text.orEmpty()
+        /** Screenshot type, only for confident screenshots. */
+        val shotType = if (!m.isVideo && ScreenshotIntel.confidence(m, text) >= 0.5f) ScreenshotIntel.classify(m, text) else null
+        /** Document type from the text. */
+        val docType = if (m.isVideo) null else DocumentIntel.classify(text)
+        /** Only these are worth extracting details (merchant, amount, date...) from. */
+        val worthReading = docType != null || shotType == ScreenshotType.PAYMENT || shotType == ScreenshotType.SHOPPING || shotType == ScreenshotType.TRAVEL
+        /** Document details to save, if any. */
+        val doc = when {
+            worthReading -> DocumentIntel.extract(text, docType).copy(screenshotType = shotType)
+            shotType != null -> DocInfo(screenshotType = shotType)
+            else -> null
+        }
+        lib.putSmart(m, Categoriser.categorise(m, info, doc), doc, Categoriser.VERSION)
+    }
+
+    /** Publishes progress to the UI (WorkManager progress data). */
+    private suspend fun report(stage: Int, done: Int, total: Int) =
+        setProgress(workDataOf(STAGE to stage, DONE to done, TOTAL to total))
+
+    /** Shows/updates the progress notification; ignores refusals (e.g. started from the background). */
+    private suspend fun tryForeground(title: String, done: Int, total: Int) {
+        try {
+            setForeground(foregroundInfo(title, done, total))
+        } catch (_: Exception) {
+            // Android may refuse a foreground notification (e.g. when started in the background); carry on.
+        }
+    }
+
+    /** Builds the progress notification. */
+    private fun foregroundInfo(title: String, done: Int, total: Int): ForegroundInfo {
+        /** Ensures the notification channel exists. */
+        val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Photo scanning", NotificationManager.IMPORTANCE_LOW))
+        /** Ongoing, silent notification with a progress bar. */
+        val n = Notification.Builder(applicationContext, CHANNEL)
+            .setContentTitle(title)
+            .setContentText(if (total > 0) "$done of $total" else "Getting ready…")
+            .setSmallIcon(android.R.drawable.ic_menu_gallery)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .apply { if (total > 0) setProgress(total, done, false) }
+            .build()
+        return if (Build.VERSION.SDK_INT >= 35)
+            ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        else ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    }
+
+    /** Names and keys shared with the UI. */
+    companion object {
+        /** Unique work name: only one scan at a time. */
+        const val NAME = "photo_scan"
+        /** Progress key: current stage. */
+        const val STAGE = "stage"
+        /** Progress key: items done. */
+        const val DONE = "done"
+        /** Progress key: items in this stage. */
+        const val TOTAL = "total"
+        /** Stage number: copy check. */
+        const val STAGE_COPIES = 1
+        /** Stage number: analysis. */
+        const val STAGE_ANALYSE = 2
+        /** Stage number: organise. */
+        const val STAGE_ORGANISE = 3
+        /** Input key: scan type (manual, auto, new-media). */
+        const val KEY_TYPE = "type"
+        /** Bytes in a megabyte. */
+        const val MB = 1024L * 1024L
+        /** Notification channel id. */
+        private const val CHANNEL = "scan"
+        /** Notification id for the scan. */
+        private const val NOTIFICATION_ID = 1001
+    }
+}
+
+/** Starts a scan when the phone is charging, once a day, if the user turned Auto-scan on. */
+class AutoScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    /** Simply starts a normal scan. */
+    override suspend fun doWork(): Result {
+        ScanScheduler.runNow(applicationContext, "auto")
+        return Result.success()
+    }
+}
+
+/**
+ * Wakes up when Android's media library changes (a photo is taken, saved or downloaded),
+ * even if the app is closed, and starts an incremental scan so new photos are organised.
+ * Uses WorkManager content-URI triggers; Android batches changes, so it runs at most every
+ * few seconds to minutes. Only runs if the user has scanned before and kept the setting on.
+ */
+class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    /** Runs when the media library changed. */
+    override suspend fun doWork(): Result {
+        /** Application context. */
+        val ctx = applicationContext
+        /** Settings: is auto-organise still on? */
+        val prefs = Prefs(ctx)
+        if (!prefs.autoOrganise) return Result.success()
+        if (MediaAccess.access(ctx) != Access.NONE) {
+            val lib = Library.get(ctx)
+            withContext(Dispatchers.IO) { lib.ensureLoaded() }
+            if (lib.indexedCount > 0) ScanScheduler.runNow(ctx, "new-media")
+        }
+        // A content trigger fires once; arm it again for the next change.
+        ScanScheduler.watchNewMedia(ctx, true, rearm = true)
+        return Result.success()
+    }
+}
+
+/** Starts and stops the scan jobs. */
+object ScanScheduler {
+    /** Unique name of the daily auto-scan. */
+    private const val AUTO = "photo_scan_auto"
+    /** Unique name of the new-photo watcher. */
+    private const val WATCH = "photo_new_media_watch"
+
+    /** Turns the new-photo watcher on or off. Safe to call often. */
+    fun watchNewMedia(ctx: Context, enabled: Boolean, rearm: Boolean = false) {
+        /** WorkManager instance. */
+        val wm = WorkManager.getInstance(ctx)
+        if (!enabled) { wm.cancelUniqueWork(WATCH); return }
+        /** Fires when images or videos change, waiting at least 10 s and at most 2 min to batch changes. */
+        val c = Constraints.Builder()
+            .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
+            .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+            .setTriggerContentUpdateDelay(Duration.ofSeconds(10))
+            .setTriggerContentMaxDelay(Duration.ofMinutes(2))
+            .build()
+        /** One-shot job; re-armed by the worker each time it runs. */
+        val req = OneTimeWorkRequestBuilder<NewMediaWorker>().setConstraints(c).build()
+        // From inside the worker the new request is queued after the running one; otherwise keep any waiting one.
+        wm.enqueueUniqueWork(WATCH, if (rearm) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP, req)
+    }
+
+    /** Only one scan can run at a time; asking again while one runs does nothing. */
+    fun runNow(ctx: Context, type: String = "manual") {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            ScanWorker.NAME, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<ScanWorker>().setInputData(workDataOf(ScanWorker.KEY_TYPE to type)).build(),
+        )
+    }
+
+    /** Stops a running scan. */
+    fun stop(ctx: Context) = WorkManager.getInstance(ctx).cancelUniqueWork(ScanWorker.NAME)
+
+    /** Turns the daily auto-scan (while charging) on or off. */
+    fun setAuto(ctx: Context, enabled: Boolean) {
+        /** WorkManager instance. */
+        val wm = WorkManager.getInstance(ctx)
+        if (!enabled) { wm.cancelUniqueWork(AUTO); return }
+        /** Every 24 hours, only while charging with enough battery. */
+        val req = PeriodicWorkRequestBuilder<AutoScanWorker>(24, TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build())
+            .build()
+        wm.enqueueUniquePeriodicWork(AUTO, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+}

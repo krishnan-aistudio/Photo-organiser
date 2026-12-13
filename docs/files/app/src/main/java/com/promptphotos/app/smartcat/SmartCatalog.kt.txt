@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartCatalog.kt
+=====================================================================
+
+PURPOSE
+The list of built-in Smart Categories.
+
+CONTENTS
+16 top-level categories (Politics, AI Generated, News, Memes & Entertainment, Ads & Marketing,
+Educational, Religious, Festivals & Celebrations, Finance & Business, Technology, Travel & Places,
+Food & Recipes, Sports, Documents, Social Media, Wallpapers), Unclassified, and about 100
+subcategories with keys "parent.sub". Helpers def(), parentOf(), subsOf().
+To add a category: add a CategoryDef here (new key), add rules in SmartClassifier, bump its VERSION.
+
+USED BY
+SmartCategoryStore (seeding), SmartClassifier, SmartRules, screens, tests.

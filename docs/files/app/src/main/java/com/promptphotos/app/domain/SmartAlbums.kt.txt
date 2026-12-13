@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/SmartAlbums.kt
+==================================================================
+
+PURPOSE
+Defines all automatic albums. Each album is a query over the scanned photos, rebuilt whenever the
+library changes; nothing is copied or moved.
+
+CONTENTS
+- SmartAlbum: key, name, description, section, and a build function.
+- AlbumSort: newest, oldest, largest, name.
+- SmartAlbums.ALL: Recently Added, Recently Viewed, Screenshots, Documents, Receipts, Travel, Food,
+  Family, Videos, Large Files, Favourites, Blurry, Similar, Best Photos; category albums; document
+  collections; one album per screenshot type.
+- buildAll(): computes every album at once; best(): the Best Photos rule.
+
+USED BY
+AppViewModel (recompute loop), Albums screens, Home screen, Smart Categories (addedAt).

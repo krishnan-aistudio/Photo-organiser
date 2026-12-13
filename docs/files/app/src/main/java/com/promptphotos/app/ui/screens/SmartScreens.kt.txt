@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/SmartScreens.kt
+=======================================================================
+
+PURPOSE
+UI for smart organisation (version 2.1 features).
+
+CONTENTS
+RecommendationsCard (clean-up suggestions), OrganisationCard and OrganisationScreen (progress,
+categories, privacy controls with confirmation), CategoriesSection + CategoryEditor (categories on
+the photo screen, add/remove), DocInfoSection (document details), EditDocScreen + TypePicker
+(review and correct merchant, date, amount, reference and type; saved as user-edited).
+
+USED BY
+HomeScreen, InsightsScreen, PhotoScreen, AppRoot (Route.Organisation, Route.EditDoc).

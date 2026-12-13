@@ -1,0 +1,8 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/ScanWorkerTest.kt
+=====================================================================
+
+PURPOSE
+Instrumented tests: ScanWorker succeeds without photo access (nothing to do), and
+MediaAccess.mediaPermissions() returns the right permissions for the Android version.
+HOW TO RUN
+Instrumented tests workflow or gradle connectedDebugAndroidTest.

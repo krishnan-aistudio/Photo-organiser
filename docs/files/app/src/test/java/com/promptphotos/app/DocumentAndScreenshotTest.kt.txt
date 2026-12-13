@@ -1,0 +1,9 @@
+FILE: app/src/test/java/com/promptphotos/app/DocumentAndScreenshotTest.kt
+=========================================================================
+
+PURPOSE
+JVM unit tests for domain/DocumentIntel.kt and domain/ScreenshotIntel.kt: document types, total
+amounts, dates in several formats, merchants, references, no extraction from identity documents,
+screenshot confidence and screenshot types.
+HOW TO RUN
+gradle testDebugUnitTest.

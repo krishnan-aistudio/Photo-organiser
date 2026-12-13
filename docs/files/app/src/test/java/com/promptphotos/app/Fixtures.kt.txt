@@ -1,0 +1,6 @@
+FILE: app/src/test/java/com/promptphotos/app/Fixtures.kt
+========================================================
+
+PURPOSE
+Helpers (object Fx) that create MediaItem and Photo test objects with sensible defaults, so the
+unit tests stay short. Not a test itself.

@@ -1,0 +1,8 @@
+FILE: app/src/test/java/com/promptphotos/app/ImageQualityTest.kt
+================================================================
+
+PURPOSE
+JVM unit tests for domain/ImageQuality.kt: Laplacian variance separates synthetic sharp and blurred
+images, sharpness classes, exposure verdicts and the quality score.
+HOW TO RUN
+gradle testDebugUnitTest.
