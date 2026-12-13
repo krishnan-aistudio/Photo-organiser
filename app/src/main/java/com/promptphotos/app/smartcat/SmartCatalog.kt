@@ -41,7 +41,7 @@ object SmartCatalog {
 
     val TOP: List<CategoryDef> = listOf(
         top(POLITICS, "Politics", "Election posters, party graphics, rallies, political quotes, government schemes and political news. Found from text and context; leaders' faces are not recognised.", "HowToVote"),
-        top(AI, "AI Generated", "Only images whose file says it was made by an AI tool (C2PA, IPTC or generator settings) or that come from a known AI app. Never decided from looks alone; AI-edited photos are shown as "possibly edited" on the photo instead.", "AutoAwesome"),
+        top(AI, "AI Generated", "Only images whose file says it was made by an AI tool (C2PA, IPTC or generator settings) or that come from a known AI app. Never decided from looks alone; AI-edited photos are shown as possibly edited on the photo instead.", "AutoAwesome"),
         top(NEWS, "News & Current Affairs", "News posters, breaking-news graphics, newspaper and news-channel screenshots, current-affairs infographics.", "Newspaper"),
         top(MEMES, "Memes & Entertainment", "Memes, jokes, reaction images, viral images, comedy and movie posters.", "SentimentVerySatisfied"),
         top(ADS, "Ads & Marketing", "Product ads, discount offers, promotional banners and shopping promotions.", "Campaign"),
