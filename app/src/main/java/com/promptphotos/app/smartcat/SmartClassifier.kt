@@ -1,0 +1,556 @@
+package com.promptphotos.app.smartcat
+
+import com.promptphotos.app.domain.Category
+import com.promptphotos.app.domain.DocType
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.ScreenshotType
+import com.promptphotos.app.smartcat.SmartCatalog.ADS
+import com.promptphotos.app.smartcat.SmartCatalog.AI
+import com.promptphotos.app.smartcat.SmartCatalog.DOCUMENTS
+import com.promptphotos.app.smartcat.SmartCatalog.EDUCATION
+import com.promptphotos.app.smartcat.SmartCatalog.FESTIVALS
+import com.promptphotos.app.smartcat.SmartCatalog.FINANCE
+import com.promptphotos.app.smartcat.SmartCatalog.FOOD
+import com.promptphotos.app.smartcat.SmartCatalog.MEMES
+import com.promptphotos.app.smartcat.SmartCatalog.NEWS
+import com.promptphotos.app.smartcat.SmartCatalog.POLITICS
+import com.promptphotos.app.smartcat.SmartCatalog.RELIGIOUS
+import com.promptphotos.app.smartcat.SmartCatalog.SOCIAL
+import com.promptphotos.app.smartcat.SmartCatalog.SPORTS
+import com.promptphotos.app.smartcat.SmartCatalog.TECH
+import com.promptphotos.app.smartcat.SmartCatalog.TRAVEL
+import com.promptphotos.app.smartcat.SmartCatalog.WALLPAPERS
+
+/** Where a classification came from. Stored as text in `image_classification.classificationSource`. */
+object Source {
+    /** On-device labels, text and file details, combined by the rules below. */
+    const val RULES = "on_device_rules"
+    /** File metadata (C2PA / IPTC / EXIF / generator settings). */
+    const val PROVENANCE = "provenance_metadata"
+    /** Keywords of a category the user created. */
+    const val CUSTOM = "custom_keywords"
+    const val MANUAL = "manual"
+    /** The user removed an automatic category; scans must not add it back. */
+    const val REMOVED = "manual_removed"
+
+    fun isAuto(s: String) = s == RULES || s == PROVENANCE || s == CUSTOM
+}
+
+data class SmartHit(val key: String, val confidence: Float, val source: String = Source.RULES)
+
+/** Extra facts kept per image. Kinds: content type, language, the words or labels that matched. */
+data class SmartTag(val kind: String, val value: String, val confidence: Float) {
+    companion object {
+        const val CONTENT_TYPE = "content_type"
+        const val LANGUAGE = "language"
+        const val EVIDENCE = "evidence"
+    }
+}
+
+data class SmartResult(
+    val hits: List<SmartHit>,
+    val tags: List<SmartTag>,
+    val language: TextLanguage?,
+    val contentType: String?,
+) {
+    /** The best top-level category, if any is confident enough to show. */
+    val primary: SmartHit? get() = hits.filter { '.' !in it.key && it.confidence >= SmartClassifier.SHOW_AT }.maxByOrNull { it.confidence }
+}
+
+/** A category the user created, matched by its keywords against labels and text. */
+data class CustomRule(val key: String, val keywords: List<String>)
+
+/**
+ * Sorts an image into Smart Categories. Pure Kotlin: no Android, no network, no image is read.
+ *
+ * It reuses what the existing scan already found — ML Kit labels, the OCR text, the existing
+ * category guesses, document and screenshot type — plus the file's origin from its metadata.
+ * Each matching word, phrase or label adds evidence with a weight; evidence for a category is
+ * combined as 1 − Π(1 − w), so one weak hint (0.45) stays below [SHOW_AT] and needs a second
+ * one to be shown. Rules cover English, Malayalam script and romanised Malayalam.
+ */
+object SmartClassifier {
+    /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
+    const val VERSION = 1
+    const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
+
+    /** Shown in categories at or above this. */
+    const val SHOW_AT = 0.6f
+    /** Called "likely" at or above this; between [SHOW_AT] and this, "possibly". */
+    const val LIKELY = 0.75f
+    /** Weaker results are stored (so a future threshold change needs no rescan) but never shown. */
+    const val KEEP_AT = 0.4f
+
+    private const val W = 0.45f // one ordinary word
+    private const val S = 0.8f // a strong phrase
+
+    // ------------------------------------------------------------------ term tables
+
+    private class Term(val raw: String, val weight: Float) {
+        val norm = normalise(raw)
+        val isRegex = raw.startsWith("re:")
+        val regex = if (isRegex) Regex(raw.removePrefix("re:")) else null
+        val ascii = !isRegex && norm.all { it.code < 128 }
+        val single = ascii && ' ' !in norm
+    }
+
+    private fun t(weight: Float, vararg words: String) = words.map { Term(it, weight) }
+
+    /** Terms by category key. Subcategory keys are "parent.sub". */
+    private val TERMS: Map<String, List<Term>> = mapOf(
+        // ---- Politics
+        POLITICS to t(W, "election", "elections", "vote", "votes", "voting", "voter", "voters", "candidate", "campaign", "manifesto",
+            "minister", "chief minister", "prime minister", "mla", "parliament", "lok sabha", "rajya sabha", "niyamasabha", "panchayat",
+            "corporation election", "government", "govt", "party", "bjp", "congress", "cpi", "cpim", "cpi m", "ldf", "udf", "nda",
+            "aap", "iuml", "muslim league", "kerala congress", "dmk", "aiadmk", "trinamool", "democracy", "opposition", "comrade",
+            "sthanarthi", "തിരഞ്ഞെടുപ്പ്", "വോട്ട്", "സ്ഥാനാർത്ഥി", "മന്ത്രി", "മുഖ്യമന്ത്രി", "സർക്കാർ", "പാർട്ടി", "നിയമസഭ",
+            "പഞ്ചായത്ത്", "എൽഡിഎഫ്", "യുഡിഎഫ്", "ബിജെപി", "കോൺഗ്രസ്", "ജനാധിപത്യ", "സഖാവ്") +
+            t(S, "vote for", "vote cheyyuka", "vijayippikkuka", "വിജയിപ്പിക്കുക", "വോട്ട് ചെയ്യുക", "election campaign", "polling booth",
+                "general election", "assembly election", "lok sabha election", "panchayat election"),
+        "$POLITICS.campaign_posters" to t(W, "symbol", "ചിഹ്നം", "polling", "candidate", "സ്ഥാനാർത്ഥി") +
+            t(S, "vote for", "vote cheyyuka", "vijayippikkuka", "വിജയിപ്പിക്കുക", "വോട്ട് ചെയ്യുക"),
+        "$POLITICS.parties" to t(0.55f, "bjp", "congress", "cpim", "cpi m", "ldf", "udf", "nda", "aap", "iuml", "muslim league",
+            "kerala congress", "dmk", "aiadmk", "trinamool", "എൽഡിഎഫ്", "യുഡിഎഫ്", "ബിജെപി", "കോൺഗ്രസ്"),
+        "$POLITICS.rallies" to t(W, "rally", "jatha", "march", "protest", "dharna", "hartal", "ജാഥ", "സമരം", "പ്രതിഷേധം", "ഹർത്താൽ"),
+        "$POLITICS.schemes" to t(W, "scheme", "yojana", "welfare", "pension", "subsidy", "beneficiaries", "പദ്ധതി", "ക്ഷേമ", "പെൻഷൻ") +
+            t(S, "government scheme", "apply online", "സർക്കാർ പദ്ധതി"),
+        "$POLITICS.leaders" to t(W, "leader", "leaders", "നേതാവ്", "comrade", "സഖാവ്"),
+
+        // ---- News
+        NEWS to t(W, "news", "breaking", "reporter", "headline", "headlines", "exclusive", "editorial", "correspondent", "bulletin",
+            "വാർത്ത", "വാർത്തകൾ", "ബ്രേക്കിംഗ്", "തത്സമയം", "റിപ്പോർട്ട്") +
+            t(0.6f, "ndtv", "asianet news", "manorama news", "mathrubhumi", "malayala manorama", "24 news", "reporter tv", "kairali news",
+                "mediaone", "media one", "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani",
+                "madhyamam", "bbc", "cnn", "reuters", "al jazeera", "aaj tak", "republic tv", "india today", "news18", "zee news",
+                "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി") +
+            t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking"),
+        "$NEWS.breaking" to t(S, "breaking", "ബ്രേക്കിംഗ്", "big breaking", "just in"),
+        "$NEWS.newspaper" to t(0.55f, "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam",
+            "malayala manorama", "mathrubhumi", "edition", "e paper", "epaper", "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി"),
+        "$NEWS.channel" to t(0.55f, "ndtv", "asianet news", "manorama news", "24 news", "reporter tv", "kairali news", "mediaone",
+            "aaj tak", "republic tv", "news18", "zee news", "live", "തത്സമയം"),
+
+        // ---- Memes & entertainment
+        MEMES to t(W, "lol", "lmao", "rofl", "meme", "memes", "troll", "trolls", "funny", "joke", "jokes", "comedy", "nobody",
+            "meanwhile", "reaction", "viral", "trending", "movie", "film", "trailer", "teaser", "box office", "ട്രോൾ", "സിനിമ", "തമാശ") +
+            t(S, "when you", "be like", "that moment when", "in theatres", "in cinemas", "now showing", "directed by", "releasing on",
+                "coming soon to theatres", "first look", "പ്രദർശനത്തിന്"),
+        "$MEMES.funny" to t(0.55f, "lol", "lmao", "rofl", "meme", "memes", "troll", "trolls", "funny", "ട്രോൾ") +
+            t(S, "when you", "be like", "that moment when"),
+        "$MEMES.jokes" to t(0.6f, "joke", "jokes", "തമാശ", "pj"),
+        "$MEMES.viral" to t(0.55f, "viral", "trending"),
+        "$MEMES.comedy_posters" to t(0.55f, "comedy", "stand up", "standup"),
+        "$MEMES.movie_posters" to t(W, "movie", "film", "trailer", "teaser", "box office", "starring", "സിനിമ") +
+            t(S, "in theatres", "in cinemas", "now showing", "directed by", "releasing on", "first look", "പ്രദർശനത്തിന്"),
+
+        // ---- Ads
+        ADS to t(W, "offer", "offers", "sale", "discount", "discounts", "deal", "deals", "coupon", "cashback", "buy", "shop", "order",
+            "hurry", "mrp", "launch", "new arrival", "new arrivals", "showroom", "best price", "lowest price", "free delivery",
+            "call now", "contact us", "book now", "ഓഫർ", "വിലക്കുറവ്", "ബന്ധപ്പെടുക", "സൗജന്യ", "ഡിസ്കൗണ്ട്") +
+            t(S, "% off", "buy now", "shop now", "order now", "limited offer", "limited period", "mega sale", "flat sale", "grand opening",
+                "re:\\b(?:flat|upto|up to)\\s*\\d{1,2}\\s*%", "re:\\b\\d{1,2}\\s*% off\\b"),
+        "$ADS.discounts" to t(0.55f, "discount", "discounts", "sale", "cashback", "coupon", "offer", "ഓഫർ", "വിലക്കുറവ്", "ഡിസ്കൗണ്ട്") +
+            t(S, "% off", "mega sale", "re:\\b(?:flat|upto|up to)\\s*\\d{1,2}\\s*%"),
+        "$ADS.shopping" to t(0.55f, "amazon", "flipkart", "meesho", "myntra", "ajio", "nykaa", "add to cart", "shop now", "buy now"),
+        "$ADS.business" to t(W, "services", "showroom", "clinic", "academy", "institute", "agency", "enquiry", "contact us", "call now",
+            "admission", "admissions", "ബന്ധപ്പെടുക") + t(S, "grand opening", "now open", "admissions open"),
+
+        // ---- Education
+        EDUCATION to t(W, "lesson", "chapter", "notes", "exam", "exams", "question", "questions", "answer", "answers", "syllabus",
+            "formula", "theorem", "definition", "diagram", "learn", "learning", "study", "tutorial", "explained", "fact", "facts",
+            "physics", "chemistry", "biology", "mathematics", "maths", "science", "geography", "psc", "neet", "jee", "upsc", "gk",
+            "പഠനം", "പാഠം", "ചോദ്യം", "ചോദ്യങ്ങൾ", "ഉത്തരം", "പരീക്ഷ", "ശാസ്ത്രം") +
+            t(S, "step 1", "how to", "did you know", "general knowledge", "important questions", "previous year", "kerala psc",
+                "psc question", "നിങ്ങൾക്കറിയാമോ"),
+        "$EDUCATION.infographics" to t(0.55f, "fact", "facts") + t(S, "did you know", "general knowledge", "നിങ്ങൾക്കറിയാമോ"),
+        "$EDUCATION.science" to t(0.55f, "physics", "chemistry", "biology", "science", "atom", "molecule", "cell", "formula", "theorem",
+            "diagram", "ശാസ്ത്രം"),
+        "$EDUCATION.materials" to t(0.55f, "chapter", "lesson", "syllabus", "module", "unit", "പാഠം") +
+            t(S, "important questions", "previous year", "question paper", "psc question"),
+        "$EDUCATION.notes" to t(0.6f, "notes", "note"),
+        "$EDUCATION.tutorials" to t(0.55f, "tutorial", "explained", "guide") + t(S, "step 1", "how to", "step by step"),
+
+        // ---- Religious
+        "$RELIGIOUS.hindu" to t(0.55f, "krishna", "shiva", "siva", "ganesh", "ganesha", "ganapathi", "vishnu", "lakshmi", "saraswati",
+            "durga", "ayyappa", "ayyappan", "sabarimala", "guruvayur", "guruvayurappan", "hanuman", "mahadev", "bhagavan", "bhagavathi",
+            "kshetram", "pooja", "puja", "namah", "ॐ", "ഭഗവാൻ", "ക്ഷേത്രം", "കൃഷ്ണ", "ശിവ", "ഗണപതി", "അയ്യപ്പ", "ശബരിമല",
+            "ഗുരുവായൂർ", "ദേവി", "ഭഗവതി", "പൂജ", "നമഃ") +
+            t(S, "om namah shivaya", "hare krishna", "jai shri ram", "jai sri ram", "swamiye saranam", "സ്വാമിയേ ശരണം"),
+        "$RELIGIOUS.christian" to t(0.55f, "jesus", "christ", "bible", "amen", "psalm", "psalms", "gospel", "saint", "easter", "pope",
+            "ഈശോ", "യേശു", "ക്രിസ്തു", "ബൈബിൾ", "കർത്താവ്", "മാതാവ്") +
+            t(S, "praise the lord", "holy spirit", "mother mary", "virgin mary", "good friday", "jesus loves you"),
+        "$RELIGIOUS.islamic" to t(0.55f, "allah", "inshallah", "mashallah", "subhanallah", "alhamdulillah", "quran", "prophet",
+            "masjid", "mosque", "hadith", "dua", "namaz", "salah", "jumma", "jummah", "അല്ലാഹു", "ഖുർആൻ", "മസ്ജിദ്", "നബി") +
+            t(S, "insha allah", "masha allah", "jumma mubarak", "assalamu alaikum"),
+        RELIGIOUS to t(W, "god", "lord", "prayer", "pray", "blessed", "blessings", "divine", "faith", "devotional", "spiritual",
+            "temple", "church", "ദൈവം", "പ്രാർത്ഥന", "അനുഗ്രഹം", "പള്ളി") + t(S, "god bless", "may god", "ദൈവം അനുഗ്രഹിക്കട്ടെ"),
+        "$RELIGIOUS.posters" to t(0.5f, "utsavam", "perunnal", "feast", "thirunal", "festival", "pooram", "ഉത്സവം", "പെരുന്നാൾ", "തിരുനാൾ", "പൂരം"),
+
+        // ---- Festivals
+        "$FESTIVALS.onam" to t(0.55f, "onam", "thiruvonam", "pookalam", "pookkalam", "onasadya", "maveli", "ഓണം", "തിരുവോണം",
+            "പൂക്കളം", "മാവേലി") + t(0.9f, "happy onam", "onashamsakal", "onam ashamsakal", "ഓണാശംസകൾ"),
+        "$FESTIVALS.vishu" to t(0.6f, "vishu", "vishukkani", "kani konna", "വിഷു", "വിഷുക്കണി") +
+            t(0.9f, "happy vishu", "vishu ashamsakal", "vishuashamsakal", "വിഷു ആശംസകൾ", "വിഷുആശംസകൾ"),
+        "$FESTIVALS.christmas" to t(0.6f, "christmas", "xmas", "santa claus", "ക്രിസ്മസ്", "ക്രിസ്തുമസ്") +
+            t(0.4f, "santa", "jingle") + t(0.9f, "merry christmas", "happy christmas", "ക്രിസ്മസ് ആശംസകൾ"),
+        "$FESTIVALS.eid" to t(0.55f, "eid", "bakrid", "ramadan", "ramzan", "ഈദ്", "റമദാൻ") +
+            t(0.85f, "eid mubarak", "ramadan kareem", "ramadan mubarak", "eid ul fitr", "eid al adha", "perunnal ashamsakal",
+                "ചെറിയ പെരുന്നാൾ", "ബലി പെരുന്നാൾ", "പെരുന്നാൾ ആശംസകൾ"),
+        "$FESTIVALS.diwali" to t(0.6f, "diwali", "deepavali", "deepawali", "ദീപാവലി") + t(0.9f, "happy diwali", "ദീപാവലി ആശംസകൾ"),
+        "$FESTIVALS.new_year" to t(0.5f, "new year", "പുതുവത്സര") +
+            t(0.9f, "happy new year", "പുതുവത്സരാശംസകൾ", "re:\\bhappy\\s+20\\d\\d\\b"),
+        "$FESTIVALS.birthday" to t(0.55f, "birthday", "bday", "hbd", "പിറന്നാൾ") +
+            t(0.9f, "happy birthday", "many happy returns", "ജന്മദിനാശംസകൾ", "പിറന്നാൾ ആശംസകൾ"),
+        "$FESTIVALS.anniversary" to t(0.55f, "anniversary", "വാർഷികം") +
+            t(0.9f, "happy anniversary", "wedding anniversary", "വിവാഹ വാർഷിക", "വാർഷികാശംസകൾ"),
+        FESTIVALS to t(0.3f, "wishes", "greetings", "celebrate", "celebration", "ആശംസകൾ"),
+
+        // ---- Finance
+        FINANCE to t(W, "stock", "stocks", "shares", "sensex", "nifty", "nse", "bse", "trading", "intraday", "portfolio", "sip",
+            "invest", "investment", "investing", "dividend", "ipo", "crypto", "bitcoin", "bank", "banking", "balance", "ifsc", "upi",
+            "transaction", "credited", "debited", "loan", "emi", "insurance", "gst", "zerodha", "groww", "upstox", "kite", "sbi",
+            "hdfc", "icici", "rbi", "ഓഹരി", "നിക്ഷേപം", "ബാങ്ക്", "വായ്പ", "പലിശ") +
+            t(S, "mutual fund", "mutual funds", "market risk", "account balance", "available balance", "nifty 50", "bank nifty",
+                "p&l", "order executed", "interest rate", "fixed deposit", "credit card", "income tax"),
+        "$FINANCE.trading" to t(0.55f, "zerodha", "groww", "upstox", "kite", "intraday", "positions", "holdings", "p&l", "f&o",
+            "options", "futures") + t(S, "order executed", "buy order", "sell order"),
+        "$FINANCE.stock_charts" to t(0.55f, "sensex", "nifty", "nse", "bse", "candlestick", "52w", "52 week") + t(S, "nifty 50", "bank nifty"),
+        "$FINANCE.banking" to t(0.55f, "ifsc", "upi", "credited", "debited", "neft", "imps", "rtgs", "ബാങ്ക്") +
+            t(S, "account balance", "available balance", "transaction successful", "payment successful"),
+        "$FINANCE.investment" to t(0.55f, "invest", "investment", "investing", "sip", "returns", "compounding", "wealth", "നിക്ഷേപം") +
+            t(S, "mutual fund", "mutual funds", "market risk"),
+        "$FINANCE.awareness" to t(0.55f, "fraud", "scam", "beware", "awareness", "cyber", "phishing", "തട്ടിപ്പ്") +
+            t(S, "never share otp", "do not share otp", "cyber fraud", "financial literacy"),
+
+        // ---- Technology
+        TECH to t(W, "android", "iphone", "ios", "smartphone", "laptop", "processor", "snapdragon", "mediatek", "software", "windows",
+            "linux", "macbook", "gadget", "gadgets", "technology", "coding", "programming", "python", "javascript", "developer",
+            "chatgpt", "openai", "ai", "robot", "robotics", "chip", "smartwatch", "ടെക്നോളജി", "സാങ്കേതിക") +
+            t(S, "artificial intelligence", "machine learning", "launched in india", "specifications", "tech news", "deep learning"),
+        "$TECH.phones" to t(0.55f, "iphone", "android", "smartphone", "galaxy", "pixel", "oneplus", "redmi", "xiaomi", "realme", "vivo",
+            "oppo", "motorola", "nothing phone"),
+        "$TECH.computers" to t(0.55f, "laptop", "macbook", "windows", "linux", "desktop", "pc", "monitor", "keyboard"),
+        "$TECH.ai" to t(0.6f, "chatgpt", "openai", "gemini", "claude", "copilot", "llm", "ai") +
+            t(S, "artificial intelligence", "machine learning", "deep learning", "generative ai"),
+        "$TECH.gadgets" to t(0.55f, "gadget", "gadgets", "smartwatch", "earbuds", "headphones", "drone", "powerbank", "power bank"),
+
+        // ---- Travel
+        TRAVEL to t(W, "tour", "tourism", "tourist", "holiday", "trip", "travel", "itinerary", "hotel", "resort", "homestay",
+            "destination", "explore", "munnar", "wayanad", "alleppey", "alappuzha", "kovalam", "varkala", "thekkady", "kumarakom",
+            "goa", "kashmir", "ooty", "kodaikanal", "manali", "മൂന്നാർ", "യാത്ര", "ടൂർ") +
+            t(S, "tour package", "holiday package", "honeymoon package", "per person", "re:\\b\\d\\s*n\\s*\\d\\s*d\\b"),
+        "$TRAVEL.posters" to t(0.55f, "package", "packages", "itinerary") +
+            t(S, "tour package", "holiday package", "honeymoon package", "per person", "re:\\b\\d\\s*n\\s*\\d\\s*d\\b"),
+        "$TRAVEL.maps" to t(0.5f, "directions", "route", "km", "navigation") + t(S, "google maps", "your location", "fastest route"),
+        "$TRAVEL.hotels" to t(0.55f, "hotel", "resort", "homestay", "check in", "check out", "booking", "suite"),
+        "$TRAVEL.beaches" to t(0.55f, "beach", "kovalam", "varkala", "cherai"),
+        "$TRAVEL.mountains" to t(0.55f, "hills", "hill station", "munnar", "ooty", "manali", "trek", "trekking"),
+        "$TRAVEL.historical" to t(0.55f, "fort", "palace", "heritage", "historical", "museum", "monument", "കോട്ട", "കൊട്ടാരം"),
+
+        // ---- Food
+        FOOD to t(W, "recipe", "recipes", "ingredients", "tbsp", "tsp", "teaspoon", "tablespoon", "cook", "cooking", "bake", "fry",
+            "menu", "restaurant", "biriyani", "biryani", "sadya", "payasam", "dosa", "idli", "porotta", "parotta", "curry", "meals",
+            "bakery", "cafe", "swiggy", "zomato", "ബിരിയാണി", "പാചകം", "പായസം") +
+            t(S, "how to make", "method of preparation", "preparation method", "തയ്യാറാക്കുന്ന വിധം", "ചേരുവകൾ", "menu card"),
+        "$FOOD.recipes" to t(0.6f, "recipe", "recipes", "ingredients", "tbsp", "tsp", "teaspoon", "tablespoon") +
+            t(S, "how to make", "തയ്യാറാക്കുന്ന വിധം", "ചേരുവകൾ"),
+        "$FOOD.menus" to t(0.55f, "menu", "starters", "main course", "desserts", "beverages") + t(S, "menu card"),
+        "$FOOD.cooking" to t(0.5f, "stir", "boil", "simmer", "saute", "marinate", "preheat") + t(S, "method of preparation", "preparation method", "പാചകം ചെയ്യുന്ന"),
+
+        // ---- Sports
+        SPORTS to t(W, "cricket", "ipl", "t20", "odi", "wicket", "wickets", "innings", "bcci", "football", "soccer", "fifa", "isl",
+            "goal", "goals", "match", "tournament", "league", "champions", "kabaddi", "badminton", "tennis", "hockey", "olympics",
+            "athletics", "stadium", "messi", "ronaldo", "kohli", "dhoni", "ക്രിക്കറ്റ്", "ഫുട്ബോൾ", "മത്സരം", "ടൂർണമെന്റ്") +
+            t(S, "kerala blasters", "playing xi", "man of the match", "player of the match", "match day", "matchday", "live score",
+                "premier league", "world cup", "re:\\bwon by \\d+ (?:runs|wickets)\\b"),
+        "$SPORTS.cricket" to t(0.6f, "cricket", "ipl", "t20", "odi", "wicket", "wickets", "innings", "bcci", "kohli", "dhoni", "ക്രിക്കറ്റ്") +
+            t(S, "playing xi", "re:\\bwon by \\d+ (?:runs|wickets)\\b"),
+        "$SPORTS.football" to t(0.6f, "football", "soccer", "fifa", "isl", "messi", "ronaldo", "ഫുട്ബോൾ") +
+            t(S, "kerala blasters", "premier league", "la liga", "champions league"),
+        "$SPORTS.players" to t(0.5f, "captain", "messi", "ronaldo", "kohli", "dhoni") + t(S, "man of the match", "player of the match"),
+        "$SPORTS.match_info" to t(0.5f, "vs", "venue", "kick off", "fixtures", "fixture") + t(S, "match day", "matchday", "live score"),
+
+        // ---- Documents
+        "$DOCUMENTS.certificates" to t(0.6f, "certificate", "certified", "സർട്ടിഫിക്കറ്റ്") +
+            t(0.9f, "this is to certify", "certificate of", "certify that"),
+        "$DOCUMENTS.tickets" to t(0.55f, "pnr", "e ticket", "eticket", "seat", "coach") + t(S, "boarding pass", "e-ticket"),
+
+        // ---- Social
+        SOCIAL to t(W, "followers", "following", "likes", "comments", "reels", "reel", "tagged", "repost") +
+            t(S, "forwarded many times", "liked by", "view all comments", "seen by"),
+        "$SOCIAL.whatsapp" to t(0.7f, "forwarded") + t(0.9f, "forwarded many times"),
+        "$SOCIAL.instagram" to t(0.6f, "instagram", "reels") + t(S, "liked by", "view all comments"),
+        "$SOCIAL.facebook" to t(0.6f, "facebook") + t(S, "like comment share"),
+    )
+
+    // Labels from ML Kit's general model that point to a category, with a weight.
+    private val LABELS: Map<String, Map<String, Float>> = mapOf(
+        "$MEMES.funny" to mapOf("comics" to .45f, "cartoon" to .4f, "meme" to .7f),
+        "$FESTIVALS.christmas" to mapOf("christmas" to .75f),
+        "$FESTIVALS.birthday" to mapOf("birthday" to .6f),
+        "$RELIGIOUS.hindu" to mapOf("temple" to .5f),
+        "$RELIGIOUS.christian" to mapOf("church" to .5f),
+        "$RELIGIOUS.islamic" to mapOf("mosque" to .6f),
+        "$TECH.phones" to mapOf("mobile phone" to .8f, "cell phone" to .8f),
+        "$TECH.computers" to mapOf("computer" to .75f, "laptop" to .8f, "keyboard" to .5f, "monitor" to .5f),
+        "$TECH.gadgets" to mapOf("gadget" to .8f, "headphones" to .6f, "camera" to .4f, "television" to .45f),
+        "$TRAVEL.beaches" to mapOf("beach" to .75f),
+        "$TRAVEL.mountains" to mapOf("mountain" to .7f, "glacier" to .6f, "hill" to .6f),
+        "$TRAVEL.historical" to mapOf("monument" to .75f, "castle" to .75f, "palace" to .75f, "ruins" to .8f, "statue" to .5f),
+        "$TRAVEL.destinations" to mapOf("landmark" to .75f, "skyscraper" to .5f, "tower" to .45f, "waterfall" to .55f, "lighthouse" to .6f),
+        "$TRAVEL.hotels" to mapOf("resort" to .7f, "hotel" to .7f, "swimming pool" to .45f, "pool" to .4f),
+        "$TRAVEL.maps" to mapOf("map" to .7f, "atlas" to .6f),
+        "$FOOD.menus" to mapOf("menu" to .7f),
+        "$SPORTS.cricket" to mapOf("cricket" to .7f),
+        "$SPORTS.football" to mapOf("football" to .65f, "soccer" to .65f),
+        SPORTS to mapOf("sports" to .5f, "stadium" to .55f, "racket" to .5f, "jersey" to .35f),
+        "$EDUCATION.notes" to mapOf("handwriting" to .45f, "notebook" to .45f),
+        NEWS to mapOf("newspaper" to .6f, "publication" to .3f),
+    )
+
+    private val NATURE_LABELS = setOf("sky", "cloud", "mountain", "flower", "sunset", "sea", "forest", "lake", "plant", "tree", "leaf", "beach", "waterfall", "river", "snow")
+    private val ART_LABELS = setOf("art", "painting", "illustration", "drawing", "comics", "cartoon", "poster", "pattern", "modern art", "visual arts")
+    private val ABSTRACT_LABELS = setOf("pattern", "space", "galaxy", "star", "fractal", "symmetry", "modern art")
+    private val PEOPLE_LABELS = setOf("selfie", "smile", "face", "hair", "beard", "moustache", "eyelash", "skin", "person", "bride", "baby", "child")
+    private val PHONE_RX = Regex("""(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b""")
+    private val EMAIL_RX = Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")
+    private val WEB_RX = Regex("""\bwww\.[\w-]+\.\w+""", RegexOption.IGNORE_CASE)
+
+    // ------------------------------------------------------------------ classification
+
+    private class Evidence {
+        val scores = HashMap<String, Float>()
+        val sources = HashMap<String, String>()
+        val reasons = LinkedHashMap<String, Float>()
+
+        fun add(key: String, w: Float, source: String = Source.RULES, reason: String? = null) {
+            if (w <= 0f) return
+            val prev = scores[key] ?: 0f
+            scores[key] = (1f - (1f - prev) * (1f - w.coerceIn(0f, 1f))).coerceAtMost(0.99f)
+            if (source != Source.RULES || key !in sources) sources[key] = source
+            if (reason != null && reasons.size < 12) reasons.merge(reason, w, ::maxOf)
+        }
+
+        operator fun get(key: String) = scores[key] ?: 0f
+    }
+
+    fun classify(p: Photo, origin: OriginResult = OriginResult.UNKNOWN, custom: List<CustomRule> = emptyList()): SmartResult {
+        val m = p.media
+        if (m.isVideo) return SmartResult(emptyList(), emptyList(), null, null)
+        val text = p.info?.text.orEmpty()
+        val norm = normalise(text)
+        val padded = " $norm "
+        val tokens = norm.split(' ').filter { it.isNotEmpty() }.toHashSet()
+        val labels = p.info?.labels.orEmpty().filter { it.second >= 0.5f }.associate { it.first.lowercase() to it.second }
+        val existing = p.categories.associate { it.category to it.confidence }
+        val letters = text.count { it.isLetter() }
+        val shot = existing[Category.SCREENSHOTS] ?: 0f
+        val isShot = shot >= 0.5f
+        val ev = Evidence()
+
+        // 1. words and phrases in the text
+        if (norm.isNotEmpty()) {
+            for ((key, terms) in TERMS) {
+                val seen = HashSet<String>()
+                for (term in terms) {
+                    if (term.norm in seen) continue
+                    val hit = when {
+                        term.regex != null -> term.regex.containsMatchIn(norm)
+                        term.single -> term.norm in tokens
+                        term.ascii -> padded.contains(" ${term.norm} ")
+                        else -> norm.contains(term.norm)
+                    }
+                    if (hit) { seen += term.norm; ev.add(key, term.weight, reason = "“${term.raw.removePrefix("re:")}”") }
+                }
+            }
+        }
+
+        // 2. on-device labels
+        for ((key, weights) in LABELS) for ((label, conf) in labels) weights[label]?.let { ev.add(key, conf * it, reason = "label: $label") }
+
+        // 3. what the existing organiser found (categories, documents, screenshots, folders)
+        val path = (m.relPath + "/" + m.bucket).lowercase()
+        existing[Category.FOOD]?.let { ev.add(FOOD, it * 0.95f, reason = "food photo") }
+        existing[Category.TRAVEL]?.let { ev.add(TRAVEL, it * 0.9f, reason = "travel photo") }
+        existing[Category.MEMES]?.let { ev.add(MEMES, it, reason = "meme-like") }
+        existing[Category.SOCIAL]?.let { ev.add(SOCIAL, it, reason = "social app folder") }
+        existing[Category.DOCUMENTS]?.let { ev.add(DOCUMENTS, it, reason = "document") }
+        existing[Category.RECEIPTS]?.let { ev.add("$DOCUMENTS.receipts", it, reason = "receipt") }
+        when (p.docType) {
+            DocType.RECEIPT -> ev.add("$DOCUMENTS.receipts", 0.85f)
+            DocType.INVOICE -> ev.add("$DOCUMENTS.invoices", 0.85f)
+            DocType.BILL -> ev.add("$DOCUMENTS.bills", 0.85f)
+            DocType.TICKET -> ev.add("$DOCUMENTS.tickets", 0.85f)
+            DocType.IDENTITY -> ev.add("$DOCUMENTS.identity", 0.8f)
+            DocType.GENERAL, null -> {}
+        }
+        if (isShot) when (p.screenshotType) {
+            ScreenshotType.PAYMENT -> ev.add("$FINANCE.banking", 0.65f, reason = "payment screenshot")
+            ScreenshotType.SHOPPING -> ev.add("$ADS.shopping", 0.6f, reason = "shopping screenshot")
+            ScreenshotType.SOCIAL -> ev.add("$SOCIAL.screenshots", 0.75f, reason = "social media screenshot")
+            ScreenshotType.TRAVEL -> ev.add("$TRAVEL.hotels", 0.5f)
+            else -> {}
+        }
+        if (path.contains("whatsapp")) {
+            if (path.contains(".statuses") || path.contains("status")) ev.add("$SOCIAL.status", 0.85f, reason = "WhatsApp status")
+            else ev.add("$SOCIAL.whatsapp", 0.85f, reason = "WhatsApp folder")
+        }
+        if (path.contains("instagram")) ev.add("$SOCIAL.instagram", 0.85f, reason = "Instagram folder")
+        if (path.contains("facebook") || path.contains("messenger")) ev.add("$SOCIAL.facebook", 0.85f, reason = "Facebook folder")
+
+        // Business cards: a phone number with an e-mail or website on a short, non-screenshot text.
+        if (!isShot && letters in 20..400 && PHONE_RX.containsMatchIn(text) && (EMAIL_RX.containsMatchIn(text) || WEB_RX.containsMatchIn(text))) {
+            ev.add("$DOCUMENTS.business_cards", if (labels.containsKey("business card")) 0.85f else 0.65f, reason = "phone + e-mail/web")
+        }
+
+        // 4. qualifiers that need two kinds of evidence
+        if (ev[POLITICS] >= SHOW_AT && ev[NEWS] >= 0.45f) ev.add("$POLITICS.news", minOf(ev[POLITICS], ev[NEWS] + 0.2f))
+        if (ev[POLITICS] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$POLITICS.ads", minOf(ev[POLITICS], ev[ADS] + 0.15f))
+        if (ev[POLITICS] >= SHOW_AT && !isShot && (text.contains('“') || text.contains('”') || text.contains('"'))) ev.add("$POLITICS.quotes", ev[POLITICS] * 0.8f)
+        if (ev["$POLITICS.campaign_posters"] > 0f && ev[POLITICS] < SHOW_AT) ev.scores.remove("$POLITICS.campaign_posters") // "symbol" alone isn't politics
+        if (ev[NEWS] >= SHOW_AT && isShot && ev["$NEWS.channel"] < 0.5f && ev["$NEWS.newspaper"] < 0.5f) ev.add("$NEWS.channel", 0.5f)
+        if (ev[NEWS] >= SHOW_AT && !isShot) ev.add("$NEWS.posters", ev[NEWS] * 0.8f)
+        if (ev[NEWS] >= SHOW_AT && Regex("""\d+(?:\.\d+)?\s*%""").findAll(text).count() >= 2) ev.add("$NEWS.infographics", 0.6f)
+        if (ev[MEMES] >= SHOW_AT && letters in 1..60) ev.add("$MEMES.reaction", 0.55f)
+        if (ev[ADS] >= SHOW_AT && (existing[Category.PRODUCTS] ?: 0f) >= 0.5f) ev.add("$ADS.product", minOf(ev[ADS], 0.8f))
+        if (ev[ADS] >= SHOW_AT && !isShot && m.width > 0 && m.width >= m.height * 1.8) ev.add("$ADS.banners", 0.7f)
+        if (ev[ADS] >= SHOW_AT && !isShot && ev.scores.keys.none { it.startsWith("$ADS.") }) ev.add("$ADS.creatives", ev[ADS] * 0.75f)
+        if (ev[EDUCATION] >= SHOW_AT && ev[TECH] >= 0.45f) ev.add("$EDUCATION.tech_explain", minOf(ev[EDUCATION], ev[TECH] + 0.2f))
+        if (ev[TECH] >= SHOW_AT && isShot) ev.add("$TECH.software", 0.65f)
+        if (ev[TECH] >= SHOW_AT && !isShot && letters > 80) ev.add("$TECH.infographics", 0.6f)
+        if (ev[FINANCE] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$FINANCE.business_ads", minOf(ev[FINANCE], ev[ADS] + 0.15f))
+        if (ev[FINANCE] >= SHOW_AT && isShot && ev["$FINANCE.trading"] >= 0.5f) ev.add("$FINANCE.trading", 0.6f)
+        if (ev[FOOD] >= SHOW_AT && letters < 30 && (existing[Category.FOOD] ?: 0f) >= 0.6f) ev.add("$FOOD.photos", existing.getValue(Category.FOOD))
+        if (ev[FOOD] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$FOOD.ads", minOf(ev[FOOD], ev[ADS] + 0.15f))
+        if (ev[SPORTS] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$SPORTS.ads", minOf(ev[SPORTS], ev[ADS] + 0.15f))
+        if (ev[TRAVEL] >= SHOW_AT && ev.scores.keys.none { it.startsWith("$TRAVEL.") } && labels.isNotEmpty()) ev.add("$TRAVEL.destinations", ev[TRAVEL] * 0.8f)
+        // Religious images: quotes and devotional pictures need a religion first.
+        val religion = maxOf(ev["$RELIGIOUS.hindu"], ev["$RELIGIOUS.christian"], ev["$RELIGIOUS.islamic"], ev[RELIGIOUS])
+        if (religion >= SHOW_AT) {
+            if (!isShot && letters in 20..400) ev.add("$RELIGIOUS.quotes", religion * 0.75f)
+            if (letters < 20) ev.add("$RELIGIOUS.devotional", religion * 0.85f)
+            if (ev["$RELIGIOUS.posters"] > 0f) ev.add("$RELIGIOUS.posters", 0.3f)
+        } else ev.scores.remove("$RELIGIOUS.posters") // "feast" alone isn't religious
+        // Arabic script on its own is a weak hint (it is also used for Urdu ads).
+
+        // 5. wallpapers: tall, nearly text-free, not a screenshot, document or camera photo
+        val tall = m.width > 0 && m.height >= m.width * 1.9f
+        val wallFolder = path.contains("wallpaper") || m.name.contains("wallpaper", ignoreCase = true)
+        val docLike = (existing[Category.DOCUMENTS] ?: 0f) >= 0.5f
+        if (!isShot && !docLike && letters < 15 && (wallFolder || (tall && origin.type != OriginType.CAMERA))) {
+            val base = if (wallFolder) 0.8f else 0.45f
+            ev.add("$WALLPAPERS.mobile", if (tall) base else base * 0.8f, reason = if (wallFolder) "wallpaper folder" else "phone-shaped, no text")
+            val nature = labels.keys.count { it in NATURE_LABELS }
+            val art = labels.keys.count { it in ART_LABELS }
+            val abstract = labels.keys.count { it in ABSTRACT_LABELS }
+            if (nature > 0) ev.add("$WALLPAPERS.nature", minOf(0.85f, base + 0.2f * nature))
+            if (abstract > 0) ev.add("$WALLPAPERS.abstract", minOf(0.85f, base + 0.25f * abstract))
+            else if (art > 0) ev.add("$WALLPAPERS.artistic", minOf(0.85f, base + 0.2f * art))
+        }
+
+        // 6. AI generated: from provenance only, never from looks
+        if (origin.isAi) {
+            val c = origin.confidence
+            ev.add(AI, c, Source.PROVENANCE, reason = origin.status.title)
+            val people = labels.keys.count { it in PEOPLE_LABELS } + if ((existing[Category.PEOPLE] ?: 0f) >= 0.6f) 1 else 0
+            val artish = labels.keys.any { it in ART_LABELS }
+            val square = m.width > 0 && kotlin.math.abs(m.width - m.height) <= m.width * 0.05f
+            val sub = when {
+                people > 0 && square && maxOf(m.width, m.height) <= 1024 -> "avatars"
+                ev[ADS] >= 0.45f -> "promotional"
+                artish && (labels.containsKey("illustration") || labels.containsKey("cartoon") || labels.containsKey("comics")) -> "illustrations"
+                artish -> "artwork"
+                people > 0 -> "portraits"
+                labels.keys.any { it in NATURE_LABELS } || (existing[Category.NATURE] ?: 0f) >= 0.6f -> "landscapes"
+                else -> "realistic"
+            }
+            ev.add("$AI.$sub", c * 0.9f, Source.PROVENANCE)
+        }
+
+        // 7. the user's own categories
+        for (rule in custom) {
+            for (kw in rule.keywords) {
+                val k = normalise(kw)
+                if (k.isEmpty()) continue
+                val hit = labels.containsKey(k) || when {
+                    k.any { it.code >= 128 } -> norm.contains(k)
+                    ' ' in k -> padded.contains(" $k ")
+                    else -> k in tokens
+                }
+                if (hit) ev.add(rule.key, 0.75f, Source.CUSTOM, reason = "“$kw”")
+            }
+        }
+
+        // 8. a subcategory makes its parent at least as likely
+        for ((key, score) in ev.scores.toList()) {
+            val parent = SmartCatalog.def(key)?.parentKey ?: continue
+            if (score > ev[parent]) {
+                ev.scores[parent] = score
+                ev.sources[parent] = ev.sources[key] ?: Source.RULES
+            }
+        }
+
+        val hits = ev.scores.filter { it.value >= KEEP_AT }
+            .map { SmartHit(it.key, it.value, ev.sources[it.key] ?: Source.RULES) }
+            .sortedByDescending { it.confidence }
+
+        val language = TextLanguage.detect(text).firstOrNull()
+        val bestSub = hits.filter { '.' in it.key && it.confidence >= SHOW_AT && !it.key.startsWith("custom") }.maxByOrNull { it.confidence }
+        val contentType = bestSub?.let { contentTypeOf(it.key, isShot) }
+        val tags = buildList {
+            contentType?.let { add(SmartTag(SmartTag.CONTENT_TYPE, it, bestSub.confidence)) }
+            TextLanguage.detect(text).forEach { add(SmartTag(SmartTag.LANGUAGE, it.code, 1f)) }
+            ev.reasons.forEach { (r, w) -> add(SmartTag(SmartTag.EVIDENCE, r.take(60), w)) }
+        }
+        return SmartResult(hits, tags, language, contentType)
+    }
+
+    /** A short "what is this" label, e.g. "Political poster". */
+    fun contentTypeOf(subKey: String, screenshot: Boolean): String {
+        val special = mapOf(
+            "$POLITICS.campaign_posters" to "Political poster", "$POLITICS.ads" to "Political advertisement",
+            "$POLITICS.news" to "Political news graphic", "$POLITICS.quotes" to "Political quotation",
+            "$NEWS.posters" to "News poster", "$MEMES.movie_posters" to "Movie poster", "$FOOD.recipes" to "Recipe poster",
+            "$TRAVEL.posters" to "Travel poster", "$RELIGIOUS.posters" to "Religious poster",
+        )
+        special[subKey]?.let { return it }
+        val name = SmartCatalog.def(subKey)?.name ?: return "Image"
+        val festival = subKey.startsWith("$FESTIVALS.")
+        return when {
+            festival && !subKey.endsWith("birthday") && !subKey.endsWith("anniversary") -> "$name greeting"
+            screenshot && !name.contains("screenshot", true) -> "$name (screenshot)"
+            else -> name
+        }
+    }
+
+    /** See [TextNorm.normalise]. */
+    fun normalise(s: String): String = TextNorm.normalise(s)
+}
+
+/** Text clean-up shared by the rules and their terms. Its own object so it is ready before the term tables are built. */
+object TextNorm {
+    /** Lower case, punctuation turned into single spaces; keeps letters of every script with their vowel signs, digits, % ₹ &. */
+    fun normalise(s: String): String {
+        val sb = StringBuilder(s.length)
+        var space = true
+        for (ch in java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFC)) {
+            // Joiners are dropped and atomic chillu letters spelt out, so old and new Malayalam encodings match.
+            if (ch == ZWNJ || ch == ZWJ) continue
+            val chillu = CHILLU[ch]
+            if (chillu != null) { sb.append(chillu); space = false; continue }
+            val keep = ch.isLetterOrDigit() || ch == '%' || ch == '₹' || ch == '&' ||
+                Character.getType(ch).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt() }
+            if (keep) { sb.append(ch); space = false }
+            else if (!space) { sb.append(' '); space = true }
+        }
+        return sb.toString().trim()
+    }
+
+    private const val ZWNJ = '\u200C'
+    private const val ZWJ = '\u200D'
+    private const val VIRAMA = "\u0D4D"
+    private val CHILLU: Map<Char, String> = mapOf(
+        '\u0D7A' to "\u0D23$VIRAMA", '\u0D7B' to "\u0D28$VIRAMA", '\u0D7C' to "\u0D30$VIRAMA",
+        '\u0D7D' to "\u0D32$VIRAMA", '\u0D7E' to "\u0D33$VIRAMA", '\u0D7F' to "\u0D15$VIRAMA",
+    )
+}

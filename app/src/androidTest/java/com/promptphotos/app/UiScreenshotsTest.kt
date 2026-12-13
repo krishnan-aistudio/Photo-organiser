@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
@@ -25,6 +26,7 @@ import androidx.test.rule.GrantPermissionRule
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.smartcat.SmartCategoryWorker
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,6 +59,7 @@ class UiScreenshotsTest {
         Prefs(ctx).onboarded = true
         media.createSet()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+        TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         Unit
     }
 
@@ -124,6 +127,26 @@ class UiScreenshotsTest {
             // The albums list is lazy: scroll the list itself until the section is composed.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
             shot("13_albums_documents")
+
+            // Smart Categories: grid, one category, the photo section and the management screen.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
+            rule.onNodeWithTag("smartCategoriesEntry").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("smartGrid").fetchSemanticsNodes().isNotEmpty() }
+            shot("14_smart_categories")
+            rule.onNodeWithTag("smartGrid").performScrollToNode(hasTestTag("cat_documents"))
+            rule.onNodeWithTag("cat_documents").performClick()
+            shot("15_smart_category_documents")
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            rule.onNodeWithTag("smartSection").performScrollTo()
+            shot("16_photo_smart_section")
+            rule.onNodeWithTag("editSmart").performClick()
+            shot("17_change_categories")
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+            androidx.test.espresso.Espresso.pressBack()
+            rule.onNodeWithTag("manageCategories").performClick()
+            shot("18_manage_categories")
         }
     }
 }

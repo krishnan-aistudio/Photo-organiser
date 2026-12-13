@@ -21,8 +21,8 @@ android {
         applicationId = "com.promptphotos.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 4
-        versionName = "2.1"
+        versionCode = 5
+        versionName = "2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
@@ -106,6 +106,8 @@ dependencies {
     // On-device photo understanding (free, offline)
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Camera / software / XMP tags for the Smart Categories provenance check
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     // Advertising and the consent form required in the EEA/UK
     implementation("com.google.android.gms:play-services-ads:23.6.0")

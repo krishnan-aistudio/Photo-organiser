@@ -7,6 +7,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.MediaCategoryEntity
 import com.promptphotos.app.data.db.Migrations
+import com.promptphotos.app.smartcat.data.ImageCategoryEntity
+import com.promptphotos.app.smartcat.data.ImageClassificationEntity
+import com.promptphotos.app.smartcat.data.ImageOriginAnalysisEntity
+import com.promptphotos.app.smartcat.data.ImageProcessingStateEntity
+import com.promptphotos.app.smartcat.data.ImageTagEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -87,6 +92,45 @@ class MigrationTest {
             db.categories().upsert(listOf(MediaCategoryEntity(row.uri, "pets", 0.9f, 0, 1)))
             assertEquals(listOf(row.uri), db.categories().urisIn("pets", 0.6f))
             assertEquals(1, db.categories().counts(0.6f).single().n)
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * Upgrading to version 3 (Smart Categories) keeps every earlier table and row — including a
+     * version-2 category the user set by hand — and the new tables work with their constraints.
+     */
+    @Test fun upgradeToVersion3KeepsDataAndAddsSmartCategoryTables() = runBlocking {
+        createVersion1()
+        // Bring it to version 2 with its own migration and add a manual category, as v2.1 would have.
+        SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            Migrations.STATEMENTS_1_2.forEach { raw.execSQL(it) }
+            raw.execSQL("INSERT INTO media_category VALUES ('content://media/external/images/media/1', 'pets', 1.0, 1, 5)")
+            raw.version = 2
+        }
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val uri = "content://media/external/images/media/1"
+            assertEquals("IMG_1.jpg", db.media().all().single().displayName)
+            assertEquals(1, db.categories().all().single { it.mediaUri == uri && it.categoryKey == "pets" }.source)
+            assertEquals(listOf(uri), db.albums().mediaOf(7))
+
+            val dao = db.smartCategories()
+            val catId = dao.insertCategory(ImageCategoryEntity(categoryKey = "festivals", name = "Festivals", description = "", icon = "Celebration", isSystemCategory = true, createdAt = 1))
+            // The key is unique: inserting it again is ignored.
+            assertEquals(-1L, dao.insertCategory(ImageCategoryEntity(categoryKey = "festivals", name = "Dup", description = "", icon = "", isSystemCategory = true, createdAt = 1)))
+            dao.putClassifications(listOf(ImageClassificationEntity(mediaId = uri, categoryId = catId, confidenceScore = 0.9f, classificationSource = "on_device_rules", modelVersion = "t", createdAt = 1)))
+            // One row per image and category: a second result replaces the first.
+            dao.putClassifications(listOf(ImageClassificationEntity(mediaId = uri, categoryId = catId, confidenceScore = 0.7f, classificationSource = "on_device_rules", modelVersion = "t", createdAt = 2)))
+            assertEquals(0.7f, dao.classifications().single().confidenceScore)
+            assertEquals(listOf(uri), dao.page(catId, 0.6f, 10, 0))
+            assertEquals(1, dao.counts(0.6f).single().n)
+            dao.putOrigins(listOf(ImageOriginAnalysisEntity(mediaId = uri, originType = "unknown", provenanceStatus = "unknown", confidenceScore = 0f, analysisVersion = 1, evidence = "", analysedAt = 1)))
+            dao.putTags(listOf(ImageTagEntity(mediaId = uri, kind = "language", tag = "ml", confidenceScore = 1f)))
+            dao.putStates(listOf(ImageProcessingStateEntity(uri, "s", "i", "r", 1, "DONE", 0, 1)))
+            assertEquals(1, dao.states().size)
+            assertEquals("ml", dao.summaryTags().single().tag)
         } finally {
             db.close()
         }

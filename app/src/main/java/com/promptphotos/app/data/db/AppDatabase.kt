@@ -11,6 +11,12 @@ import androidx.room.RoomDatabase
 import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.promptphotos.app.smartcat.data.ImageCategoryEntity
+import com.promptphotos.app.smartcat.data.ImageClassificationEntity
+import com.promptphotos.app.smartcat.data.ImageOriginAnalysisEntity
+import com.promptphotos.app.smartcat.data.ImageProcessingStateEntity
+import com.promptphotos.app.smartcat.data.ImageTagEntity
+import com.promptphotos.app.smartcat.data.SmartCategoryDao
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -201,8 +207,11 @@ interface HistoryDao {
         MediaItemEntity::class, AlbumEntity::class, AlbumMediaEntity::class,
         ScanHistoryEntity::class, CleanupEventEntity::class,
         MediaCategoryEntity::class, DocInfoEntity::class, ViewEntity::class, FavouriteEntity::class,
+        // version 3: Smart Categories
+        ImageCategoryEntity::class, ImageClassificationEntity::class, ImageTagEntity::class,
+        ImageOriginAnalysisEntity::class, ImageProcessingStateEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -212,6 +221,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun categories(): CategoryDao
     abstract fun docs(): DocInfoDao
     abstract fun activity(): ActivityDao
+    abstract fun smartCategories(): SmartCategoryDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
@@ -260,5 +270,43 @@ object Migrations {
         "CREATE TABLE IF NOT EXISTS `favourite` (`mediaUri` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`mediaUri`))",
     )
 
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /**
+     * Version 3: Smart Categories. Only adds new tables and indexes; no existing table or column
+     * is changed or removed. The categories themselves are seeded by the app on first use.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            STATEMENTS_2_3.forEach { db.execSQL(it) }
+        }
+    }
+
+    val STATEMENTS_2_3 = listOf(
+        "CREATE TABLE IF NOT EXISTS `image_category` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryKey` TEXT NOT NULL, " +
+            "`name` TEXT NOT NULL, `description` TEXT NOT NULL, `icon` TEXT NOT NULL, `parentCategoryId` INTEGER, " +
+            "`isSystemCategory` INTEGER NOT NULL, `isEnabled` INTEGER NOT NULL, `keywords` TEXT NOT NULL, `sortOrder` INTEGER NOT NULL, " +
+            "`createdAt` INTEGER NOT NULL)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_image_category_categoryKey` ON `image_category` (`categoryKey`)",
+        "CREATE INDEX IF NOT EXISTS `index_image_category_parentCategoryId` ON `image_category` (`parentCategoryId`)",
+        "CREATE TABLE IF NOT EXISTS `image_classification` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mediaId` TEXT NOT NULL, " +
+            "`categoryId` INTEGER NOT NULL, `confidenceScore` REAL NOT NULL, `classificationSource` TEXT NOT NULL, " +
+            "`modelVersion` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+            "FOREIGN KEY(`categoryId`) REFERENCES `image_category`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_image_classification_mediaId_categoryId` ON `image_classification` (`mediaId`, `categoryId`)",
+        "CREATE INDEX IF NOT EXISTS `index_image_classification_categoryId` ON `image_classification` (`categoryId`)",
+        "CREATE TABLE IF NOT EXISTS `image_tag` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mediaId` TEXT NOT NULL, " +
+            "`kind` TEXT NOT NULL, `tag` TEXT NOT NULL, `confidenceScore` REAL NOT NULL)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_image_tag_mediaId_kind_tag` ON `image_tag` (`mediaId`, `kind`, `tag`)",
+        "CREATE INDEX IF NOT EXISTS `index_image_tag_tag` ON `image_tag` (`tag`)",
+        "CREATE TABLE IF NOT EXISTS `image_origin_analysis` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mediaId` TEXT NOT NULL, " +
+            "`originType` TEXT NOT NULL, `provenanceStatus` TEXT NOT NULL, `confidenceScore` REAL NOT NULL, `analysisVersion` INTEGER NOT NULL, " +
+            "`evidence` TEXT NOT NULL, `generator` TEXT, `analysedAt` INTEGER NOT NULL)",
+        "CREATE UNIQUE INDEX IF NOT EXISTS `index_image_origin_analysis_mediaId` ON `image_origin_analysis` (`mediaId`)",
+        "CREATE INDEX IF NOT EXISTS `index_image_origin_analysis_provenanceStatus` ON `image_origin_analysis` (`provenanceStatus`)",
+        "CREATE TABLE IF NOT EXISTS `image_processing_state` (`mediaId` TEXT NOT NULL, `contentStamp` TEXT NOT NULL, " +
+            "`inputStamp` TEXT NOT NULL, `rulesStamp` TEXT NOT NULL, `originVersion` INTEGER NOT NULL, `status` TEXT NOT NULL, " +
+            "`attempts` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`mediaId`))",
+        "CREATE INDEX IF NOT EXISTS `index_image_processing_state_status` ON `image_processing_state` (`status`)",
+    )
+
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

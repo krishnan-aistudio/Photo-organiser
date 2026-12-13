@@ -117,6 +117,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 if (p.media.isFavorite) Text("Favourite in your gallery app", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             CategoriesSection(vm, p)
+            SmartCategorySection(vm, p)
             DocInfoSection(vm, p)
             val labels = p.info?.labels.orEmpty()
             if (labels.isNotEmpty()) {

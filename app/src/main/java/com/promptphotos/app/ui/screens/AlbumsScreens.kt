@@ -125,6 +125,7 @@ fun AlbumsTab(vm: AppViewModel) {
                     }
                 }
             }
+            item { SmartCategoriesEntryCard(vm) }
             item { SectionTitle("Smart Albums") }
             if (notScanned) {
                 item { Banner("Smart albums fill in as photos are analysed. Start a scan from Home or Clean.", Brand.Blue) }

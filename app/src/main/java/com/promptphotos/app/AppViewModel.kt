@@ -51,6 +51,8 @@ import com.promptphotos.app.organise.Organizer
 import com.promptphotos.app.organise.Planner
 import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.smartcat.SmartCategoryScheduler
+import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +89,11 @@ sealed interface Route {
     data object Insights : Route
     data object Organisation : Route
     data class EditDoc(val uri: String) : Route
+    // Smart Categories
+    data object SmartCategories : Route
+    data class SmartCategoryDetail(val key: String) : Route
+    data class SmartCategoryAssign(val uris: Set<String>) : Route
+    data object SmartCategoryManage : Route
 }
 
 /** Bottom navigation tabs. */
@@ -439,7 +446,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Privacy control: forgets labels, text, automatic categories and document details. Keeps copy fingerprints and your own edits. */
     fun clearDerived() {
         stopScan()
-        viewModelScope.launch(Dispatchers.IO) { lib.clearDerived(); refreshDevice() }
+        viewModelScope.launch(Dispatchers.IO) { lib.clearDerived(); clearSmartCategories(); refreshDevice() }
     }
 
     /** Sorts every photo into categories again with the current rules, then scans. */
@@ -513,7 +520,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Removes the app's own scan data. Your photos are not touched. */
     fun clearIndex() {
         stopScan()
-        viewModelScope.launch(Dispatchers.IO) { lib.clearScans(); refreshDevice() }
+        viewModelScope.launch(Dispatchers.IO) { lib.clearScans(); clearSmartCategories(); refreshDevice() }
+    }
+
+    /** Smart Categories are worked out from the same labels and text, so they are forgotten with them. Your own choices stay. */
+    private fun clearSmartCategories() {
+        SmartCategoryScheduler.stop(getApplication())
+        SmartCategoryStore.get(getApplication()).apply { ensureLoaded(); clearAuto() }
     }
 
     // ---------- scanning ----------
