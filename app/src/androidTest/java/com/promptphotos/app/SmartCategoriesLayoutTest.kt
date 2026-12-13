@@ -59,9 +59,10 @@ class SmartCategoriesLayoutTest {
         }
         // Built-in categories are seeded in the background; then "View all" shows every one of them.
         rule.waitUntil(20_000) { rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.TestTag, "photoSection_action")).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("photoSection_action").performClick()
+        // Both section headings are on screen before the grid is expanded.
         rule.onNodeWithTag("photoSection").assertExists()
         rule.onNodeWithTag("videoSection").assertExists()
+        rule.onNodeWithTag("photoSection_action").performClick()
 
         for ((w, expected) in listOf(320.dp to 2, 360.dp to 3, 411.dp to 3, 600.dp to 3)) {
             width = w
