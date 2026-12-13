@@ -1,0 +1,189 @@
+package com.promptphotos.app.smartcat
+
+/**
+ * One built-in Smart Category or subcategory. These are seeded into the `image_category`
+ * table by key, so adding a category later means adding a line here, not changing the
+ * database schema. Keys never change once released; names and descriptions may.
+ */
+data class CategoryDef(
+    val key: String,
+    val name: String,
+    val description: String,
+    /** Name of a Material icon, mapped to a vector in the UI. */
+    val icon: String,
+    val parentKey: String? = null,
+)
+
+/** The built-in categories. A photo can be in several. */
+object SmartCatalog {
+    const val POLITICS = "politics"
+    const val AI = "ai_generated"
+    const val NEWS = "news"
+    const val MEMES = "memes"
+    const val ADS = "ads"
+    const val EDUCATION = "education"
+    const val RELIGIOUS = "religious"
+    const val FESTIVALS = "festivals"
+    const val FINANCE = "finance"
+    const val TECH = "technology"
+    const val TRAVEL = "travel"
+    const val FOOD = "food"
+    const val SPORTS = "sports"
+    const val DOCUMENTS = "documents"
+    const val SOCIAL = "social"
+    const val WALLPAPERS = "wallpapers"
+    /** Analysed images that fit none of the categories with enough confidence. Worked out, never stored. */
+    const val UNCLASSIFIED = "unclassified"
+
+    private fun top(key: String, name: String, description: String, icon: String) = CategoryDef(key, name, description, icon)
+    private fun sub(parent: String, key: String, name: String, description: String = "") =
+        CategoryDef("$parent.$key", name, description, "", parent)
+
+    val TOP: List<CategoryDef> = listOf(
+        top(POLITICS, "Politics", "Election posters, party graphics, rallies, political quotes, government schemes and political news. Found from text and context; leaders' faces are not recognised.", "HowToVote"),
+        top(AI, "AI Generated", "Only images whose file says it was made or edited by an AI tool (C2PA, IPTC or generator metadata) or comes from a known AI app. Never decided from looks alone.", "AutoAwesome"),
+        top(NEWS, "News & Current Affairs", "News posters, breaking-news graphics, newspaper and news-channel screenshots, current-affairs infographics.", "Newspaper"),
+        top(MEMES, "Memes & Entertainment", "Memes, jokes, reaction images, viral images, comedy and movie posters.", "SentimentVerySatisfied"),
+        top(ADS, "Ads & Marketing", "Product ads, discount offers, promotional banners and shopping promotions.", "Campaign"),
+        top(EDUCATION, "Educational", "Infographics, diagrams, study notes, learning material and tutorials.", "School"),
+        top(RELIGIOUS, "Religious", "Devotional images, religious quotations and temple, church and mosque posters.", "Spa"),
+        top(FESTIVALS, "Festivals & Celebrations", "Onam, Vishu, Christmas, Eid, Diwali, New Year, birthday and anniversary wishes.", "Celebration"),
+        top(FINANCE, "Finance & Business", "Stock charts, trading and banking screenshots, investment and financial-awareness posters.", "ShowChart"),
+        top(TECH, "Technology", "Phones, computers, gadgets, software screenshots and technology infographics.", "Devices"),
+        top(TRAVEL, "Travel & Places", "Destinations, beaches, mountains, historical places, hotels, maps and travel posters.", "Flight"),
+        top(FOOD, "Food & Recipes", "Food photos, recipes, restaurant menus and food ads.", "Restaurant"),
+        top(SPORTS, "Sports", "Cricket, football, sports posters and match information.", "SportsCricket"),
+        top(DOCUMENTS, "Documents", "Receipts, invoices, bills, certificates, ID documents, business cards and tickets.", "Description"),
+        top(SOCIAL, "Social Media", "WhatsApp forwards, Instagram and Facebook posts, social screenshots and status images.", "Forum"),
+        top(WALLPAPERS, "Wallpapers", "Phone-shaped images with little or no text: nature, abstract and artistic backgrounds.", "Wallpaper"),
+    )
+
+    val SUBS: List<CategoryDef> = listOf(
+        sub(POLITICS, "leaders", "Political leaders"),
+        sub(POLITICS, "parties", "Political parties"),
+        sub(POLITICS, "campaign_posters", "Election campaign posters"),
+        sub(POLITICS, "ads", "Political advertisements"),
+        sub(POLITICS, "rallies", "Political rallies"),
+        sub(POLITICS, "quotes", "Political quotations"),
+        sub(POLITICS, "schemes", "Government schemes"),
+        sub(POLITICS, "news", "Political news graphics"),
+
+        sub(AI, "portraits", "AI portraits"),
+        sub(AI, "artwork", "AI artwork"),
+        sub(AI, "landscapes", "AI landscapes"),
+        sub(AI, "illustrations", "AI illustrations"),
+        sub(AI, "avatars", "AI avatars"),
+        sub(AI, "promotional", "AI promotional images"),
+        sub(AI, "realistic", "AI realistic images"),
+
+        sub(NEWS, "posters", "News posters"),
+        sub(NEWS, "breaking", "Breaking news"),
+        sub(NEWS, "newspaper", "Newspaper screenshots"),
+        sub(NEWS, "channel", "News channel screenshots"),
+        sub(NEWS, "infographics", "Current affairs infographics"),
+
+        sub(MEMES, "funny", "Funny memes"),
+        sub(MEMES, "jokes", "Jokes"),
+        sub(MEMES, "reaction", "Reaction images"),
+        sub(MEMES, "viral", "Viral images"),
+        sub(MEMES, "comedy_posters", "Comedy posters"),
+        sub(MEMES, "movie_posters", "Movie posters"),
+        sub(MEMES, "celebrity", "Celebrity images"),
+
+        sub(ADS, "product", "Product ads"),
+        sub(ADS, "discounts", "Discount offers"),
+        sub(ADS, "banners", "Promotional banners"),
+        sub(ADS, "business", "Business ads"),
+        sub(ADS, "creatives", "Marketing creatives"),
+        sub(ADS, "shopping", "Shopping promotions"),
+
+        sub(EDUCATION, "infographics", "Educational infographics"),
+        sub(EDUCATION, "science", "Science diagrams"),
+        sub(EDUCATION, "tech_explain", "Technology explanations"),
+        sub(EDUCATION, "materials", "Learning materials"),
+        sub(EDUCATION, "notes", "Study notes"),
+        sub(EDUCATION, "tutorials", "Tutorials"),
+
+        sub(RELIGIOUS, "hindu", "Hindu"),
+        sub(RELIGIOUS, "christian", "Christian"),
+        sub(RELIGIOUS, "islamic", "Islamic"),
+        sub(RELIGIOUS, "quotes", "Religious quotations"),
+        sub(RELIGIOUS, "posters", "Temple & church posters"),
+        sub(RELIGIOUS, "devotional", "Devotional images"),
+
+        sub(FESTIVALS, "onam", "Onam"),
+        sub(FESTIVALS, "vishu", "Vishu"),
+        sub(FESTIVALS, "christmas", "Christmas"),
+        sub(FESTIVALS, "eid", "Eid"),
+        sub(FESTIVALS, "diwali", "Diwali"),
+        sub(FESTIVALS, "new_year", "New Year"),
+        sub(FESTIVALS, "birthday", "Birthday wishes"),
+        sub(FESTIVALS, "anniversary", "Anniversary wishes"),
+
+        sub(FINANCE, "stock_charts", "Stock market charts"),
+        sub(FINANCE, "trading", "Trading screenshots"),
+        sub(FINANCE, "banking", "Banking screenshots"),
+        sub(FINANCE, "investment", "Investment infographics"),
+        sub(FINANCE, "business_ads", "Business ads"),
+        sub(FINANCE, "awareness", "Financial awareness"),
+
+        sub(TECH, "phones", "Mobile phones"),
+        sub(TECH, "computers", "Computers"),
+        sub(TECH, "software", "Software screenshots"),
+        sub(TECH, "ai", "AI technology"),
+        sub(TECH, "gadgets", "Gadgets"),
+        sub(TECH, "infographics", "Technology infographics"),
+
+        sub(TRAVEL, "destinations", "Tourist destinations"),
+        sub(TRAVEL, "posters", "Travel posters"),
+        sub(TRAVEL, "maps", "Maps"),
+        sub(TRAVEL, "hotels", "Hotels"),
+        sub(TRAVEL, "beaches", "Beaches"),
+        sub(TRAVEL, "mountains", "Mountains"),
+        sub(TRAVEL, "historical", "Historical places"),
+
+        sub(FOOD, "photos", "Food photos"),
+        sub(FOOD, "recipes", "Recipe posters"),
+        sub(FOOD, "menus", "Restaurant menus"),
+        sub(FOOD, "cooking", "Cooking instructions"),
+        sub(FOOD, "ads", "Food ads"),
+
+        sub(SPORTS, "cricket", "Cricket"),
+        sub(SPORTS, "football", "Football"),
+        sub(SPORTS, "players", "Sports players"),
+        sub(SPORTS, "ads", "Sports ads"),
+        sub(SPORTS, "match_info", "Match information"),
+
+        sub(DOCUMENTS, "receipts", "Receipts"),
+        sub(DOCUMENTS, "invoices", "Invoices"),
+        sub(DOCUMENTS, "certificates", "Certificates"),
+        sub(DOCUMENTS, "identity", "Identity documents"),
+        sub(DOCUMENTS, "business_cards", "Business cards"),
+        sub(DOCUMENTS, "tickets", "Tickets"),
+        sub(DOCUMENTS, "bills", "Bills"),
+
+        sub(SOCIAL, "whatsapp", "WhatsApp forwards"),
+        sub(SOCIAL, "instagram", "Instagram posts"),
+        sub(SOCIAL, "facebook", "Facebook posts"),
+        sub(SOCIAL, "screenshots", "Social media screenshots"),
+        sub(SOCIAL, "status", "Status images"),
+
+        sub(WALLPAPERS, "mobile", "Mobile wallpapers"),
+        sub(WALLPAPERS, "nature", "Nature wallpapers"),
+        sub(WALLPAPERS, "abstract", "Abstract wallpapers"),
+        sub(WALLPAPERS, "artistic", "Artistic backgrounds"),
+    )
+
+    val UNCLASSIFIED_DEF = CategoryDef(
+        UNCLASSIFIED, "Unclassified",
+        "Analysed images that no category fits with enough confidence. Assign them by hand, or leave them here.", "HelpOutline",
+    )
+
+    /** Everything to seed, parents before children. */
+    val ALL: List<CategoryDef> = TOP + UNCLASSIFIED_DEF + SUBS
+
+    private val byKey = ALL.associateBy { it.key }
+    fun def(key: String): CategoryDef? = byKey[key]
+    fun parentOf(key: String): String? = byKey[key]?.parentKey ?: key.substringBefore('.', "").ifEmpty { null }
+    fun subsOf(parentKey: String): List<CategoryDef> = SUBS.filter { it.parentKey == parentKey }
+}
