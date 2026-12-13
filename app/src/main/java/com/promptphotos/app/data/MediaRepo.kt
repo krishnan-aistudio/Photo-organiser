@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Read-only access to Android's media library (MediaStore): lists photos/videos, items in the recycle
+  bin, checks which files still exist, and groups items by folder. Never modifies anything.
+*/
+
 package com.promptphotos.app.data
 
 import android.content.ContentUris
@@ -14,9 +20,11 @@ import com.promptphotos.app.domain.MediaItem
  * so even 50,000 items are read without loading any image data.
  */
 object MediaRepo {
+    /** Content URIs of the image and video collections on shared storage. */
     private val IMAGES: Uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
     private val VIDEOS: Uri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
 
+    /** Columns read for each item. The order matters: the cursor is read by index below. */
     private val BASE_PROJECTION = arrayOf(
         MediaStore.MediaColumns._ID,
         MediaStore.MediaColumns.DISPLAY_NAME,
@@ -36,6 +44,7 @@ object MediaRepo {
     private val PROJECTION: Array<String> =
         if (Build.VERSION.SDK_INT >= 30) BASE_PROJECTION + MediaStore.MediaColumns.IS_FAVORITE else BASE_PROJECTION
 
+    /** Every photo (and optionally video) the app can see, newest first. */
     fun query(ctx: Context, includeVideos: Boolean): List<MediaItem> {
         val out = ArrayList<MediaItem>()
         queryCollection(ctx, IMAGES, out, null, null, null)
@@ -61,6 +70,7 @@ object MediaRepo {
      */
     fun stillPresent(ctx: Context, uris: Collection<String>): Set<String> {
         val present = HashSet<String>()
+        // Group URIs by collection (images/videos) and query their ids in chunks of 400 (SQLite limits).
         uris.groupBy { it.substringBeforeLast('/') }.forEach { (base, list) ->
             val baseUri = Uri.parse(base)
             list.mapNotNull { it.substringAfterLast('/').toLongOrNull() }.chunked(400).forEach { ids ->
@@ -73,6 +83,7 @@ object MediaRepo {
         return present
     }
 
+    /** Shared cursor loop: runs one query and converts each row into a MediaItem. */
     private fun queryCollection(
         ctx: Context, base: Uri, out: MutableList<MediaItem>, args: Bundle?, selection: String?, order: String?,
     ) {
@@ -83,6 +94,7 @@ object MediaRepo {
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
                     val modified = c.getLong(4)
+                    /** Some files have no "date taken"; fall back to the modified date (seconds -> milliseconds). */
                     var date = c.getLong(3)
                     if (date <= 0L) date = modified * 1000L
                     val rel = c.getString(9) ?: ""
@@ -90,6 +102,7 @@ object MediaRepo {
                         id = id,
                         uri = ContentUris.withAppendedId(base, id).toString(),
                         name = c.getString(1) ?: "",
+                        // Make sure folder paths always end with "/" so prefix matching works.
                         relPath = if (rel.isEmpty() || rel.endsWith("/")) rel else "$rel/",
                         bucket = c.getString(2) ?: "",
                         dateTaken = date,

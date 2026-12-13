@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/data/db/Entities.kt
+================================================================
+
+PURPOSE
+Defines the original database tables as Kotlin data classes (Room entities).
+
+TABLES
+media_item (scan results per file), media_category (category per file, automatic or manual),
+doc_info (document details and corrections), view_history (Recently Viewed), favourite,
+album and album_media (user albums; references only, files never move), scan_history,
+cleanup_event. No table ever stores a copy of a photo.
+
+USED BY
+AppDatabase.kt (DAOs), Library.kt, AppViewModel.kt.

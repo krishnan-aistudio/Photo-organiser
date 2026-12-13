@@ -1,3 +1,12 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for Smart Categories: catalog integrity, the classifier (including the Malayalam
+  AI-generated political poster example), uncertainty, multi-label results, festivals, Malayalam
+  encodings, news/politics, religion, finance, sports, social folders, business cards, wallpapers,
+  custom keywords, videos, manual-choice rules, script detection, 50,000-image timing, and the origin
+  analyser (OriginAnalyserTest).
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.IndexInfo
@@ -26,6 +35,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Tests for SmartCatalog, SmartClassifier, SmartMembership and TextLanguage. */
 class SmartCategoriesTest {
     private fun photo(
         text: String = "", labels: List<Pair<String, Float>> = emptyList(), path: String = "DCIM/Camera/", name: String = "IMG_1.jpg",
@@ -41,6 +51,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ catalog
 
+    // Test: Catalog has sixteen categories with unique keys and real parents.
     @Test fun catalogHasSixteenCategoriesWithUniqueKeysAndRealParents() {
         assertEquals(16, SmartCatalog.TOP.size)
         val keys = SmartCatalog.ALL.map { it.key }
@@ -52,6 +63,7 @@ class SmartCategoriesTest {
         assertTrue(SmartCatalog.TOP.all { it.icon.isNotBlank() })
     }
 
+    // Test: Every key the rules can produce is in the catalog.
     @Test fun everyKeyTheRulesCanProduceIsInTheCatalog() {
         val inputs = listOf(
             photo("Vote for LDF candidate. Vijayippikkuka! Election 2026 \"Kerala will win\" scheme pension rally news"),
@@ -76,6 +88,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ the example from the brief
 
+    // Test: Ai generated malayalam political poster gets all four facts.
     @Test fun aiGeneratedMalayalamPoliticalPosterGetsAllFourFacts() {
         val text = "ഈ തിരഞ്ഞെടുപ്പിൽ വോട്ട് ചെയ്യുക\nസ്ഥാനാർത്ഥിയെ വിജയിപ്പിക്കുക\nLDF"
         val r = SmartClassifier.classify(photo(text, listOf("Poster" to 0.8f)), confirmedAi)
@@ -91,23 +104,27 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ uncertainty
 
+    // Test: One weak word is not enough.
     @Test fun oneWeakWordIsNotEnough() {
         val r = SmartClassifier.classify(photo("party tonight at 8"))
         assertFalse(SmartCatalog.POLITICS in shown(r))
         assertNull(r.primary)
     }
 
+    // Test: Photo with nothing to go on is unclassified.
     @Test fun photoWithNothingToGoOnIsUnclassified() {
         val r = SmartClassifier.classify(photo("", listOf("Hand" to 0.7f)))
         assertTrue(shown(r).isEmpty())
     }
 
+    // Test: Ai category never comes from looks.
     @Test fun aiCategoryNeverComesFromLooks() {
         // An illustration-looking image with no provenance must not be called AI generated.
         val r = SmartClassifier.classify(photo("", listOf("Illustration" to 0.95f, "Art" to 0.9f, "Cartoon" to 0.9f)), OriginResult.UNKNOWN)
         assertFalse(r.hits.any { it.key.startsWith(SmartCatalog.AI) })
     }
 
+    // Test: An image can be in several categories.
     @Test fun anImageCanBeInSeveralCategories() {
         val r = SmartClassifier.classify(photo("Happy Onam! Mega sale 50% off on all sarees. Buy now at our showroom"))
         val cats = shown(r)
@@ -119,6 +136,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ categories
 
+    // Test: Festivals in english malayalam and romanised.
     @Test fun festivalsInEnglishMalayalamAndRomanised() {
         assertTrue("${SmartCatalog.FESTIVALS}.onam" in shown(SmartClassifier.classify(photo("എല്ലാവർക്കും ഓണാശംസകൾ"))))
         assertTrue("${SmartCatalog.FESTIVALS}.vishu" in shown(SmartClassifier.classify(photo("Vishu ashamsakal to all"))))
@@ -127,6 +145,7 @@ class SmartCategoriesTest {
         assertTrue("${SmartCatalog.FESTIVALS}.christmas" in shown(SmartClassifier.classify(photo("", listOf("Christmas" to 0.9f)))))
     }
 
+    // Test: Old and new malayalam encodings match.
     @Test fun oldAndNewMalayalamEncodingsMatch() {
         // "ആശംസകൾ" written with an atomic chillu vs. the older la + virama + ZWJ sequence.
         val atomic = "ഓണാശംസകൾ"
@@ -135,6 +154,7 @@ class SmartCategoriesTest {
         assertTrue("${SmartCatalog.FESTIVALS}.onam" in shown(SmartClassifier.classify(photo(old))))
     }
 
+    // Test: News and politics together make political news.
     @Test fun newsAndPoliticsTogetherMakePoliticalNews() {
         val r = SmartClassifier.classify(photo("BREAKING NEWS: Chief Minister announces new government scheme for farmers"))
         val cats = shown(r)
@@ -144,6 +164,7 @@ class SmartCategoriesTest {
         assertTrue("${SmartCatalog.POLITICS}.news" in cats)
     }
 
+    // Test: Religious subcategories.
     @Test fun religiousSubcategories() {
         assertTrue("${SmartCatalog.RELIGIOUS}.hindu" in shown(SmartClassifier.classify(photo("Om Namah Shivaya"))))
         assertTrue("${SmartCatalog.RELIGIOUS}.christian" in shown(SmartClassifier.classify(photo("Praise the Lord. Jesus loves you"))))
@@ -151,26 +172,31 @@ class SmartCategoriesTest {
         assertTrue(SmartCatalog.RELIGIOUS in shown(SmartClassifier.classify(photo("Swamiye Saranam Ayyappa"))))
     }
 
+    // Test: Finance trading and banking.
     @Test fun financeTradingAndBanking() {
         assertTrue("${SmartCatalog.FINANCE}.trading" in shown(SmartClassifier.classify(photo("Zerodha Kite positions P&L intraday"))))
         assertTrue("${SmartCatalog.FINANCE}.awareness" in shown(SmartClassifier.classify(photo("Beware of cyber fraud. Never share OTP with anyone"))))
     }
 
+    // Test: Sports cricket and football.
     @Test fun sportsCricketAndFootball() {
         assertTrue("${SmartCatalog.SPORTS}.cricket" in shown(SmartClassifier.classify(photo("India won by 6 wickets. Player of the match Kohli"))))
         assertTrue("${SmartCatalog.SPORTS}.football" in shown(SmartClassifier.classify(photo("Kerala Blasters match day"))))
     }
 
+    // Test: Whatsapp folder is social.
     @Test fun whatsappFolderIsSocial() {
         val r = SmartClassifier.classify(photo("good morning", path = "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/"))
         assertTrue("${SmartCatalog.SOCIAL}.whatsapp" in shown(r))
     }
 
+    // Test: Business card is adocument.
     @Test fun businessCardIsADocument() {
         val r = SmartClassifier.classify(photo("Anil Kumar\nSales Manager\n+91 98470 12345\nanil@example.com\nwww.example.com"))
         assertTrue("${SmartCatalog.DOCUMENTS}.business_cards" in shown(r))
     }
 
+    // Test: Wallpapers need no text and aphone shape.
     @Test fun wallpapersNeedNoTextAndAPhoneShape() {
         val wall = SmartClassifier.classify(photo("", listOf("Sky" to 0.9f, "Cloud" to 0.85f), w = 1080, h = 2400))
         assertTrue("${SmartCatalog.WALLPAPERS}.nature" in shown(wall))
@@ -181,6 +207,7 @@ class SmartCategoriesTest {
         assertTrue(shown(SmartClassifier.classify(photo("Happy Onam to all my friends", listOf("Sky" to 0.9f), w = 1080, h = 2400))).none { it.startsWith(SmartCatalog.WALLPAPERS) })
     }
 
+    // Test: Custom category keywords match.
     @Test fun customCategoryKeywordsMatch() {
         val rule = CustomRule("custom_7", listOf("Kathakali", "dog"))
         val r = SmartClassifier.classify(photo("Kathakali performance tonight"), custom = listOf(rule))
@@ -190,6 +217,7 @@ class SmartCategoriesTest {
         assertEquals(Source.CUSTOM, byLabel.hits.first { it.key == "custom_7" }.source)
     }
 
+    // Test: Videos are not classified.
     @Test fun videosAreNotClassified() {
         val m = MediaItem(2, "content://media/external/video/media/2", "v.mp4", "DCIM/Camera/", "Camera", 1L, "video/mp4", 1920, 1080, 1000)
         assertTrue(SmartClassifier.classify(Photo(m, IndexInfo(emptyList(), "Happy Onam", 1L))).hits.isEmpty())
@@ -197,6 +225,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ membership and manual choices
 
+    // Test: Manual choices win and removed never comes back.
     @Test fun manualChoicesWinAndRemovedNeverComesBack() {
         val stored = listOf(
             StoredHit(SmartCatalog.POLITICS, 0.9f, Source.RULES),
@@ -209,11 +238,13 @@ class SmartCategoriesTest {
         assertEquals(setOf(SmartCatalog.SPORTS), SmartMembership.effective(removed))
     }
 
+    // Test: Disabled categories are hidden.
     @Test fun disabledCategoriesAreHidden() {
         val stored = listOf(StoredHit("${SmartCatalog.FESTIVALS}.onam", 0.9f, Source.RULES), StoredHit(SmartCatalog.ADS, 0.9f, Source.RULES))
         assertEquals(setOf(SmartCatalog.ADS), SmartMembership.effective(stored) { it != SmartCatalog.FESTIVALS })
     }
 
+    // Test: Manual changes cover parents and subcategories.
     @Test fun manualChangesCoverParentsAndSubcategories() {
         val rows = SmartMembership.manualChanges(
             add = setOf("${SmartCatalog.FESTIVALS}.vishu"), remove = setOf(SmartCatalog.POLITICS),
@@ -227,6 +258,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ language
 
+    // Test: Language from script.
     @Test fun languageFromScript() {
         assertEquals(TextLanguage.MALAYALAM, TextLanguage.detect("ഓണാശംസകൾ Happy").first())
         assertEquals(TextLanguage.HINDI, TextLanguage.detect("शुभ दीपावली").first())
@@ -236,6 +268,7 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ 50,000 images
 
+    // Test: Fifty thousand images classify quickly.
     @Test fun fiftyThousandImagesClassifyQuickly() {
         val texts = listOf("", "Happy Onam", "BREAKING NEWS chief minister", "50% off mega sale buy now", "Zerodha positions", "good morning")
         val photos = (0 until 50_000).map { i ->
@@ -252,26 +285,31 @@ class SmartCategoriesTest {
     }
 }
 
+/** Tests for OriginAnalyser: AI is only ever decided from metadata, never from looks. */
 class OriginAnalyserTest {
     private fun analyse(p: ProvenanceSignals = ProvenanceSignals(), exif: ExifFacts = ExifFacts(), name: String = "IMG_1.jpg", folder: String = "DCIM/Camera/") =
         OriginAnalyser.analyse(p, exif, name, folder)
 
+    // Test: Iptc trained algorithmic media is confirmed.
     @Test fun iptcTrainedAlgorithmicMediaIsConfirmed() {
         val r = analyse(ProvenanceSignals(sourceTypes = setOf("trainedAlgorithmicMedia"), creatorTool = "Google Imagen"))
         assertEquals(ProvenanceStatus.CONFIRMED_AI, r.status)
         assertTrue(r.isAi)
     }
 
+    // Test: C2pa manifest says signature not verified.
     @Test fun c2paManifestSaysSignatureNotVerified() {
         val r = analyse(ProvenanceSignals(c2paManifest = true, sourceTypes = setOf("trainedAlgorithmicMedia"), claimGenerator = "ChatGPT"))
         assertEquals(ProvenanceStatus.CONFIRMED_AI, r.status)
         assertTrue(r.evidence.any { it.contains("not verified") })
     }
 
+    // Test: Generator settings are confirmed.
     @Test fun generatorSettingsAreConfirmed() {
         assertEquals(ProvenanceStatus.CONFIRMED_AI, analyse(ProvenanceSignals(embeddedGenerator = "Stable Diffusion")).status)
     }
 
+    // Test: Ai edit of areal photo is only possibly edited.
     @Test fun aiEditOfARealPhotoIsOnlyPossiblyEdited() {
         val r = analyse(ProvenanceSignals(sourceTypes = setOf("compositeWithTrainedAlgorithmicMedia")), ExifFacts(make = "Google", model = "Pixel 9"))
         assertEquals(ProvenanceStatus.POSSIBLY_EDITED, r.status)
@@ -279,17 +317,20 @@ class OriginAnalyserTest {
         assertFalse(r.isAi)
     }
 
+    // Test: Known tool in software is likely.
     @Test fun knownToolInSoftwareIsLikely() {
         assertEquals(ProvenanceStatus.LIKELY_AI, analyse(ProvenanceSignals(software = "Midjourney v6")).status)
         // …but a camera photo that passed through the same app is only "possibly edited".
         assertEquals(ProvenanceStatus.POSSIBLY_EDITED, analyse(ProvenanceSignals(software = "Adobe Firefly"), ExifFacts(make = "Canon", model = "EOS R6")).status)
     }
 
+    // Test: Ai file names are likely.
     @Test fun aiFileNamesAreLikely() {
         assertEquals(ProvenanceStatus.LIKELY_AI, analyse(name = "DALL·E 2024-05-01 10.22.31 - a cat.webp", folder = "Download/").status)
         assertEquals(ProvenanceStatus.LIKELY_AI, analyse(name = "Gemini_Generated_Image_abc123.jpeg", folder = "Download/").status)
     }
 
+    // Test: Normal camera photo is never ai.
     @Test fun normalCameraPhotoIsNeverAi() {
         val r = analyse(exif = ExifFacts(make = "samsung", model = "SM-S918B", software = "S918BXXU3BWK5", dateTimeOriginal = "2025:08:28 10:00:00"))
         assertEquals(ProvenanceStatus.UNKNOWN, r.status)
@@ -297,17 +338,20 @@ class OriginAnalyserTest {
         assertFalse(r.isAi)
     }
 
+    // Test: Editors are possibly edited.
     @Test fun editorsArePossiblyEdited() {
         assertEquals(ProvenanceStatus.POSSIBLY_EDITED, analyse(ProvenanceSignals(creatorTool = "Adobe Photoshop 25.0 (Windows)")).status)
         assertEquals(ProvenanceStatus.POSSIBLY_EDITED, analyse(exif = ExifFacts(software = "Snapseed 2.0")).status)
     }
 
+    // Test: Nothing known is unknown.
     @Test fun nothingKnownIsUnknown() {
         val r = analyse()
         assertEquals(ProvenanceStatus.UNKNOWN, r.status)
         assertEquals(0f, r.confidence)
     }
 
+    // Test: Words inside other words dont count.
     @Test fun wordsInsideOtherWordsDontCount() {
         // "imagenes" (Spanish folder) must not match "imagen"; "fluxus" must not match "flux".
         assertNull(OriginAnalyser.generatorIn("Mis imagenes"))

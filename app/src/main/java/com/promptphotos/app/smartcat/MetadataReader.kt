@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: reads an image's provenance metadata on the phone. It walks the file's metadata
+  blocks with ProvenanceParser and reads EXIF tags with AndroidX ExifInterface. Pixels are never read.
+*/
+
 package com.promptphotos.app.smartcat
 
 import android.content.Context
@@ -13,14 +19,19 @@ import java.io.BufferedInputStream
 object MetadataReader {
     /** Null if the file can't be opened (deleted, no access). */
     fun read(ctx: Context, m: MediaItem): Pair<ProvenanceSignals, ExifFacts>? {
+        /** The image's content URI. */
         val uri = Uri.parse(m.uri)
+        /** Opens files through Android's content resolver (works with scoped storage). */
         val resolver = ctx.contentResolver
+        /** 1) Walk the file's metadata blocks (buffered, at most 2 MB read). */
         val signals = try {
             resolver.openInputStream(uri)?.use { ProvenanceParser.parse(BufferedInputStream(it, 32 * 1024)) } ?: return null
         } catch (_: Exception) {
             return null
         }
+        /** 2) EXIF facts (camera make/model, software, comments). */
         var exif = ExifFacts()
+        /** Extra signals found through ExifInterface (HEIF XMP, settings in EXIF comments). */
         var extra = ProvenanceSignals()
         try {
             resolver.openFileDescriptor(uri, "r")?.use { pfd ->

@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/SmartCategoryStore.kt
+===========================================================================
+
+PURPOSE
+Data layer of Smart Categories.
+
+WHAT IT DOES
+- ensureLoaded(): seeds built-in categories by key (keeping the user's on/off choices) and loads
+  classifications, origins, summary tags and processing status into memory.
+- saveBatch(): saves one worker batch in a single transaction; automatic rows are replaced, rows
+  the user set are never overwritten.
+- setManual(): the user's add/remove choices (subcategories and parents handled).
+- createCustom / updateCustom / deleteCustom / setEnabled: category management (deleting a category
+  removes only its assignments, never photos).
+- forget(), resetForRescan(), clearAuto() (privacy).
+- customRules() / rulesStamp(): user keywords as classifier rules; changes trigger re-sorting.
+
+USED BY
+SmartCategoryWorker, SmartCategoriesModel, AppViewModel (privacy), tests.

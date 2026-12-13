@@ -1,0 +1,5 @@
+FILE: app/src/main/res/drawable/ic_launcher_background.xml
+==========================================================
+
+PURPOSE
+Vector drawable for the launcher icon background (blue gradient).

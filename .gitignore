@@ -1,6 +1,12 @@
+# Files Git should not track: build output, local machine settings and IDE files.
+
+# Gradle cache.
 .gradle/
+# Build output (APKs, generated code).
 build/
+# Local SDK path.
 local.properties
+# Android Studio settings.
 .idea/
 *.iml
 .DS_Store

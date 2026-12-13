@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Album screens: the Albums tab (prompt organiser card, Smart Categories card, smart albums, category
+  and document albums, your own albums), one album's photos, picking photos for an album, adding
+  photos to an album, and "Organise with a prompt" with its results.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
@@ -95,12 +102,14 @@ import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ Albums tab
 
+/** The Albums tab. */
 @Composable
 fun AlbumsTab(vm: AppViewModel) {
     var creating by remember { mutableStateOf(false) }
     val notScanned = vm.photos.isNotEmpty() && vm.photos.none { it.info != null }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar with a "New album" button.
         topBar = {
             TopAppBar(
                 title = { Text("Albums", fontWeight = FontWeight.Bold) },
@@ -126,6 +135,7 @@ fun AlbumsTab(vm: AppViewModel) {
                 }
             }
             item { SmartCategoriesEntryCard(vm) }
+            // Automatic albums kept up to date from the scan.
             item { SectionTitle("Smart Albums") }
             if (notScanned) {
                 item { Banner("Smart albums fill in as photos are analysed. Start a scan from Home or Clean.", Brand.Blue) }
@@ -143,6 +153,7 @@ fun AlbumsTab(vm: AppViewModel) {
                 )
             }
             item {
+                // Albums the user created.
                 SectionTitle("My Albums") {
                     IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album", tint = MaterialTheme.colorScheme.primary) }
                 }
@@ -170,6 +181,7 @@ fun AlbumsTab(vm: AppViewModel) {
                     }
                 }
             }
+            // Ad banner (only after consent).
             item { BannerAd() }
         }
     }
@@ -199,6 +211,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.smartGroup(vm: AppVie
     }
 }
 
+/** Album card: cover thumbnail, name, item count and total size. */
 @Composable
 fun AlbumTile(name: String, count: Int, cover: Photo?, modifier: Modifier, bytes: Long = 0L, onClick: () -> Unit) {
     AppCard(modifier, onClick = onClick, padding = 0.dp) {
@@ -219,9 +232,11 @@ fun AlbumTile(name: String, count: Int, cover: Photo?, modifier: Modifier, bytes
     }
 }
 
+/** Small dialog asking for an album name (create / rename). */
 @Composable
 fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
+    // Standard Material dialog.
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -239,6 +254,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
 
 // ------------------------------------------------------------------ Album detail
 
+/** Shows one album (smart or user) with sorting; user albums can add, remove, rename and delete. */
 @Composable
 fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
     val natural = (ref as? AlbumRef.Smart)?.let { SmartAlbums.byKey(it.key)?.naturalOrder } == true
@@ -265,6 +281,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title, sort menu, and for user albums: add, select, rename, delete.
         topBar = {
             BackTopBar(title, { vm.pop() }, subtitle = plural(items.size, "item") + " · " + formatBytes(items.sumOf { it.media.size })) {
                 Box {
@@ -288,6 +305,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                 }
             }
         },
+        // "Remove from album" bar while selecting (files are never deleted here).
         bottomBar = {
             if (user != null && selecting && picked.isNotEmpty()) {
                 Surface(shadowElevation = 8.dp) {
@@ -340,6 +358,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
         vm.renameAlbum(user.id, it)
     }
     if (confirmDelete && user != null) {
+        // Confirm deleting the album (photos stay).
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete album \"$title\"?") },
@@ -360,7 +379,9 @@ fun PickPhotosScreen(vm: AppViewModel, albumId: Long) {
     var picked by remember { mutableStateOf(setOf<String>()) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Shows how many photos are picked.
         topBar = { BackTopBar("Add photos", { vm.pop() }, subtitle = "${picked.size} selected") },
+        // "Add N photos" button.
         bottomBar = {
             if (picked.isNotEmpty()) {
                 Surface(shadowElevation = 8.dp) {
@@ -399,6 +420,7 @@ fun AddToAlbumScreen(vm: AppViewModel, uris: Set<String>) {
     var creating by remember { mutableStateOf(false) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Pick an existing album or create a new one.
         topBar = { BackTopBar("Add to album", { vm.pop() }, subtitle = plural(uris.size, "photo")) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -428,6 +450,7 @@ fun AddToAlbumScreen(vm: AppViewModel, uris: Set<String>) {
 
 // ------------------------------------------------------------------ Organise with a prompt
 
+/** Example prompts offered as chips. */
 private val PRESETS = listOf(
     "Group by trip or event",
     "Separate screenshots, documents and real photos",
@@ -437,10 +460,12 @@ private val PRESETS = listOf(
     "Show photos of my pets",
 )
 
+/** "Organise with a prompt": text box, presets, saved views and the resulting albums. */
 @Composable
 fun OrganiseScreen(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Shows how many items will be organised.
         topBar = { BackTopBar("Organise with a prompt", { vm.pop() }, subtitle = "${vm.photos.size} items · files never move") },
     ) { pad ->
         LazyColumn(
@@ -522,6 +547,7 @@ fun OrganiseScreen(vm: AppViewModel) {
     }
 }
 
+/** One result album: name, count, description and a strip of thumbnails. */
 @Composable
 private fun ResultAlbumCard(a: Album, onOpen: () -> Unit) {
     AppCard(Modifier.fillMaxWidth(), onClick = onOpen, padding = 14.dp) {
@@ -537,6 +563,7 @@ private fun ResultAlbumCard(a: Album, onOpen: () -> Unit) {
     }
 }
 
+/** All photos of one prompt result, with "Save as album". */
 @Composable
 fun OrganiseAlbumScreen(vm: AppViewModel, a: Album) {
     Scaffold(

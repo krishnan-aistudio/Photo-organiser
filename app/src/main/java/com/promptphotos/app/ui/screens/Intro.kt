@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  The first screens a new user sees: the animated splash, three onboarding pages with illustrations,
+  and the permission screen explaining what is read and why.
+*/
+
 package com.promptphotos.app.ui.screens
 
 import android.os.Build
@@ -62,12 +68,15 @@ import com.promptphotos.app.ui.theme.Brand
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The app's tagline. */
 const val TAGLINE = "Find, Clean, Organise Your Photos Easily"
 
 // ------------------------------------------------------------------ Splash
 
+/** Brand splash that fades in, waits briefly, then calls [onDone]. */
 @Composable
 fun SplashScreen(onDone: () -> Unit) {
+    /** Fade-in animation value. */
     val fade = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         fade.animateTo(1f, tween(450))
@@ -91,11 +100,14 @@ fun SplashScreen(onDone: () -> Unit) {
 
 // ------------------------------------------------------------------ Onboarding
 
+/** One onboarding page. */
 private data class Page(val title: String, val body: String, val art: @Composable () -> Unit)
 
+/** Three swipeable pages with Next / Skip / Get Started. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(onDone: () -> Unit) {
+    /** Page texts and illustrations. */
     val pages = listOf(
         Page(
             "Organise your photos effortlessly",
@@ -110,8 +122,11 @@ fun OnboardingScreen(onDone: () -> Unit) {
             "Smart albums group your photos into People, Food, Nature, Travel, Documents and more. Your files never move.",
         ) { SmartAlbumsArt() },
     )
+    /** Which page is shown. */
     val state = rememberPagerState { pages.size }
+    /** For animated page changes. */
     val scope = rememberCoroutineScope()
+    /** True on the last page. */
     val last = state.currentPage == pages.lastIndex
 
     Column(
@@ -164,6 +179,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
 }
 
 /** A stylised photo: gradient sky with a sun and hills. No real photos are used in onboarding. */
+/** A rounded, tilted gradient square standing in for a photo in the illustrations. */
 @Composable
 private fun FakePhoto(colors: List<Color>, size: Dp, angle: Float, modifier: Modifier = Modifier) {
     Box(
@@ -180,10 +196,12 @@ private fun FakePhoto(colors: List<Color>, size: Dp, angle: Float, modifier: Mod
     }
 }
 
+/** Gradient colours for the illustrations. */
 private val sunset = listOf(Color(0xFFFF9A5A), Color(0xFFFF5E7E), Color(0xFF7A4DFF))
 private val meadow = listOf(Color(0xFF8ED6FF), Color(0xFF8FE3A8))
 private val ocean = listOf(Color(0xFF6FC3FF), Color(0xFF1677F2))
 
+/** Illustration: a stack of photos. */
 @Composable
 private fun PhotoStackArt() {
     Box(contentAlignment = Alignment.Center) {
@@ -193,6 +211,7 @@ private fun PhotoStackArt() {
     }
 }
 
+/** Illustration: two identical photos with a "copy" badge. */
 @Composable
 private fun DuplicatesArt() {
     Box(contentAlignment = Alignment.Center) {
@@ -210,8 +229,10 @@ private fun DuplicatesArt() {
     }
 }
 
+/** Illustration: album tiles. */
 @Composable
 private fun SmartAlbumsArt() {
+    /** One labelled album tile. */
     @Composable
     fun tile(colors: List<Color>, label: String, angle: Float, modifier: Modifier) {
         Box(modifier.rotate(angle)) {
@@ -233,6 +254,7 @@ private fun SmartAlbumsArt() {
 
 // ------------------------------------------------------------------ Permission
 
+/** Explains why photo access is needed and asks for it; can be skipped. */
 @Composable
 fun PermissionScreen(access: AccessActions, onSkip: () -> Unit) {
     Column(
@@ -271,6 +293,7 @@ fun PermissionScreen(access: AccessActions, onSkip: () -> Unit) {
     }
 }
 
+/** One reason row with icon, title and text. */
 @Composable
 private fun Reason(icon: ImageVector, title: String, body: String) {
     Row(verticalAlignment = Alignment.Top) {

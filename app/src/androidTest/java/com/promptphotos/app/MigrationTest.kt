@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  On-device tests for database migrations: version 1 -> latest keeps scan results, albums and history,
+  and version 2 -> 3 keeps everything (including manual categories) and adds working Smart Categories
+  tables with their constraints.
+*/
+
 package com.promptphotos.app
 
 import android.database.sqlite.SQLiteDatabase
@@ -68,6 +75,7 @@ class MigrationTest {
         db.close()
     }
 
+    // Test: Version1 to2 keeps data and adds new tables.
     @Test fun version1To2KeepsDataAndAddsNewTables() = runBlocking {
         createVersion1()
         // Room validates the migrated schema against the version-2 entities and throws if anything differs.

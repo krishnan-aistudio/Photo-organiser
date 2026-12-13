@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/SearchScreen.kt
+=======================================================================
+
+PURPOSE
+The Search tab UI.
+
+CONTENTS
+SearchTab (search field, suggestions, recent searches, "Searching for ..." explanation, result grid),
+Filters (media/date/category chips) and SearchNote (honest note that this is keyword search).
+The logic is in domain/SmartSearch.kt and AppViewModel.searchLoop().
+
+USED BY
+AppRoot (Tabs.SEARCH).

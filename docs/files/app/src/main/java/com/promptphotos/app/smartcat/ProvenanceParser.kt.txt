@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/ProvenanceParser.kt
+=========================================================================
+
+PURPOSE
+Pure-Kotlin parser of file metadata for provenance.
+
+WHAT IT DOES
+Walks JPEG segments (APP1 XMP/EXIF, APP11 JUMBF/C2PA, comments) up to the image data, PNG chunks
+(tEXt, zTXt, iTXt, caBX) up to IDAT, and WebP chunks (XMP, C2PA), never reading pixels and never
+more than 2 MB. From the collected text it extracts IPTC digital source types, the XMP creator tool,
+edit history, the C2PA claim generator (CBOR-aware) and generator settings (Stable Diffusion,
+ComfyUI, NovelAI, InvokeAI). Truncated or unusual files simply yield fewer signals.
+
+USED BY
+MetadataReader, unit tests (ProvenanceParserTest).

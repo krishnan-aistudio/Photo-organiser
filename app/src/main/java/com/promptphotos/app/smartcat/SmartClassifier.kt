@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: the multi-label classifier. Pure Kotlin rules over what the existing scan found
+  (labels, OCR text, categories, document/screenshot type, folder) plus the image's origin. Words in
+  English, Malayalam script and romanised Malayalam; weighted evidence combined as 1 - product(1 - w).
+*/
+
 package com.promptphotos.app.smartcat
 
 import com.promptphotos.app.domain.Category
@@ -29,28 +36,40 @@ object Source {
     const val PROVENANCE = "provenance_metadata"
     /** Keywords of a category the user created. */
     const val CUSTOM = "custom_keywords"
+    /** Added by the user. */
     const val MANUAL = "manual"
     /** The user removed an automatic category; scans must not add it back. */
     const val REMOVED = "manual_removed"
 
+    /** True for automatic sources (replaced on each run); false for the user's choices. */
     fun isAuto(s: String) = s == RULES || s == PROVENANCE || s == CUSTOM
 }
 
+/** One category of one image, with confidence and source. */
 data class SmartHit(val key: String, val confidence: Float, val source: String = Source.RULES)
 
 /** Extra facts kept per image. Kinds: content type, language, the words or labels that matched. */
 data class SmartTag(val kind: String, val value: String, val confidence: Float) {
+    /** Tag kinds. */
     companion object {
+        /** A short "what is this" label. */
         const val CONTENT_TYPE = "content_type"
+        /** A text script (language code). */
         const val LANGUAGE = "language"
+        /** A word or label that matched. */
         const val EVIDENCE = "evidence"
     }
 }
 
+/** The full result for one image. */
 data class SmartResult(
+    /** Categories (stored at or above KEEP_AT). */
     val hits: List<SmartHit>,
+    /** Content type, languages and evidence. */
     val tags: List<SmartTag>,
+    /** Main script of the text. */
     val language: TextLanguage?,
+    /** Short "what is this" label. */
     val contentType: String?,
 ) {
     /** The best top-level category, if any is confident enough to show. */
@@ -72,6 +91,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
     const val VERSION = 1
+    /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
     /** Shown in categories at or above this. */
@@ -81,19 +101,28 @@ object SmartClassifier {
     /** Weaker results are stored (so a future threshold change needs no rescan) but never shown. */
     const val KEEP_AT = 0.4f
 
+    /** Weight of one ordinary word. */
     private const val W = 0.45f // one ordinary word
+    /** Weight of a strong phrase. */
     private const val S = 0.8f // a strong phrase
 
     // ------------------------------------------------------------------ term tables
 
+    /** A word, phrase or regular expression ("re:" prefix) with its weight. */
     private class Term(val raw: String, val weight: Float) {
+        /** Normalised form used for matching. */
         val norm = normalise(raw)
+        /** True for regular-expression terms. */
         val isRegex = raw.startsWith("re:")
+        /** Compiled regular expression. */
         val regex = if (isRegex) Regex(raw.removePrefix("re:")) else null
+        /** Pure ASCII terms can use token/phrase matching. */
         val ascii = !isRegex && norm.all { it.code < 128 }
+        /** Single ASCII words are looked up in a set (fast). */
         val single = ascii && ' ' !in norm
     }
 
+    /** Builds terms with one weight. */
     private fun t(weight: Float, vararg words: String) = words.map { Term(it, weight) }
 
     /** Terms by category key. Subcategory keys are "parent.sub". */
@@ -308,21 +337,33 @@ object SmartClassifier {
         NEWS to mapOf("newspaper" to .6f, "publication" to .3f),
     )
 
+    /** ML Kit labels that suggest nature. */
     private val NATURE_LABELS = setOf("sky", "cloud", "mountain", "flower", "sunset", "sea", "forest", "lake", "plant", "tree", "leaf", "beach", "waterfall", "river", "snow")
+    /** Labels that suggest art or illustration. */
     private val ART_LABELS = setOf("art", "painting", "illustration", "drawing", "comics", "cartoon", "poster", "pattern", "modern art", "visual arts")
+    /** Labels that suggest abstract images. */
     private val ABSTRACT_LABELS = setOf("pattern", "space", "galaxy", "star", "fractal", "symmetry", "modern art")
+    /** Labels that suggest people. */
     private val PEOPLE_LABELS = setOf("selfie", "smile", "face", "hair", "beard", "moustache", "eyelash", "skin", "person", "bride", "baby", "child")
+    /** Indian mobile numbers. */
     private val PHONE_RX = Regex("""(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b""")
+    /** E-mail addresses. */
     private val EMAIL_RX = Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")
+    /** Websites. */
     private val WEB_RX = Regex("""\bwww\.[\w-]+\.\w+""", RegexOption.IGNORE_CASE)
 
     // ------------------------------------------------------------------ classification
 
+    /** Evidence collected for one image. */
     private class Evidence {
+        /** Confidence per category key. */
         val scores = HashMap<String, Float>()
+        /** Which source decided each key. */
         val sources = HashMap<String, String>()
+        /** Words/labels that matched (for "Why these categories?"). */
         val reasons = LinkedHashMap<String, Float>()
 
+        /** Adds evidence: 1 - (1 - old) * (1 - w), capped at 0.99. */
         fun add(key: String, w: Float, source: String = Source.RULES, reason: String? = null) {
             if (w <= 0f) return
             val prev = scores[key] ?: 0f
@@ -331,21 +372,34 @@ object SmartClassifier {
             if (reason != null && reasons.size < 12) reasons.merge(reason, w, ::maxOf)
         }
 
+        /** Current confidence of a key (0 if none). */
         operator fun get(key: String) = scores[key] ?: 0f
     }
 
+    /** Classifies one image. Videos are not classified. */
     fun classify(p: Photo, origin: OriginResult = OriginResult.UNKNOWN, custom: List<CustomRule> = emptyList()): SmartResult {
+        /** The MediaStore item. */
         val m = p.media
         if (m.isVideo) return SmartResult(emptyList(), emptyList(), null, null)
+        /** OCR text. */
         val text = p.info?.text.orEmpty()
+        /** Normalised text. */
         val norm = normalise(text)
+        /** Padded so phrase checks work at the ends. */
         val padded = " $norm "
+        /** Words of the text as a set. */
         val tokens = norm.split(' ').filter { it.isNotEmpty() }.toHashSet()
+        /** Labels with at least 50% confidence. */
         val labels = p.info?.labels.orEmpty().filter { it.second >= 0.5f }.associate { it.first.lowercase() to it.second }
+        /** Categories found by the existing organiser. */
         val existing = p.categories.associate { it.category to it.confidence }
+        /** Number of letters (text-heavy or not). */
         val letters = text.count { it.isLetter() }
+        /** Screenshot confidence. */
         val shot = existing[Category.SCREENSHOTS] ?: 0f
+        /** Treated as a screenshot at 50% or more. */
         val isShot = shot >= 0.5f
+        /** Evidence collector. */
         val ev = Evidence()
 
         // 1. words and phrases in the text
@@ -435,7 +489,9 @@ object SmartClassifier {
 
         // 5. wallpapers: tall, nearly text-free, not a screenshot, document or camera photo
         val tall = m.width > 0 && m.height >= m.width * 1.9f
+        /** In a wallpaper folder or named "wallpaper". */
         val wallFolder = path.contains("wallpaper") || m.name.contains("wallpaper", ignoreCase = true)
+        /** Looks like a document. */
         val docLike = (existing[Category.DOCUMENTS] ?: 0f) >= 0.5f
         if (!isShot && !docLike && letters < 15 && (wallFolder || (tall && origin.type != OriginType.CAMERA))) {
             val base = if (wallFolder) 0.8f else 0.45f
@@ -490,13 +546,18 @@ object SmartClassifier {
             }
         }
 
+        /** Keep results at or above KEEP_AT, best first. */
         val hits = ev.scores.filter { it.value >= KEEP_AT }
             .map { SmartHit(it.key, it.value, ev.sources[it.key] ?: Source.RULES) }
             .sortedByDescending { it.confidence }
 
+        /** Main script of the text. */
         val language = TextLanguage.detect(text).firstOrNull()
+        /** The most confident subcategory decides the content type. */
         val bestSub = hits.filter { '.' in it.key && it.confidence >= SHOW_AT && !it.key.startsWith("custom") }.maxByOrNull { it.confidence }
+        /** Content type text. */
         val contentType = bestSub?.let { contentTypeOf(it.key, isShot) }
+        /** Tags saved with the result. */
         val tags = buildList {
             contentType?.let { add(SmartTag(SmartTag.CONTENT_TYPE, it, bestSub.confidence)) }
             TextLanguage.detect(text).forEach { add(SmartTag(SmartTag.LANGUAGE, it.code, 1f)) }
@@ -507,6 +568,7 @@ object SmartClassifier {
 
     /** A short "what is this" label, e.g. "Political poster". */
     fun contentTypeOf(subKey: String, screenshot: Boolean): String {
+        /** Content types with a better wording than the subcategory name. */
         val special = mapOf(
             "$POLITICS.campaign_posters" to "Political poster", "$POLITICS.ads" to "Political advertisement",
             "$POLITICS.news" to "Political news graphic", "$POLITICS.quotes" to "Political quotation",
@@ -514,7 +576,9 @@ object SmartClassifier {
             "$TRAVEL.posters" to "Travel poster", "$RELIGIOUS.posters" to "Religious poster",
         )
         special[subKey]?.let { return it }
+        /** Default: the subcategory's name. */
         val name = SmartCatalog.def(subKey)?.name ?: return "Image"
+        /** Festival subcategories become "... greeting". */
         val festival = subKey.startsWith("$FESTIVALS.")
         return when {
             festival && !subKey.endsWith("birthday") && !subKey.endsWith("anniversary") -> "$name greeting"
@@ -531,7 +595,9 @@ object SmartClassifier {
 object TextNorm {
     /** Lower case, punctuation turned into single spaces; keeps letters of every script with their vowel signs, digits, % ₹ &. */
     fun normalise(s: String): String {
+        /** Output. */
         val sb = StringBuilder(s.length)
+        /** True after a space (collapses runs of punctuation). */
         var space = true
         for (ch in java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFC)) {
             // Joiners are dropped and atomic chillu letters spelt out, so old and new Malayalam encodings match.
@@ -546,9 +612,13 @@ object TextNorm {
         return sb.toString().trim()
     }
 
+    /** Zero-width non-joiner. */
     private const val ZWNJ = '\u200C'
+    /** Zero-width joiner. */
     private const val ZWJ = '\u200D'
+    /** Malayalam virama (vowel killer). */
     private const val VIRAMA = "\u0D4D"
+    /** Atomic chillu letters spelt out as consonant + virama. */
     private val CHILLU: Map<Char, String> = mapOf(
         '\u0D7A' to "\u0D23$VIRAMA", '\u0D7B' to "\u0D28$VIRAMA", '\u0D7C' to "\u0D30$VIRAMA",
         '\u0D7D' to "\u0D32$VIRAMA", '\u0D7E' to "\u0D33$VIRAMA", '\u0D7F' to "\u0D15$VIRAMA",

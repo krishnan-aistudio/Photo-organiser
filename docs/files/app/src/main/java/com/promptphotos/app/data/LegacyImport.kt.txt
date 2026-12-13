@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/data/LegacyImport.kt
+=================================================================
+
+PURPOSE
+Upgrade helper for people coming from app version 1.x, which stored results in two JSON files
+(index.json and sha.json) instead of a database.
+
+WHAT IT DOES
+On the first start of version 2.x (when the database is empty) it reads those files, turns them
+into MediaItemEntity rows, the Library writes them into Room, and the JSON files are deleted.
+v1 copy hashes were keyed only by size, so they carry a special "legacy" stamp until re-checked.
+
+USED BY
+Library.ensureLoaded().

@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  All advertising (AdMob) and the consent form (Google UMP), kept away from the app's logic.
+  Ad ids and the on/off switch come from build.gradle.kts. Banners appear only on Home, Albums and
+  Insights, never on clean-up, deletion or photo screens.
+*/
+
 package com.promptphotos.app.ads
 
 import android.app.Activity
@@ -32,6 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * clean-up review, deletion or photo preview screens; no ad ever blocks a feature.
  */
 object Ads {
+    /** Makes sure the SDK is initialised only once. */
     private val started = AtomicBoolean(false)
     /** True once consent allows ads and the SDK is ready. Banners stay hidden until then. */
     val ready = mutableStateOf(false)
@@ -41,7 +49,9 @@ object Ads {
     /** Asks for consent where the law requires it (EEA/UK), then starts the ad SDK. */
     fun start(activity: Activity) {
         if (!BuildConfig.ADS_ENABLED) return
+        /** Consent status for this device. */
         val info = UserMessagingPlatform.getConsentInformation(activity)
+        // Refresh consent info, then show the consent form if the law requires it.
         info.requestConsentInfoUpdate(
             activity,
             ConsentRequestParameters.Builder().build(),
@@ -56,12 +66,14 @@ object Ads {
         if (info.canRequestAds()) initSdk(activity)
     }
 
+    /** Called when consent is known: remember whether a privacy entry point is needed, then start ads if allowed. */
     private fun afterConsent(activity: Activity, info: ConsentInformation) {
         privacyOptionsRequired.value =
             info.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
         if (info.canRequestAds()) initSdk(activity)
     }
 
+    /** Initialises the Mobile Ads SDK once; banners appear when it is ready. */
     private fun initSdk(activity: Activity) {
         if (!started.compareAndSet(false, true)) return
         MobileAds.initialize(activity.applicationContext) { ready.value = true }
@@ -76,15 +88,19 @@ object Ads {
 /** A clearly labelled banner. Shows nothing until ads are allowed and ready. */
 @Composable
 fun BannerAd(modifier: Modifier = Modifier) {
+    // Ads switched off at build time: nothing to show.
     if (!BuildConfig.ADS_ENABLED) return
+    /** Re-composes when the SDK becomes ready. */
     val ready by Ads.ready
     if (!ready) return
+    /** Banner width = screen width minus the screen's side padding. */
     val widthDp = LocalConfiguration.current.screenWidthDp - 32
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             "Advertisement", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 2.dp),
         )
+        // The AdMob view hosted inside Compose.
         AndroidView(
             modifier = Modifier.fillMaxWidth(),
             factory = { ctx ->
@@ -94,6 +110,7 @@ fun BannerAd(modifier: Modifier = Modifier) {
                     loadAd(AdRequest.Builder().build())
                 }
             },
+            // Free the ad view when it leaves the screen.
             onRelease = { it.destroy() },
         )
     }

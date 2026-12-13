@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/MetadataReader.kt
+=======================================================================
+
+PURPOSE
+Android-side reader of an image's provenance metadata for Smart Categories.
+
+WHAT IT DOES
+Opens the image through the content resolver, walks its metadata blocks with ProvenanceParser
+(XMP, C2PA, PNG text, at most 2 MB read, pixels skipped), reads EXIF tags with AndroidX
+ExifInterface (make, model, software, date, description, comment, artist), gets XMP for formats
+the parser doesn't walk (e.g. HEIF), and detects generator settings written into EXIF comments.
+Returns null if the file can't be opened. Nothing is sent anywhere.
+
+USED BY
+SmartCategoryWorker.

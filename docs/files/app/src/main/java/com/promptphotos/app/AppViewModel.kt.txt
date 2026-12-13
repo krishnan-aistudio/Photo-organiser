@@ -1,0 +1,25 @@
+FILE: app/src/main/java/com/promptphotos/app/AppViewModel.kt
+============================================================
+
+PURPOSE
+The brain of the user interface. Every screen reads its state from this class and calls its
+functions; Compose redraws automatically when the state changes.
+
+WHAT IT CONTAINS
+- Route / Tabs / Phase / AlbumRef: navigation types. A typed back stack (`stack`) replaces a
+  navigation library and survives rotation.
+- Library state: media list, photos in scope, Analysis, smart albums, storage report, organisation
+  stats, favourites, views, scan and clean-up history. recomputeLoop() rebuilds all of it in the
+  background whenever something changes (debounced 250 ms).
+- Settings mirrors (folders, videos, theme, thresholds, auto-scan, recycle bin, Claude key...).
+- Search: text + filters -> QueryParser -> KeywordSearcher (debounced 200 ms), recent searches.
+- Scanning: start/stop and progress mirrored from WorkManager.
+- Organise with a prompt: Planner (Claude or offline) -> Organizer -> result; saved views.
+- Albums: create, rename, delete, add/remove photos.
+- Deletion: selection -> review -> re-check files -> Android consent dialog (trash/delete on 11+,
+  per-file on 10) -> reconcile against MediaStore -> receipt + history. Recycle bin restore/empty.
+- Privacy actions: clear scan data / derived data (also clears automatic Smart Categories).
+- Watches MediaStore so changes from other apps appear automatically.
+
+USED BY
+MainActivity (creates it), ui/AppRoot.kt and every screen.

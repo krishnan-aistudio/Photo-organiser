@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for search (query parsing, relative dates, keyword matching, filters) and smart
+  albums (recent, viewed, favourites, documents, best photos, sorting).
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.AlbumContext
@@ -22,6 +28,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+/** Tests for QueryParser, KeywordSearcher and SmartAlbums. */
 class SearchAndAlbumsTest {
     private val MB = 1024L * 1024
     private val zone = ZoneOffset.UTC
@@ -46,6 +53,7 @@ class SearchAndAlbumsTest {
 
     // ---------------------------------------------------------------- parsing
 
+    // Test: Parser understands the example queries.
     @Test fun parserUnderstandsTheExampleQueries() {
         assertEquals(setOf(Category.VEHICLES), QueryParser.parse("Find my car photos.", now, zone).categories)
         assertEquals(setOf(12), QueryParser.parse("Show photos from December.", now, zone).months)
@@ -60,6 +68,7 @@ class SearchAndAlbumsTest {
         assertEquals(setOf(Category.DOCUMENTS), QueryParser.parse("Find photos containing documents.", now, zone).categories)
     }
 
+    // Test: Parser screenshot search examples.
     @Test fun parserScreenshotSearchExamples() {
         val bill = QueryParser.parse("Electricity bill", now, zone)
         assertEquals(DocCollection.BILLS, bill.docCollection); assertEquals(listOf("electricity"), bill.terms)
@@ -70,6 +79,7 @@ class SearchAndAlbumsTest {
         assertEquals(listOf("#phone"), QueryParser.parse("Phone number", now, zone).terms)
     }
 
+    // Test: Relative dates.
     @Test fun relativeDates() {
         val q = QueryParser.parse("photos last month", now, zone)
         assertEquals(LocalDate.of(2024, 5, 1).atStartOfDay(zone).toInstant().toEpochMilli(), q.from)
@@ -78,6 +88,7 @@ class SearchAndAlbumsTest {
         assertEquals(2023, QueryParser.parse("last year", now, zone).year)
     }
 
+    // Test: Explanation is honest.
     @Test fun explanationIsHonest() {
         val e = QueryParser.parse("beach photos from December", now, zone).explain()
         assertTrue(e.any { it.contains("December") })
@@ -87,6 +98,7 @@ class SearchAndAlbumsTest {
 
     // ---------------------------------------------------------------- matching
 
+    // Test: Search finds the right items.
     @Test fun searchFindsTheRightItems() {
         assertEquals(setOf(1L), search("find my car photos"))
         assertEquals(setOf(1L), search("photos from December"))
@@ -99,6 +111,7 @@ class SearchAndAlbumsTest {
         assertTrue(search("giraffe").isEmpty())
     }
 
+    // Test: Screen filters combine with query.
     @Test fun screenFiltersCombineWithQuery() {
         assertEquals(setOf(5L), search("", SearchFilters(media = MediaFilter.VIDEOS)))
         assertEquals(setOf(2L, 4L), search("", SearchFilters(date = DateFilter.WEEK)))
@@ -106,6 +119,7 @@ class SearchAndAlbumsTest {
         assertTrue(search("car", SearchFilters(date = DateFilter.WEEK)).isEmpty())
     }
 
+    // Test: Terms match whole word prefixes and plurals.
     @Test fun termsMatchWholeWordPrefixesAndPlurals() {
         val words = KeywordSearcher.tokenize("Tickets booked, order #4421")
         assertTrue(KeywordSearcher.termMatches("ticket", words))
@@ -115,6 +129,7 @@ class SearchAndAlbumsTest {
 
     // ---------------------------------------------------------------- smart albums
 
+    // Test: Smart albums are queries.
     @Test fun smartAlbumsAreQueries() {
         val ctx = AlbumContext(Analysis.compute(all, { null }, 100 * MB), viewed = mapOf(food.media.uri to 5L, car.media.uri to 9L), favourites = setOf(beach.media.uri), now = now)
         val albums = SmartAlbums.buildAll(all, ctx)
@@ -131,11 +146,13 @@ class SearchAndAlbumsTest {
         assertEquals(SmartAlbums.ALL.size, albums.size)
     }
 
+    // Test: Gallery favourites count.
     @Test fun galleryFavouritesCount() {
         val fav = Photo(Fx.media(9).copy(isFavorite = true), null)
         assertEquals(listOf(fav), SmartAlbums.byKey("favourites")!!.build(listOf(fav, car), AlbumContext()))
     }
 
+    // Test: Best photos need quality and skip screenshots.
     @Test fun bestPhotosNeedQualityAndSkipScreenshots() {
         val blurry = Photo(Fx.media(10), info("Food", sharp = 30.0))
         val dark = Photo(Fx.media(11), info("Food", bright = 20.0))
@@ -143,6 +160,7 @@ class SearchAndAlbumsTest {
         assertEquals(listOf(food), best)
     }
 
+    // Test: Album sorting.
     @Test fun albumSorting() {
         val a = Photo(Fx.media(1, size = 5, name = "b.jpg", date = 3), null)
         val b = Photo(Fx.media(2, size = 9, name = "A.jpg", date = 1), null)
@@ -153,6 +171,7 @@ class SearchAndAlbumsTest {
         assertEquals(listOf(b, a, c), AlbumSort.NAME.apply(listOf(a, b, c)))
     }
 
+    // Test: Empty query is empty.
     @Test fun emptyQueryIsEmpty() {
         assertTrue(QueryParser.parse("  ", now, zone).isEmpty)
         assertNull(QueryParser.parse("cars", now, zone).screenshotType)

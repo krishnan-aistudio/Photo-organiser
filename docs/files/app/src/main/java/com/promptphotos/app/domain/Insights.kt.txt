@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/Insights.kt
+===============================================================
+
+PURPOSE
+All the numbers behind the Home, Clean Up and Insights screens.
+
+CONTENTS
+- MediaBreakdown: photo/video/screenshot counts and sizes.
+- DeviceStorage: total/used/free phone storage and "apps & other".
+- Analysis.compute(): one pass that finds exact copies, look-alikes, large files, blurred and
+  low-sharpness photos, screenshots and how much work the scan still has to do.
+- DeleteGuard: detects selections that would delete every copy in a group; "all except best".
+- StorageInsights.compute(): storage by type and five recommendations (duplicates, large videos,
+  old screenshots, blurry, similar). Recoverable space is the union of suggested files, so a file
+  appearing in several suggestions is counted once.
+
+USED BY
+AppViewModel (recompute loop), ScanWorker (scan summary), Home/Clean Up/Insights screens.

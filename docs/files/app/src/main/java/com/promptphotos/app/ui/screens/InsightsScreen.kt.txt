@@ -1,0 +1,12 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/InsightsScreen.kt
+=========================================================================
+
+PURPOSE
+Storage insights dashboard.
+
+CONTENTS
+InsightsTab: donut chart (photos, videos, screenshots, apps & other, free), photo insights, storage by
+type, recommendations (RecommendationsCard), scan history and clean-up history, ad banner.
+
+USED BY
+AppRoot (Route.Insights), Home and Clean screens link to it.

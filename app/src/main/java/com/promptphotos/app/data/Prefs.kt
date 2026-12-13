@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  User settings stored in Android SharedPreferences (small key/value store in the app's private
+  storage), plus DeviceInfo which reads phone storage sizes.
+*/
+
 package com.promptphotos.app.data
 
 import android.content.Context
@@ -9,21 +15,27 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
+/** Typed access to every setting. Each property reads/writes one SharedPreferences key. */
 class Prefs(ctx: Context) {
+    /** The underlying private preferences file named "settings". */
     private val p = ctx.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
+    /** True after the onboarding pages were finished once. */
     var onboarded: Boolean
         get() = p.getBoolean("onboarded", false)
         set(v) = p.edit().putBoolean("onboarded", v).apply()
 
+    /** Optional Claude API key for "Organise with a prompt". Empty = keyword mode, nothing is sent. */
     var apiKey: String
         get() = p.getString("apiKey", "") ?: ""
         set(v) = p.edit().putString("apiKey", v.trim()).apply()
 
+    /** Claude model name used for prompts. */
     var model: String
         get() = p.getString("model", DEFAULT_MODEL) ?: DEFAULT_MODEL
         set(v) = p.edit().putString("model", v.trim().ifEmpty { DEFAULT_MODEL }).apply()
 
+    /** Whether videos are included in scans and albums. */
     var includeVideos: Boolean
         get() = p.getBoolean("videos", true)
         set(v) = p.edit().putBoolean("videos", v).apply()
@@ -33,6 +45,7 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("allFolders", true)
         set(v) = p.edit().putBoolean("allFolders", v).apply()
 
+    /** Folders (relative paths) the user picked when not scanning the whole phone. */
     var folders: Set<String>
         get() = p.getStringSet("folders", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("folders", v).apply()
@@ -70,6 +83,7 @@ class Prefs(ctx: Context) {
         } catch (_: Exception) { emptyList() }
         set(v) = p.edit().putString("recentSearches", JSONArray(v.take(MAX_RECENT_SEARCHES)).toString()).apply()
 
+    /** Saved prompt results ("Saved views"), stored as a JSON array. */
     var savedViews: List<SavedView>
         get() = try {
             val a = JSONArray(p.getString("views", "[]"))
@@ -84,12 +98,14 @@ class Prefs(ctx: Context) {
             p.edit().putString("views", a.toString()).apply()
         }
 
+    /** Default values shared by the code. */
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"
         const val MAX_RECENT_SEARCHES = 10
     }
 }
 
+/** Reads device-wide storage figures for the Home and Insights screens. */
 object DeviceInfo {
     /** Total and free space of the phone's shared storage, as Android reports it. */
     fun storage(): DeviceStorage? = try {
@@ -98,10 +114,12 @@ object DeviceInfo {
     } catch (_: Exception) { null }
 
     /** Space used by this app itself: its database, settings and thumbnail cache. */
+    /** Adds up the size of the app's own folders (database, files, caches). */
     fun appDataBytes(ctx: Context): Long =
         listOfNotNull(ctx.filesDir, ctx.cacheDir, ctx.getDatabasePath("x").parentFile, ctx.codeCacheDir)
             .sumOf { dirSize(it) }
 
+    /** Recursive folder size. */
     private fun dirSize(f: File): Long =
         if (!f.exists()) 0L else if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
 }

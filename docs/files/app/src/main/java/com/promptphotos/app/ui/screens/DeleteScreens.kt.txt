@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/DeleteScreens.kt
+========================================================================
+
+PURPOSE
+Safe deletion UI.
+
+CONTENTS
+- ReviewDeleteScreen / ReviewDeleteContent: thumbnails, count and size of what will be deleted,
+  an extra confirmation if every copy in a group is selected, then Android's own dialog.
+- ReceiptScreen: what was deleted, already gone or not deleted, space freed, recycle-bin note.
+
+USED BY
+AppRoot (Route.ReviewDelete, Route.Receipt); AppViewModel runs the actual deletion.

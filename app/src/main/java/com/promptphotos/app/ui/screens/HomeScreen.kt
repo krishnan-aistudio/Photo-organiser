@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The Home tab: storage summary, organisation progress, smart album cards, the "Clean Up Now" hero,
+  recent photos, clean-up recommendations, scan status and a banner ad. Also the access banner and
+  the scan card used elsewhere.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
@@ -67,9 +74,12 @@ import com.promptphotos.app.ui.theme.Brand
 import java.text.DateFormat
 import java.util.Date
 
+/** Home tab content (a scrolling list of cards). */
 @Composable
 fun HomeTab(vm: AppViewModel, access: AccessActions) {
+    /** Clean-up results. */
     val a = vm.analysis
+    /** The 15 newest photos. */
     val recent = remember(vm.photos) { vm.photos.sortedByDescending { it.media.dateTaken }.take(15) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -93,9 +103,11 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // Warns when photo access is missing or limited.
             item { AccessBanner(vm, access) }
 
             // Storage
+            // Storage card: ring with used/total/free.
             item {
                 AppCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,9 +141,11 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
             }
 
             // Smart organisation
+            // Smart organisation progress.
             item { OrganisationCard(vm) }
 
             // Smart albums
+            // Smart albums preview.
             item {
                 SectionTitle("Smart Albums") {
                     TextButton(onClick = { vm.tab = Tabs.ALBUMS }) { Text("See all") }
@@ -158,6 +172,7 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
             }
 
             // Clean Up Now
+            // "Clean Up Now" hero card.
             item {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Brand.heroGradient)
@@ -179,6 +194,7 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
             }
 
             // Recent photos
+            // Recent photos strip.
             item {
                 SectionTitle("Recent photos") {
                     TextButton(onClick = { vm.push(Route.AlbumDetail(AlbumRef.Smart("recent"))) }) { Text("Recently added") }
@@ -199,18 +215,22 @@ fun HomeTab(vm: AppViewModel, access: AccessActions) {
                 }
             }
             // Cleanup recommendations, then the scan status.
+            // Clean-up suggestions with the space they can free.
             item { RecommendationsCard(vm, vm.storage) }
             item { SectionTitle("Scan status") }
             item { ScanCard(vm) }
+            // Ad banner (only after consent).
             item { BannerAd(Modifier.padding(top = 4.dp)) }
         }
     }
 }
 
 /** Smart albums shown on Home, in this order, when they have something in them. */
+/** Smart albums shown on Home, in this order (empty ones are hidden). */
 private val HOME_ALBUMS = listOf("recent", "screenshots", "documents", "receipts", "family", "travel", "food", "favourites", "best", "videos")
 
 /** Shown when access is missing or limited to selected photos. */
+/** Banner shown when access is off or limited, with buttons to fix it. */
 @Composable
 fun AccessBanner(vm: AppViewModel, access: AccessActions) {
     when (vm.access) {
@@ -235,7 +255,9 @@ fun AccessBanner(vm: AppViewModel, access: AccessActions) {
 /** Scan progress, or when the last scan ran, with Scan / Stop. */
 @Composable
 fun ScanCard(vm: AppViewModel) {
+    /** Clean-up results. */
     val a = vm.analysis
+    /** The most recent scan in history. */
     val last: ScanHistoryEntity? = vm.scanHistory.firstOrNull()
     AppCard {
         if (vm.scanning) {

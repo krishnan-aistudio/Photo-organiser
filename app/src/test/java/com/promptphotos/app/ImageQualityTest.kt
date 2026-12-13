@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  JVM unit tests for the sharpness estimate (Laplacian variance) on synthetic sharp and blurred
+  images, the exposure verdicts and the quality score.
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.ImageQuality
@@ -7,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** Tests for ImageQuality and QualityScore. */
 class ImageQualityTest {
     private fun checkerboard(w: Int, h: Int, cell: Int) = IntArray(w * h) { i ->
         val x = i % w; val y = i / w
@@ -24,10 +31,12 @@ class ImageQualityTest {
         s / n
     }
 
+    // Test: Flat image has no detail.
     @Test fun flatImageHasNoDetail() {
         assertEquals(0.0, ImageQuality.laplacianVariance(IntArray(100) { 128 }, 10, 10), 1e-9)
     }
 
+    // Test: Sharp image scores higher than blurred copy.
     @Test fun sharpImageScoresHigherThanBlurredCopy() {
         val w = 120; val h = 90
         val sharp = checkerboard(w, h, 4)
@@ -39,6 +48,7 @@ class ImageQualityTest {
         assertEquals(Sharpness.BLURRED, ImageQuality.classify(vb))
     }
 
+    // Test: Classification bands.
     @Test fun classificationBands() {
         assertNull(ImageQuality.classify(null))
         assertEquals(Sharpness.BLURRED, ImageQuality.classify(ImageQuality.BLURRED_BELOW - 1))
@@ -46,6 +56,7 @@ class ImageQualityTest {
         assertEquals(Sharpness.CLEAR, ImageQuality.classify(ImageQuality.LOW_BELOW + 1))
     }
 
+    // Test: Tiny images are safe.
     @Test fun tinyImagesAreSafe() {
         assertEquals(0.0, ImageQuality.laplacianVariance(IntArray(4), 2, 2), 0.0)
     }

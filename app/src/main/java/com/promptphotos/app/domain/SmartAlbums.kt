@@ -1,15 +1,24 @@
+/*
+  FILE OVERVIEW
+  Automatic albums (Recently Added, Screenshots, Documents, Best Photos, category albums, document
+  collections, screenshot types...). Each is a function over the scanned photos: nothing is stored or copied.
+*/
+
 package com.promptphotos.app.domain
 
 /** What smart albums need besides the photos themselves. */
 data class AlbumContext(
+    /** Duplicate/similar/large/blurred results. */
     val analysis: Analysis = Analysis(),
     /** Photos opened inside this app: uri → time viewed. */
     val viewed: Map<String, Long> = emptyMap(),
     /** Favourites marked in this app (the gallery's own favourites come with each item). */
     val favourites: Set<String> = emptySet(),
+    /** "Now", passed in so tests can fix the time. */
     val now: Long = System.currentTimeMillis(),
 )
 
+/** Which section of the Albums tab an album appears in. */
 enum class AlbumGroup { SMART, CATEGORY, DOCUMENTS }
 
 /**
@@ -17,20 +26,27 @@ enum class AlbumGroup { SMART, CATEGORY, DOCUMENTS }
  * copied or moved, so it updates whenever the library or the scan changes.
  */
 data class SmartAlbum(
+    /** Stable id used in navigation. */
     val key: String,
+    /** Title shown on the card. */
     val name: String,
+    /** Explanation shown at the top of the album. */
     val description: String,
     /** Empty until photos are analysed. */
     val needsScan: Boolean,
+    /** Section on the Albums tab. */
     val group: AlbumGroup,
     /** Order the album uses before the user picks a sort; null = newest first. */
     val naturalOrder: Boolean = false,
+    /** Builds the album's contents from all photos (sorted newest first) and the context. */
     val build: (List<Photo>, AlbumContext) -> List<Photo>,
 )
 
+/** Sort options offered on every album screen. */
 enum class AlbumSort(val label: String) {
     NEWEST("Newest first"), OLDEST("Oldest first"), LARGEST("Largest first"), NAME("Name A–Z");
 
+    /** Sorts a list of photos the chosen way. */
     fun apply(items: List<Photo>): List<Photo> = when (this) {
         NEWEST -> items.sortedByDescending { it.media.dateTaken }
         OLDEST -> items.sortedBy { it.media.dateTaken }
@@ -40,16 +56,22 @@ enum class AlbumSort(val label: String) {
 }
 
 object SmartAlbums {
+    /** "Recently Added" looks back this many days. */
     const val RECENT_DAYS = 30
+    /** Cap so the album stays fast. */
     const val RECENT_LIMIT = 500
+    /** Cap for "Recently Viewed". */
     const val VIEWED_LIMIT = 200
     /** Best photos: at least this quality score, sharp and well exposed. */
     const val BEST_MIN_SCORE = 75
 
+    /** One day in milliseconds. */
     private const val DAY = 24 * 60 * 60 * 1000L
 
+    /** Album builder: photos in one category. */
     private fun cat(c: Category): (List<Photo>, AlbumContext) -> List<Photo> = { ps, _ -> ps.filter { it.inCategory(c) } }
 
+    /** Album builder: documents of one collection (bills, invoices, tickets...). */
     private fun docs(col: DocCollection): (List<Photo>, AlbumContext) -> List<Photo> = { ps, _ ->
         ps.filter { p ->
             val t = p.docType ?: return@filter false
@@ -58,9 +80,12 @@ object SmartAlbums {
         }
     }
 
+    /** When a file arrived on the phone (falls back to date taken). */
     fun addedAt(m: MediaItem) = if (m.dateAdded > 0) m.dateAdded else m.dateTaken
 
+    /** Every smart album, in the order they appear. */
     val ALL: List<SmartAlbum> = listOf(
+        // ---- "Smart Albums" section
         SmartAlbum("recent", "Recently Added", "Added to your phone in the last $RECENT_DAYS days.", false, AlbumGroup.SMART, naturalOrder = true) { ps, c ->
             ps.filter { c.now - addedAt(it.media) <= RECENT_DAYS * DAY }.sortedByDescending { addedAt(it.media) }.take(RECENT_LIMIT)
         },
@@ -97,6 +122,7 @@ object SmartAlbums {
             true, AlbumGroup.SMART,
         ) { ps, c -> best(ps, c.analysis) },
 
+        // ---- "Categories" section
         SmartAlbum("nature", Category.NATURE.title, Category.NATURE.description, true, AlbumGroup.CATEGORY, build = cat(Category.NATURE)),
         SmartAlbum("pets", Category.PETS.title, Category.PETS.description, true, AlbumGroup.CATEGORY, build = cat(Category.PETS)),
         SmartAlbum("vehicles", Category.VEHICLES.title, Category.VEHICLES.description, true, AlbumGroup.CATEGORY, build = cat(Category.VEHICLES)),
@@ -105,19 +131,23 @@ object SmartAlbums {
         SmartAlbum("memes", Category.MEMES.title, Category.MEMES.description, true, AlbumGroup.CATEGORY, build = cat(Category.MEMES)),
         SmartAlbum("other", Category.OTHER.title, Category.OTHER.description, true, AlbumGroup.CATEGORY, build = cat(Category.OTHER)),
 
+        // ---- "Documents & screenshots" section
         SmartAlbum("doc_bills", DocCollection.BILLS.title, DocCollection.BILLS.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.BILLS)),
         SmartAlbum("doc_invoices", DocCollection.INVOICES.title, DocCollection.INVOICES.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.INVOICES)),
         SmartAlbum("doc_tickets", DocCollection.TICKETS.title, DocCollection.TICKETS.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.TICKETS)),
         SmartAlbum("doc_identity", DocCollection.IDENTITY.title, DocCollection.IDENTITY.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.IDENTITY)),
         SmartAlbum("doc_scanned", DocCollection.SCANNED.title, DocCollection.SCANNED.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.SCANNED)),
+    // One album per screenshot type ("Screenshots: Payments", ...).
     ) + ScreenshotType.entries.map { t ->
         SmartAlbum("shot_${t.key}", "Screenshots: ${t.title}", "Screenshots sorted by their text and file name.", true, AlbumGroup.DOCUMENTS) { ps, _ ->
             ps.filter { it.inCategory(Category.SCREENSHOTS) && it.screenshotType == t }
         }
     }
 
+    /** Finds an album by key. */
     fun byKey(key: String) = ALL.firstOrNull { it.key == key }
 
+    /** Builds every album at once (called in the background whenever the library changes). */
     fun buildAll(photos: List<Photo>, ctx: AlbumContext): Map<String, List<Photo>> {
         val byDate = photos.sortedByDescending { it.media.dateTaken }
         return ALL.associate { a -> a.key to a.build(byDate, ctx) }
@@ -125,6 +155,7 @@ object SmartAlbums {
 
     /** High-quality photos, keeping only the recommended shot from each look-alike group. */
     fun best(photos: List<Photo>, a: Analysis): List<Photo> {
+        /** Photos that are NOT the recommended one in a look-alike group. */
         val notKept = a.similar.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
         return photos.filter { p ->
             val q = p.quality ?: return@filter false

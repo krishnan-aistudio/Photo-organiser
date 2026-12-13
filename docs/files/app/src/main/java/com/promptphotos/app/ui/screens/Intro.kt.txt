@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/Intro.kt
+================================================================
+
+PURPOSE
+First-run experience.
+
+CONTENTS
+- SplashScreen: gradient splash with logo and tagline, fades in, then continues.
+- OnboardingScreen: three pages (organise, clean up, smart albums) with drawn illustrations and
+  Next / Skip / Get Started.
+- PermissionScreen: explains what is read (on the phone only) and asks for access; "Not now" is allowed.
+
+USED BY
+ui/AppRoot.kt (phases SPLASH, ONBOARDING, PERMISSION).

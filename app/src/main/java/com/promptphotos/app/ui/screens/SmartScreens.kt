@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Smart organisation UI pieces: recommendations card, organisation status card and screen (with
+  privacy controls), the categories section and editor on the photo screen, the document details
+  section, and the screen to review and correct a document's details.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
@@ -85,6 +92,7 @@ import java.util.Date
 
 // ------------------------------------------------------------------ clean-up recommendations
 
+/** Which clean-up screen a recommendation opens. */
 private fun routeFor(r: Recommendation): Route = when (r.key) {
     "duplicates" -> Route.Duplicates
     "large_videos" -> Route.LargeFiles
@@ -93,6 +101,7 @@ private fun routeFor(r: Recommendation): Route = when (r.key) {
     else -> Route.Similar
 }
 
+/** Icon for a recommendation. */
 private fun iconFor(r: Recommendation) = when (r.key) {
     "duplicates" -> Icons.Filled.ContentCopy to Brand.Purple
     "large_videos" -> Icons.Filled.VideoLibrary to Brand.Amber
@@ -142,6 +151,7 @@ fun RecommendationsCard(vm: AppViewModel, report: StorageReport?, modifier: Modi
 
 // ------------------------------------------------------------------ organisation
 
+/** Date/time format for "last scan". */
 private val when_: DateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
 
 /** Short summary for the Home tab. */
@@ -189,6 +199,7 @@ fun OrganisationScreen(vm: AppViewModel) {
     val last: ScanHistoryEntity? = vm.scanHistory.firstOrNull()
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar.
         topBar = { BackTopBar("Organisation", { vm.pop() }) },
     ) { pad ->
         LazyColumn(
@@ -234,6 +245,7 @@ fun OrganisationScreen(vm: AppViewModel) {
                     Brand.Blue,
                 )
             }
+            // Items per category.
             item { SectionTitle("Categories") }
             item {
                 AppCard {
@@ -251,6 +263,7 @@ fun OrganisationScreen(vm: AppViewModel) {
                     )
                 }
             }
+            // Privacy controls: re-sort, clear derived data, clear viewed history.
             item { SectionTitle("Your data") }
             item {
                 AppCard {
@@ -273,6 +286,7 @@ fun OrganisationScreen(vm: AppViewModel) {
         }
     }
     if (confirmClear) {
+        // Confirmation before clearing data.
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear labels, text and categories?") },
@@ -314,10 +328,12 @@ fun albumKeyFor(c: Category): String = when (c) {
     else -> c.key
 }
 
+/** Dialog to add or remove categories on one photo. */
 @Composable
 private fun CategoryEditor(p: Photo, onDismiss: () -> Unit, onSet: (Category, Boolean) -> Unit) {
     val initial = remember(p) { p.categories.map { it.category }.toSet() }
     var chosen by remember(p) { mutableStateOf(initial) }
+    // Standard Material dialog.
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Categories") },
@@ -377,6 +393,7 @@ fun DocInfoSection(vm: AppViewModel, p: Photo) {
     }
 }
 
+/** One "label: value" line. */
 @Composable
 private fun DetailLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
@@ -390,6 +407,7 @@ private fun DetailLine(label: String, value: String) {
 fun EditDocScreen(vm: AppViewModel, uri: String) {
     val p = remember(uri, vm.analysis) { vm.photoByUri(uri) }
     if (p == null) {
+        // Photo no longer exists: go back.
         LaunchedEffect(Unit) { vm.pop() }
         return
     }
@@ -406,6 +424,7 @@ fun EditDocScreen(vm: AppViewModel, uri: String) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title shows the file name.
         topBar = { BackTopBar("Review details", { vm.pop() }, subtitle = p.media.name) },
     ) { pad ->
         Column(
@@ -459,6 +478,7 @@ fun EditDocScreen(vm: AppViewModel, uri: String) {
     }
 }
 
+/** Chips to choose the document type. */
 @Composable
 private fun TypePicker(type: DocType, onPick: (DocType) -> Unit) {
     var open by remember { mutableStateOf(false) }

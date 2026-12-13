@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Storage insights: donut chart of storage use, photo insights, storage by type, recommendations,
+  scan history and clean-up history.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
@@ -53,6 +59,7 @@ import com.promptphotos.app.ui.theme.Brand
 import java.text.DateFormat
 import java.util.Date
 
+/** Insights content; shown as a tab or as a full screen ([asScreen]). */
 @Composable
 fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
     val a = vm.analysis
@@ -71,6 +78,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar (with Back when shown as a screen).
         topBar = {
             if (asScreen) BackTopBar("Storage Insights", { vm.pop() })
             else TopAppBar(
@@ -106,6 +114,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                 }
             }
 
+            // Counts and sizes of photos, videos and screenshots.
             item { SectionTitle("Photo Insights") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,6 +139,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
 
             // Storage by type. These overlap (a screenshot can also be a document), so they are not added up.
             vm.storage?.let { r ->
+                // Duplicates, similar photos, large files and documents by size.
                 item { SectionTitle("Storage by type") }
                 item {
                     AppCard {
@@ -149,6 +159,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
             }
             item { RecommendationsCard(vm, vm.storage) }
 
+            // Recent scans.
             item { SectionTitle("Scan history") }
             if (vm.scanHistory.isEmpty()) {
                 item { Text("No scans yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -171,6 +182,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                 }
             }
             if (vm.cleanupHistory.isNotEmpty()) {
+                // Recent deletions.
                 item { SectionTitle("Clean-up history") }
                 items(vm.cleanupHistory.take(5), key = { "c${it.id}" }) { c ->
                     AppCard(padding = 12.dp) {
@@ -183,6 +195,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                     }
                 }
             }
+            // Ad banner (only after consent).
             item { BannerAd() }
         }
     }

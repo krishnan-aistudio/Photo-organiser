@@ -1,0 +1,8 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/UiTest.kt
+=============================================================
+
+PURPOSE
+Compose UI tests: onboarding Next/Get Started and Skip, and the review screen's extra confirmation
+when every copy in a group is selected.
+HOW TO RUN
+Instrumented tests workflow or gradle connectedDebugAndroidTest.

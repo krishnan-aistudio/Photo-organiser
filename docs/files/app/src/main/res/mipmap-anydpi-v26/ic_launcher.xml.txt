@@ -1,0 +1,6 @@
+FILE: app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+========================================================
+
+PURPOSE
+Adaptive launcher icon definition (Android 8+): background and foreground vector layers, plus a
+monochrome layer for Android 13 themed icons.

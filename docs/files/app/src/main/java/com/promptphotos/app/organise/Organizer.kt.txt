@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/organise/Organizer.kt
+==================================================================
+
+PURPOSE
+Second half of "Organise with a prompt": turns a Plan into virtual albums.
+
+HOW IT WORKS
+Applies the optional scope, then each named album rule in order (a photo goes to the first match
+unless overlap is allowed). Remaining photos can be grouped by event (gaps over 6 hours), day,
+month, year, folder, kind or top label, or collected in "Everything else". Albums are lists in
+memory; files never move.
+
+USED BY
+AppViewModel.organize() / openSaved(), unit tests.

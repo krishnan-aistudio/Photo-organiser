@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Reusable UI building blocks used by many screens: logo, cards, section titles, icon badges,
+  category tiles/rows, storage ring and donut chart, thumbnails (plain and selectable), top bar,
+  empty state, banners, the delete bar and small stat pills.
+*/
+
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package com.promptphotos.app.ui.components
@@ -100,6 +107,7 @@ fun AppLogo(size: Dp = 96.dp) {
     }
 }
 
+/** A white rounded card, clickable when [onClick] is given. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -107,7 +115,9 @@ fun AppCard(
     padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    /** Card background colour. */
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    /** Subtle shadow. */
     val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     if (onClick != null) {
         Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation) {
@@ -120,6 +130,7 @@ fun AppCard(
     }
 }
 
+/** Bold section heading with an optional action on the right (e.g. "See all"). */
 @Composable
 fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composable RowScope.() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,6 +147,7 @@ fun IconBadge(icon: ImageVector, tint: Color, size: Dp = 40.dp) {
     }
 }
 
+/** Square tile with an icon, title and two lines of detail. */
 @Composable
 fun CategoryTile(
     icon: ImageVector, tint: Color, title: String, line1: String, line2: String?,
@@ -168,8 +180,10 @@ fun CategoryRow(icon: ImageVector, tint: Color, title: String, sub: String, trai
 /** Circular "used storage" gauge with a blue→cyan arc. */
 @Composable
 fun StorageRing(fraction: Float, big: String, small: String, size: Dp = 120.dp, stroke: Dp = 14.dp) {
+    /** Background ring colour. */
     val track = MaterialTheme.colorScheme.surfaceVariant
     Box(Modifier.size(size).semantics { contentDescription = "$big $small" }, contentAlignment = Alignment.Center) {
+        // Draws the background ring, then the used part as a blue -> cyan arc.
         Canvas(Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val arcSize = Size(this.size.width - s, this.size.height - s)
@@ -187,16 +201,19 @@ fun StorageRing(fraction: Float, big: String, small: String, size: Dp = 120.dp, 
     }
 }
 
+/** One slice of the donut chart. */
 data class Segment(val label: String, val bytes: Long, val color: Color)
 
 /** Donut chart of storage segments, with the total in the middle. */
 @Composable
 fun DonutChart(segments: List<Segment>, center: String, centerSub: String, size: Dp = 150.dp, stroke: Dp = 22.dp) {
+    /** Avoid dividing by zero. */
     val total = segments.sumOf { it.bytes }.coerceAtLeast(1L)
     Box(
         Modifier.size(size).semantics { contentDescription = segments.joinToString { "${it.label} ${formatBytes(it.bytes)}" } },
         contentAlignment = Alignment.Center,
     ) {
+        // Draws each slice as an arc proportional to its bytes.
         Canvas(Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val arcSize = Size(this.size.width - s, this.size.height - s)
@@ -218,6 +235,7 @@ fun DonutChart(segments: List<Segment>, center: String, centerSub: String, size:
     }
 }
 
+/** Colour dot, label and value in one row (chart legend). */
 @Composable
 fun LegendRow(color: Color, label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
@@ -230,6 +248,7 @@ fun LegendRow(color: Color, label: String, value: String) {
 /** A thumbnail sized for its tile (never the full-resolution file). */
 @Composable
 fun Thumb(p: Photo, modifier: Modifier = Modifier, px: Int = 320, onClick: (() -> Unit)? = null) {
+    /** Used to build the image request. */
     val ctx = LocalContext.current
     Box(
         modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
@@ -245,6 +264,7 @@ fun Thumb(p: Photo, modifier: Modifier = Modifier, px: Int = 320, onClick: (() -
     }
 }
 
+/** Small play icon with the video length, in the bottom-left corner of a thumbnail. */
 @Composable
 fun BoxScope.VideoBadge(durationMs: Long) {
     Row(
@@ -270,7 +290,9 @@ fun SelectableThumb(
     onToggle: () -> Unit,
     onOpen: () -> Unit,
 ) {
+    /** Used to build the image request. */
     val ctx = LocalContext.current
+    /** Selection colour. */
     val blue = MaterialTheme.colorScheme.primary
     Box(
         modifier.clip(RoundedCornerShape(10.dp))
@@ -303,6 +325,7 @@ fun SelectableThumb(
     }
 }
 
+/** Top bar with a back arrow, a title, an optional subtitle and actions. */
 @Composable
 fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
@@ -318,6 +341,7 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
     )
 }
 
+/** Centered icon, title and explanation for empty lists. */
 @Composable
 fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Column(
@@ -365,6 +389,7 @@ fun DeleteBar(count: Int, bytes: Long, label: String = "Review & delete", onClic
     }
 }
 
+/** A big number with a small label underneath. */
 @Composable
 fun StatPill(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
@@ -379,5 +404,6 @@ fun StatPill(value: String, label: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** An 8 dp gap. */
 @Composable
 fun Spacer8() = Spacer(Modifier.height(8.dp).width(8.dp))

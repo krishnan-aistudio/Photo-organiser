@@ -1,0 +1,16 @@
+FILE: app/build.gradle.kts
+==========================
+
+PURPOSE
+The app module's build configuration.
+
+CONTENTS
+- Plugins: Android application, Kotlin, Compose, KSP.
+- Ads configuration: ADS_ENABLED and AdMob ids (Google's test ids by default).
+- Android: package com.promptphotos.app, compile/target SDK 35, min SDK 29 (Android 10),
+  versionCode/versionName, fixed signing key (debug.keystore) so updates install over each other,
+  R8 + resource shrinking for release, per-CPU APK splits plus a universal APK, Java 17.
+- KSP: Room generates Kotlin and exports schemas to app/schemas.
+- Dependencies: Compose (Material 3, icons), lifecycle, Room, WorkManager, Coil (thumbnails),
+  ML Kit image labelling and text recognition (offline), ExifInterface, AdMob + UMP consent,
+  coroutines; test libraries (JUnit, AndroidX Test, Espresso, Compose UI test, Room/Work testing).

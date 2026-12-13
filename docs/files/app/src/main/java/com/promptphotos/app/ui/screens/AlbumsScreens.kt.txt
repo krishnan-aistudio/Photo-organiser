@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/AlbumsScreens.kt
+========================================================================
+
+PURPOSE
+Everything about albums in the UI.
+
+CONTENTS
+- AlbumsTab: "Organise with a prompt" card, Smart Categories entry card, Smart Albums, category
+  albums, document & screenshot albums, and My Albums (create).
+- AlbumTile, NameDialog: shared pieces.
+- AlbumDetailScreen: album photos with sort; user albums can add/remove photos, rename, delete.
+- PickPhotosScreen, AddToAlbumScreen: put photos into albums.
+- OrganiseScreen / OrganiseAlbumScreen: prompt box, presets, saved views, result albums,
+  "Save as album".
+Albums are references only; files never move.
+
+USED BY
+AppRoot (Tabs.ALBUMS and the album routes).

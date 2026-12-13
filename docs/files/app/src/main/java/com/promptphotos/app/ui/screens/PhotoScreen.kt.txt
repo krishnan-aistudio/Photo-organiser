@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/PhotoScreen.kt
+======================================================================
+
+PURPOSE
+Details of a single photo or video.
+
+CONTENTS
+Screen-sized preview (max 2048 px), size/dimensions/date/folder, quality estimate (not for
+documents/screenshots), CategoriesSection, SmartCategorySection, DocInfoSection, on-device labels
+with confidence, text found in the photo, and buttons: Open in Gallery, Share, Add to album, Delete.
+Opening a photo records it for "Recently Viewed"; the heart marks a favourite.
+
+USED BY
+AppRoot (Route.PhotoDetail), opened from every grid.

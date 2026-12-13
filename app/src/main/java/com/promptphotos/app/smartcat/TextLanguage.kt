@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Smart Categories: detects the script of text (Malayalam, Devanagari, Tamil, Arabic, Latin) from
+  Unicode blocks, for the "Text language" fact and the language tag.
+*/
+
 package com.promptphotos.app.smartcat
 
 /** The writing system of text found in an image. Detected from Unicode blocks, so it is exact for the text it sees. */
@@ -8,7 +14,9 @@ enum class TextLanguage(val code: String, val title: String) {
     ARABIC("ar", "Arabic / Urdu"),
     ENGLISH("en", "English / Latin script");
 
+    /** Helpers. */
     companion object {
+        /** Look-up from the saved code. */
         fun of(code: String?) = entries.firstOrNull { it.code == code }
 
         /**
@@ -32,6 +40,7 @@ enum class TextLanguage(val code: String, val title: String) {
             return entries.filter { n[it.ordinal] >= MIN_LETTERS }.sortedByDescending { n[it.ordinal] }
         }
 
+        /** Letters a script needs to count. */
         const val MIN_LETTERS = 4
     }
 }

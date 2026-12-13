@@ -1,3 +1,11 @@
+/*
+  FILE OVERVIEW
+  The main view model: all UI state and actions of the app in one place. It holds the navigation
+  stack, the loaded media and analysis results, settings, search, scanning progress, "Organise with a
+  prompt", albums, selection and the whole safe-deletion flow (Android consent dialog + receipt).
+  Screens read its state (Compose observes it) and call its functions.
+*/
+
 package com.promptphotos.app
 
 import android.app.Application
@@ -67,180 +75,285 @@ import kotlinx.coroutines.withContext
 
 /** Screens reachable from the main tabs. Kept in the view model so rotation keeps your place. */
 sealed interface Route {
+    /** The main tabs (bottom navigation). */
     data object Main : Route
+    /** Exact copies screen. */
     data object Duplicates : Route
+    /** Look-alike photos screen. */
     data object Similar : Route
+    /** Large files screen. */
     data object LargeFiles : Route
+    /** Blurred photos screen. */
     data object Blurred : Route
+    /** Screenshots clean-up screen. */
     data object Screenshots : Route
+    /** Side-by-side comparison of one look-alike group. */
     data class Compare(val groupId: String) : Route
+    /** Review before deleting. */
     data object ReviewDelete : Route
+    /** Result of a deletion. */
     data object Receipt : Route
+    /** One album (smart or user). */
     data class AlbumDetail(val ref: AlbumRef) : Route
+    /** Full preview of one photo. */
     data class PhotoDetail(val uri: String) : Route
+    /** "Organise with a prompt". */
     data object Organise : Route
+    /** One album from a prompt result. */
     data class OrganiseAlbum(val album: Album) : Route
+    /** Pick photos to add to a user album. */
     data class PickPhotos(val albumId: Long) : Route
+    /** Add selected photos to an album. */
     data class AddToAlbum(val uris: Set<String>) : Route
+    /** Folder picker. */
     data object Folders : Route
+    /** Settings (as a full screen). */
     data object Settings : Route
+    /** Privacy policy. */
     data object Privacy : Route
+    /** System recycle bin (Android 11+). */
     data object RecycleBin : Route
+    /** Storage insights. */
     data object Insights : Route
+    /** Smart organisation status screen. */
     data object Organisation : Route
+    /** Review/correct a document's details. */
     data class EditDoc(val uri: String) : Route
     // Smart Categories
     data object SmartCategories : Route
+    /** One Smart Category with its images. */
     data class SmartCategoryDetail(val key: String) : Route
+    /** Change Smart Categories of some images. */
     data class SmartCategoryAssign(val uris: Set<String>) : Route
+    /** Manage Smart Categories (on/off, your own categories). */
     data object SmartCategoryManage : Route
 }
 
 /** Bottom navigation tabs. */
 object Tabs {
+    /** Home tab index. */
     const val HOME = 0
+    /** Albums tab index. */
     const val ALBUMS = 1
+    /** Search tab index. */
     const val SEARCH = 2
+    /** Clean tab index. */
     const val CLEAN = 3
+    /** Settings tab index. */
     const val SETTINGS = 4
 }
 
 /** Progress of smart organisation over the chosen folders. */
 data class OrgStats(
+    /** Items in scope. */
     val total: Int = 0,
+    /** Items with scan results. */
     val analysed: Int = 0,
+    /** Items with saved categories. */
     val categorised: Int = 0,
     /** New, changed or not fully processed items. */
     val pending: Int = 0,
+    /** How many items each category has. */
     val byCategory: Map<Category, Int> = emptyMap(),
+    /** Documents and receipts. */
     val documents: Int = 0,
+    /** Screenshots. */
     val screenshots: Int = 0,
 )
 
+/** Which album an album screen shows: a smart album by key, or a user album by id. */
 sealed interface AlbumRef {
+    /** A smart album. */
     data class Smart(val key: String) : AlbumRef
+    /** A user-created album. */
     data class User(val id: Long) : AlbumRef
 }
 
+/** Start-up phases: splash, onboarding, permission request, then the app. */
 enum class Phase { SPLASH, ONBOARDING, PERMISSION, APP }
 
 /** The outcome of a deletion, checked against the media library afterwards. */
 data class CleanupReceipt(
+    /** Files the user asked to delete (including already-gone ones). */
     val requested: Int,
+    /** Files that are really gone afterwards. */
     val removed: List<MediaItem>,
+    /** Files still there (refused or failed). */
     val stillThere: List<MediaItem>,
+    /** Files already deleted elsewhere before the request. */
     val alreadyGone: Int,
+    /** true = moved to the recycle bin. */
     val toRecycleBin: Boolean,
+    /** true = the user cancelled Android's dialog part-way. */
     val cancelled: Boolean = false,
 ) {
+    /** Space freed by the removed files. */
     val bytesFreed: Long get() = removed.sumOf { it.size }
 }
 
+/** Created once per Activity by `by viewModels()`; survives rotation. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
+    /** Settings. */
     private val prefs = Prefs(app)
+    /** Shared scan-results index. */
     private val lib = Library.get(app)
+    /** Database. */
     private val db = AppDatabase.get(app)
+    /** WorkManager, to observe the scan. */
     private val wm = WorkManager.getInstance(app)
+    /** Content resolver, for delete/trash requests. */
     private val resolver = app.contentResolver
 
     // ---------- flow & navigation ----------
     var phase by mutableStateOf(Phase.SPLASH)
+    /** Navigation back stack; the last entry is the screen on top. */
     var stack by mutableStateOf(listOf<Route>(Route.Main))
         private set
+    /** Selected bottom tab. */
     var tab by mutableStateOf(0)
 
+    /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
+    /** Goes back one screen (never below the main tabs). */
     fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
+    /** Replaces the top screen (e.g. review -> receipt). */
     fun replaceTop(r: Route) { stack = stack.dropLast(1) + r }
+    /** Back to the main tabs, optionally switching tab. */
     fun home(toTab: Int? = null) { stack = listOf(Route.Main); toTab?.let { tab = it } }
 
     // ---------- library ----------
     var access by mutableStateOf(Access.NONE)
+    /** True while the first media list loads. */
     var loading by mutableStateOf(false)
     /** Every photo and video the app can see (all folders). */
     var media by mutableStateOf<List<MediaItem>>(emptyList())
+    /** Folders with item counts. */
     var allFolderCounts by mutableStateOf<List<Pair<String, Int>>>(emptyList())
     /** Items inside the chosen folders, with whatever the scan found. */
     var photos by mutableStateOf<List<Photo>>(emptyList())
+    /** Copies, look-alikes, large/blurred files (Insights.kt). */
     var analysis by mutableStateOf(Analysis())
     /** Smart album contents by key, worked out in the background with the analysis. */
     var smartAlbums by mutableStateOf<Map<String, List<Photo>>>(emptyMap())
+    /** Phone storage. */
     var device by mutableStateOf<DeviceStorage?>(null)
+    /** Size of the app's own data. */
     var appDataBytes by mutableStateOf(0L)
+    /** Storage insights and recommendations. */
     var storage by mutableStateOf<StorageReport?>(null)
+    /** Organisation progress numbers. */
     var orgStats by mutableStateOf(OrgStats())
     /** Photos opened in this app: uri → time. */
     var viewed by mutableStateOf<Map<String, Long>>(emptyMap())
+    /** Favourites marked in the app. */
     var favourites by mutableStateOf<Set<String>>(emptySet())
+    /** Latest scans. */
     var scanHistory by mutableStateOf<List<ScanHistoryEntity>>(emptyList())
+    /** Latest deletions. */
     var cleanupHistory by mutableStateOf<List<CleanupEventEntity>>(emptyList())
 
     // ---------- settings ----------
     var allFolders by mutableStateOf(prefs.allFolders)
+    /** Chosen folders (when not the whole phone). */
     var selectedFolders by mutableStateOf(prefs.folders)
+    /** Include videos. */
     var includeVideos by mutableStateOf(prefs.includeVideos)
+    /** Optional Claude API key. */
     var apiKey by mutableStateOf(prefs.apiKey)
+    /** Claude model. */
     var model by mutableStateOf(prefs.model)
+    /** Theme: 0 system, 1 light, 2 dark. */
     var theme by mutableStateOf(prefs.theme)
+    /** Large-file threshold in MB. */
     var largeThresholdMb by mutableStateOf(prefs.largeThresholdMb)
+    /** Daily auto-scan while charging. */
     var autoScan by mutableStateOf(prefs.autoScan)
+    /** Use the recycle bin when deleting. */
     var useRecycleBin by mutableStateOf(prefs.useRecycleBin)
+    /** Organise new photos automatically. */
     var autoOrganise by mutableStateOf(prefs.autoOrganise)
 
     // ---------- search ----------
     var searchText by mutableStateOf("")
         private set
+    /** Search filter chips. */
     var searchFilters by mutableStateOf(SearchFilters())
         private set
+    /** What the parser recognised in the search text. */
     var searchQuery by mutableStateOf(QueryParser.parse(""))
         private set
+    /** Search results. */
     var searchResults by mutableStateOf<List<Photo>>(emptyList())
         private set
+    /** True while a search runs. */
     var searching by mutableStateOf(false)
         private set
+    /** Last searches. */
     var recentSearches by mutableStateOf(prefs.recentSearches)
         private set
     /** Keyword search today; an on-device embedding searcher can be swapped in here later. */
     private val searcher: PhotoSearcher = KeywordSearcher
+    /** False today (keyword search); true only for a future image-understanding searcher. */
     val searchUnderstandsImages: Boolean get() = searcher.understandsImages
+    /** Bumped to (re)run the search. */
     private val searchTrigger = MutableStateFlow(0)
 
     // ---------- scanning ----------
     var scanning by mutableStateOf(false)
+    /** Current scan stage (1-3). */
     var scanStage by mutableStateOf(0)
+    /** Items done in this stage. */
     var scanDone by mutableStateOf(0)
+    /** Items in this stage. */
     var scanTotal by mutableStateOf(0)
 
     // ---------- organise with a prompt ----------
     var prompt by mutableStateOf("")
+    /** True while a prompt is being organised. */
     var organizing by mutableStateOf(false)
+    /** Result of the last prompt. */
     var result by mutableStateOf<OrganizeResult?>(null)
+    /** Plan JSON of the last result (for "Save view"). */
     var lastPlanJson by mutableStateOf<String?>(null)
+    /** Error message for the prompt screen. */
     var error by mutableStateOf<String?>(null)
+    /** Saved prompt views. */
     var savedViews by mutableStateOf(prefs.savedViews)
 
     // ---------- albums ----------
     var albums by mutableStateOf<List<AlbumSummary>>(emptyList())
+    /** Album id -> URIs in it. */
     var albumLinks by mutableStateOf<Map<Long, List<String>>>(emptyMap())
 
     // ---------- selection & deletion ----------
     var selection by mutableStateOf<Set<String>>(emptySet())
+    /** True while a deletion is in progress. */
     var deleting by mutableStateOf(false)
+    /** One-line message shown on some screens. */
     var message by mutableStateOf<String?>(null)
     /** When set, the screen must show Android's own confirmation dialog for it. */
     var consentRequest by mutableStateOf<IntentSender?>(null)
+    /** Result of the last deletion. */
     var receipt by mutableStateOf<CleanupReceipt?>(null)
+    /** Items in the recycle bin. */
     var trashed by mutableStateOf<List<MediaItem>>(emptyList())
 
+    /** Which Android consent request is waiting for an answer. */
     private enum class Pending { TRASH, DELETE, LEGACY, RESTORE, EMPTY_BIN }
+    /** The current one. */
     private var pending = Pending.TRASH
+    /** Files already gone before the request. */
     @Volatile private var requested: List<MediaItem> = emptyList()
     @Volatile private var legacyQueue: List<MediaItem> = emptyList()
     private var alreadyGone = 0
 
+    /** Bumped to rebuild photos, analysis, albums and insights (debounced). */
     private val recompute = MutableStateFlow(0)
+    /** Pending media refresh after a library change. */
     private var refreshJob: Job? = null
+    /** Listens to MediaStore changes made by other apps (camera, downloads, deletions). */
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        /** Debounced: refresh 1.5 s after the last change. */
         override fun onChange(selfChange: Boolean) {
             // Photos were added or removed by another app: refresh shortly after (debounced).
             refreshJob?.cancel()
@@ -248,11 +361,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Start-up: load the library, start background loops and observers.
     init {
         viewModelScope.launch(Dispatchers.IO) { lib.ensureLoaded() }
         viewModelScope.launch { lib.version.collect { invalidate() } }
         viewModelScope.launch { recomputeLoop() }
         viewModelScope.launch {
+            // Mirror the scan job's state and progress into the UI.
             wm.getWorkInfosForUniqueWorkFlow(ScanWorker.NAME).collect { infos ->
                 val running = infos.firstOrNull { !it.state.isFinished }
                 val was = scanning
@@ -277,17 +392,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             db.albums().observeLinks().collect { links -> albumLinks = links.groupBy({ it.albumId }, { it.mediaUri }) }
         }
+        // Watch the image and video collections for changes.
         resolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, observer)
         resolver.registerContentObserver(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true, observer)
         refreshDevice()
     }
 
+    /** Stop listening when the view model is destroyed. */
     override fun onCleared() {
         resolver.unregisterContentObserver(observer)
     }
 
     // ---------- start-up ----------
 
+    /** Called when the splash animation ends: decide which phase comes next. */
     fun finishSplash() {
         access = MediaAccess.access(getApplication())
         phase = when {
@@ -298,6 +416,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (access != Access.NONE) refreshMedia(autoScan = true)
     }
 
+    /** Called when onboarding ends. */
     fun finishOnboarding() {
         prefs.onboarded = true
         phase = if (access == Access.NONE) Phase.PERMISSION else Phase.APP
@@ -305,6 +424,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called after the permission dialog and whenever the app comes back to the screen. */
     fun recheckAccess() {
+        /** Current access level. */
         val now = MediaAccess.access(getApplication())
         val changed = now != access
         access = now
@@ -313,10 +433,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (changed && now == Access.NONE) { media = emptyList(); invalidate() }
     }
 
+    /** "Not now" on the permission screen. */
     fun continueWithoutAccess() { phase = Phase.APP }
 
     // ---------- library ----------
 
+    /** Reloads the media list from MediaStore and, if asked, scans new items. */
     fun refreshMedia(autoScan: Boolean = false) {
         viewModelScope.launch {
             loading = media.isEmpty()
@@ -333,10 +455,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             loading = false
             invalidate()
             // New photos are picked up automatically once the user has scanned before.
+            // After the first scan, new or changed items are scanned automatically.
             if (autoScan && lib.indexedCount > 0 && items.any { lib.needsIndex(it) }) startScan("new-media")
         }
     }
 
+    /** Reloads storage figures on a background thread. */
     fun refreshDevice() {
         viewModelScope.launch(Dispatchers.IO) {
             val d = DeviceInfo.storage()
@@ -345,8 +469,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Requests a recompute of everything derived from the media list. */
     private fun invalidate() { recompute.value = recompute.value + 1 }
 
+    /** Rebuilds photos, analysis, smart albums, insights and stats in the background, at most every 250 ms. */
     @OptIn(FlowPreview::class)
     private suspend fun recomputeLoop() {
         recompute.debounce(250).collectLatest {
@@ -354,6 +480,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val all = allFolders; val folders = selectedFolders; val videos = includeVideos
             val threshold = largeThresholdMb * ScanWorker.MB
             val seen = viewed; val favs = favourites
+            /** Heavy work off the main thread. */
             val r = withContext(Dispatchers.Default) {
                 val ps = Scope.filter(m, all, folders, videos).map { lib.photo(it) }
                 val a = Analysis.compute(ps, lib::shaFor, threshold)
@@ -373,11 +500,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Bundle of everything recomputeLoop produces. */
     private class Computed(
         val photos: List<Photo>, val analysis: Analysis, val albums: Map<String, List<Photo>>,
         val storage: StorageReport, val stats: OrgStats,
     )
 
+    /** Counts for the organisation status screen. */
     private fun stats(ps: List<Photo>): OrgStats {
         val byCat = HashMap<Category, Int>()
         var analysed = 0; var categorised = 0; var pending = 0; var docs = 0; var shots = 0
@@ -392,6 +521,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return OrgStats(ps.size, analysed, categorised, pending, byCat, docs, shots)
     }
 
+    /** Cached uri -> MediaItem map, rebuilt only when the media list changes. */
     private var byUriCache: Pair<List<MediaItem>, Map<String, MediaItem>>? = null
 
     /** Fast lookup of media by uri, rebuilt only when the media list changes. */
@@ -401,12 +531,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return m.associateBy { it.uri }.also { byUriCache = m to it }
     }
 
+    /** The Photo for a URI, or null if it no longer exists. */
     fun photoByUri(uri: String): Photo? = mediaByUri()[uri]?.let { lib.photo(it) }
 
     // ---------- folders & settings ----------
 
+    /** Whole phone vs chosen folders. */
     fun useWholePhone(v: Boolean) { allFolders = v; prefs.allFolders = v; invalidate() }
 
+    /** Adds or removes a folder from the chosen folders. */
     fun toggleFolder(path: String) {
         val s = selectedFolders.toMutableSet()
         if (!s.remove(path)) s.add(path)
@@ -415,6 +548,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (s.isNotEmpty()) useWholePhone(false) else invalidate()
     }
 
+    /** Adds a folder picked with Android's folder picker (tree document id "primary:DCIM/Camera"). */
     fun addPickedFolder(treeDocId: String) {
         val path = treeDocId.substringAfter(':', "").trim('/')
         val rel = if (path.isEmpty()) "" else "$path/"
@@ -425,19 +559,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         useWholePhone(rel.isEmpty())
     }
 
+    /** Include or exclude videos. */
     fun setVideos(v: Boolean) { includeVideos = v; prefs.includeVideos = v; invalidate() }
+    /** Theme setting. */
     fun setThemeMode(v: Int) { theme = v; prefs.theme = v }
+    /** Large-file threshold. */
     fun setLargeThreshold(mb: Int) { largeThresholdMb = mb; prefs.largeThresholdMb = mb; invalidate() }
+    /** Recycle-bin setting. */
     fun setRecycleBin(v: Boolean) { useRecycleBin = v; prefs.useRecycleBin = v }
+    /** Daily auto-scan on/off (schedules or cancels the job). */
     fun setAuto(v: Boolean) {
         autoScan = v; prefs.autoScan = v
         ScanScheduler.setAuto(getApplication(), v)
     }
+    /** Saves the Claude key and model. */
     fun saveClaude(key: String, mdl: String) {
         prefs.apiKey = key; apiKey = prefs.apiKey
         prefs.model = mdl; model = prefs.model
     }
 
+    /** Auto-organise new photos on/off (arms or cancels the watcher). */
     fun updateAutoOrganise(v: Boolean) {
         autoOrganise = v; prefs.autoOrganise = v
         ScanScheduler.watchNewMedia(getApplication(), v)
@@ -459,12 +600,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- smart organisation: per-photo actions ----------
 
+    /** Remembers that a photo was opened (Recently Viewed). */
     fun recordView(uri: String) {
         viewModelScope.launch(Dispatchers.IO) { db.activity().recordView(ViewEntity(uri, System.currentTimeMillis())) }
     }
 
+    /** Clears Recently Viewed. */
     fun clearViewHistory() { viewModelScope.launch(Dispatchers.IO) { db.activity().clearViews() } }
 
+    /** A gallery favourite or one marked in this app. */
     fun isFavourite(p: Photo) = p.media.isFavorite || p.media.uri in favourites
 
     /** Favourites marked here are kept in the app. The gallery's own favourites are shown but not changed. */
@@ -487,20 +631,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- search ----------
 
+    /** Updates the search text and re-runs the search. */
     fun setSearch(text: String) { searchText = text; searchTrigger.value = searchTrigger.value + 1 }
+    /** Updates the filter chips and re-runs the search. */
     fun setFilters(f: SearchFilters) { searchFilters = f; searchTrigger.value = searchTrigger.value + 1 }
 
     /** Remembers a search the user ran (on this phone only). */
     fun commitSearch(text: String = searchText) {
+        /** Trimmed search text. */
         val t = text.trim()
         if (t.isEmpty()) return
+        /** Newest first, no duplicates. */
         val list = listOf(t) + recentSearches.filter { !it.equals(t, ignoreCase = true) }
         recentSearches = list.take(Prefs.MAX_RECENT_SEARCHES)
         prefs.recentSearches = recentSearches
     }
 
+    /** Clears recent searches. */
     fun clearRecentSearches() { recentSearches = emptyList(); prefs.recentSearches = emptyList() }
 
+    /** Runs the search 200 ms after the last change, cancelling an older search. */
     @OptIn(FlowPreview::class)
     private suspend fun searchLoop() {
         searchTrigger.debounce(200).collectLatest {
@@ -531,24 +681,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- scanning ----------
 
+    /** Starts a scan (manual, auto or new-media). */
     fun startScan(type: String = "manual") = ScanScheduler.runNow(getApplication(), type)
+    /** Stops a running scan. */
     fun stopScan() = ScanScheduler.stop(getApplication())
 
     // ---------- organise with a prompt ----------
 
+    /** "Organise with a prompt": plan (Claude or offline) -> albums. */
     fun organize(text: String = prompt) {
+        /** The prompt. */
         val q = text.trim()
         if (q.isEmpty() || organizing) return
         prompt = q
         error = null
         organizing = true
+        /** Photos at the moment the request started. */
         val ps = photos
         viewModelScope.launch {
             try {
+                /** Network or offline planning, off the main thread. */
                 val planJson = withContext(Dispatchers.IO) {
                     if (apiKey.isNotBlank()) Planner.askClaude(apiKey, model, q, ps)
                     else Planner.offlinePlan(q, ps)
                 }
+                // Apply the plan in the background.
                 result = withContext(Dispatchers.Default) { Organizer.apply(q, Planner.parsePlan(planJson), ps) }
                 lastPlanJson = planJson
             } catch (e: Exception) {
@@ -559,9 +716,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Re-opens a saved view from its stored plan (no network needed). */
     fun openSaved(v: SavedView) {
         prompt = v.prompt
         error = null
+        /** Current photos. */
         val ps = photos
         viewModelScope.launch {
             try {
@@ -573,6 +732,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Saves the current result as a "Saved view". */
     fun saveCurrent() {
         val r = result ?: return
         val plan = lastPlanJson ?: return
@@ -581,6 +741,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.savedViews = list
     }
 
+    /** Deletes a saved view. */
     fun deleteSaved(v: SavedView) {
         val list = savedViews - v
         savedViews = list
@@ -597,18 +758,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- albums ----------
 
+    /** Contents of a smart album. */
     fun smartItems(key: String): List<Photo> = smartAlbums[key].orEmpty()
 
+    /** Photos in a user album, newest first. */
     fun userItems(id: Long): List<Photo> {
         val byUri = mediaByUri()
         return albumLinks[id].orEmpty().mapNotNull { byUri[it] }.map { lib.photo(it) }
     }
 
+    /** Creates an album and returns its id. */
     suspend fun createAlbum(name: String): Long {
         val now = System.currentTimeMillis()
         return db.albums().insert(AlbumEntity(name = name.trim().ifEmpty { "New album" }, createdAt = now, updatedAt = now))
     }
 
+    /** Creates an album, optionally with photos, and optionally opens it. */
     fun newAlbum(name: String, withUris: Collection<String> = emptyList(), open: Boolean = true) {
         viewModelScope.launch {
             val id = createAlbum(name)
@@ -617,21 +782,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Renames an album. */
     fun renameAlbum(id: Long, name: String) {
         if (name.isBlank()) return
         viewModelScope.launch { db.albums().rename(id, name.trim(), System.currentTimeMillis()) }
     }
 
+    /** Deletes an album (photos stay). */
     fun deleteAlbum(id: Long) {
         viewModelScope.launch { db.albums().delete(id) }
     }
 
+    /** Adds photos to an album. */
     suspend fun addToAlbum(id: Long, uris: Collection<String>) {
         val now = System.currentTimeMillis()
         db.albums().addMedia(uris.map { AlbumMediaEntity(id, it, now) })
         db.albums().touch(id, now)
     }
 
+    /** Adds photos in the background, then runs [then]. */
     fun addToAlbumAsync(id: Long, uris: Collection<String>, then: () -> Unit = {}) {
         viewModelScope.launch {
             addToAlbum(id, uris)
@@ -641,6 +810,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Removes photos from an album (files stay). */
     fun removeFromAlbum(id: Long, uris: Collection<String>) {
         viewModelScope.launch {
             uris.toList().chunked(500).forEach { db.albums().removeMedia(id, it) }
@@ -650,23 +820,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- selection ----------
 
+    /** Selects or deselects one item. */
     fun toggle(uri: String) { selection = if (uri in selection) selection - uri else selection + uri }
+    /** Adds items to the selection. */
     fun select(uris: Collection<String>) { selection = selection + uris }
+    /** Removes items from the selection. */
     fun deselect(uris: Collection<String>) { selection = selection - uris.toSet() }
+    /** Clears the selection. */
     fun clearSelection() { selection = emptySet() }
 
     /** Opens a clean-up screen with nothing selected. */
     fun openCleanup(r: Route) { selection = emptySet(); message = null; push(r) }
 
+    /** Selected items that still exist. */
     fun selectedItems(): List<MediaItem> {
         val byUri = mediaByUri()
         return selection.mapNotNull { byUri[it] }
     }
 
+    /** A copy or look-alike group by id. */
     fun group(id: String): DupGroup? = (analysis.exact + analysis.similar).firstOrNull { it.id == id }
 
     // ---------- safe deletion ----------
 
+    /** Opens the review screen for the selection. */
     fun reviewSelection() { if (selection.isNotEmpty()) { message = null; push(Route.ReviewDelete) } }
 
     /** After the user confirmed on the review screen: re-check the files, then ask Android. */
@@ -677,12 +854,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         message = null
         viewModelScope.launch {
             val ctx = getApplication<Application>()
+            /** Skip files deleted elsewhere since they were listed. */
             val present = withContext(Dispatchers.IO) { MediaRepo.stillPresent(ctx, items.map { it.uri }) }
             alreadyGone = items.count { it.uri !in present }
             requested = items.filter { it.uri in present }
             if (requested.isEmpty()) { reconcile(); return@launch }
             val uris = requested.map { Uri.parse(it.uri) }
             try {
+                // Choose how to delete, by Android version and the recycle-bin setting.
                 when {
                     Build.VERSION.SDK_INT >= 30 && useRecycleBin -> {
                         pending = Pending.TRASH
@@ -706,6 +885,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Called with the result of Android's own confirmation dialog. */
+    /** Called by AppRoot with the result of Android's own confirmation dialog. */
     fun onConsentResult(ok: Boolean) {
         consentRequest = null
         when (pending) {
@@ -726,6 +906,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     resolver.delete(Uri.parse(m.uri), null, null)
                     legacyQueue = legacyQueue.drop(1)
                 } catch (e: SecurityException) {
+                    /** Android 10 asks for consent per file through a RecoverableSecurityException. */
                     val sender = Api29.consentSender(e)
                     if (sender != null) {
                         withContext(Dispatchers.Main) { consentRequest = sender }
@@ -745,16 +926,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val asked = requested
         viewModelScope.launch {
             val ctx = getApplication<Application>()
+            /** Which of the requested files still exist. */
             val still = withContext(Dispatchers.IO) { MediaRepo.stillPresent(ctx, asked.map { it.uri }) }
             val removed = asked.filter { it.uri !in still }
             val stillThere = asked.filter { it.uri in still }
             val toBin = pending == Pending.TRASH
             val r = CleanupReceipt(asked.size + alreadyGone, removed, stillThere, alreadyGone, toBin, cancelled)
+            /** Files to forget: the removed ones and selected ones that had already gone. */
             val gone = removed.map { it.uri }.toSet() + selection.filter { s -> asked.none { it.uri == s } }
             media = media.filter { it.uri !in gone }
             allFolderCounts = MediaRepo.folders(media)
             withContext(Dispatchers.IO) {
                 if (gone.isNotEmpty()) lib.forget(gone)
+                // Clean-up history row.
                 db.history().insertCleanup(
                     CleanupEventEntity(
                         createdAt = System.currentTimeMillis(), requestedCount = r.requested,
@@ -771,22 +955,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             receipt = r
             selection = selection - gone
             deleting = false
+            // Show the receipt (replacing the review screen).
             if (stack.lastOrNull() == Route.ReviewDelete) replaceTop(Route.Receipt) else push(Route.Receipt)
         }
     }
 
+    /** Loads the recycle bin. */
     fun loadTrash() {
         viewModelScope.launch {
             trashed = withContext(Dispatchers.IO) { MediaRepo.queryTrashed(getApplication()) }
         }
     }
 
+    /** Restores everything in the recycle bin (Android asks for consent). */
     fun restoreAll() {
         if (Build.VERSION.SDK_INT < 30 || trashed.isEmpty()) return
         pending = Pending.RESTORE
         consentRequest = Api30.trashRequest(resolver, trashed.map { Uri.parse(it.uri) }, false)
     }
 
+    /** Empties the recycle bin for good (Android asks for consent). */
     fun emptyBin() {
         if (Build.VERSION.SDK_INT < 30 || trashed.isEmpty()) return
         pending = Pending.EMPTY_BIN
@@ -794,16 +982,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
+/** Android 11+ helpers for the system trash/delete consent dialogs. */
 @RequiresApi(30)
 private object Api30 {
+    /** Consent request to move to (or restore from) the recycle bin. */
     fun trashRequest(r: android.content.ContentResolver, uris: List<Uri>, trash: Boolean): IntentSender =
         MediaStore.createTrashRequest(r, uris, trash).intentSender
 
+    /** Consent request to delete for good. */
     fun deleteRequest(r: android.content.ContentResolver, uris: List<Uri>): IntentSender =
         MediaStore.createDeleteRequest(r, uris).intentSender
 }
 
+/** Android 10 helper. */
 private object Api29 {
+    /** Extracts the consent dialog from Android 10's security exception. */
     fun consentSender(e: SecurityException): IntentSender? =
         (e as? RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
 }

@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  Full preview of one photo or video with its details: size, date, folder, quality estimate,
+  categories, Smart Categories, document details, labels and text, and actions (open in gallery,
+  share, add to album, delete).
+*/
+
 @file:OptIn(ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
@@ -61,16 +68,19 @@ import java.util.Date
 fun PhotoScreen(vm: AppViewModel, uriString: String) {
     val p = remember(uriString, vm.media, vm.analysis) { vm.photoByUri(uriString) }
     if (p == null) {
+        // The photo no longer exists: go back.
         LaunchedEffect(Unit) { vm.pop() }
         return
     }
     val ctx = LocalContext.current
     val uri = Uri.parse(p.media.uri)
     // Remembered for "Recently viewed" (only views inside this app can be known).
+    // Remember the view for "Recently Viewed".
     LaunchedEffect(uriString) { vm.recordView(uriString) }
     val fav = vm.isFavourite(p)
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        // Title bar with the favourite button.
         topBar = {
             BackTopBar(p.media.name, { vm.pop() }) {
                 IconButton(

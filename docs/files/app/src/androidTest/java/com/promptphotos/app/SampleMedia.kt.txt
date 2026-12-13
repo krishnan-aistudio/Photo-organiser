@@ -1,0 +1,7 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/SampleMedia.kt
+==================================================================
+
+PURPOSE
+Helper for instrumented tests: draws images (text cards, gradients), saves them into MediaStore as
+real JPEG/PNG files, can save raw bytes and insert PNG text chunks (to simulate AI generator
+metadata), and deletes everything after the test. Not a test itself.

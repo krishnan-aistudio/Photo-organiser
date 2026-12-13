@@ -1,0 +1,6 @@
+FILE: app/proguard-rules.pro
+============================
+
+PURPOSE
+Extra R8 rules for the release build. Keeps the constructors of ScanWorker, AutoScanWorker and
+SmartCategoryWorker, because WorkManager creates workers by class name at runtime.

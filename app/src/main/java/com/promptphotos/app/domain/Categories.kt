@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The original 13 photo categories (People, Nature, Food, ... Other) used by Smart Albums, the
+  categoriser that works them out from labels/text/folders, and the rules for manual corrections.
+  (The newer Smart Categories feature lives in the smartcat package and does not change this file.)
+*/
+
 package com.promptphotos.app.domain
 
 /** The categories a photo can belong to. A photo can be in several. */
@@ -16,7 +23,9 @@ enum class Category(val key: String, val title: String, val description: String)
     SOCIAL("social", "Social media", "Pictures saved by WhatsApp, Instagram, Telegram and similar apps."),
     OTHER("other", "Other photos", "Analysed photos that fit none of the categories above.");
 
+    /** Finds a category from its database key. */
     companion object {
+        /** Returns null for unknown keys (e.g. a category removed in a later version). */
         fun of(key: String?): Category? = entries.firstOrNull { it.key == key }
     }
 }
@@ -27,11 +36,13 @@ enum class CategorySource(val code: Int) {
     /** The user removed an automatic category; the scan must not add it back. */
     REJECTED(2);
 
+    /** Finds a source from its database code; unknown codes count as automatic. */
     companion object {
         fun of(code: Int) = entries.firstOrNull { it.code == code } ?: AUTO
     }
 }
 
+/** One category of one photo, with its confidence and where it came from. */
 data class CategoryHit(val category: Category, val confidence: Float, val source: CategorySource = CategorySource.AUTO) {
     /** "Likely" or "Possibly": wording the screens use so guesses are not shown as facts. */
     val wording: String
@@ -60,8 +71,10 @@ object Categoriser {
     /** Labels below this ML Kit confidence are ignored. */
     const val MIN_LABEL = 0.5f
 
+    /** Shorthand for building a label -> weight map. */
     private fun w(vararg pairs: Pair<String, Float>) = pairs.toMap()
 
+    /** For each category: which ML Kit labels count as evidence and how strongly (weight 0-1). */
     private val LABEL_WEIGHTS: Map<Category, Map<String, Float>> = mapOf(
         Category.PEOPLE to w(
             "selfie" to 1f, "smile" to .95f, "crowd" to .9f, "team" to .85f, "baby" to .9f, "bride" to .9f, "child" to .85f,
@@ -105,31 +118,40 @@ object Categoriser {
         ),
     )
 
+    /** Folder names of chat and social apps; photos saved there go to "Social media". */
     private val SOCIAL_FOLDERS = listOf(
         "whatsapp", "instagram", "telegram", "facebook", "messenger", "snapchat", "twitter", "sharechat", "signal", "pinterest",
         "threads", "moj", "josh", "reddit",
     )
+    /** Labels that make a short caption look like a meme. */
     private val MEME_LABELS = setOf("comics", "cartoon", "font", "poster", "illustration", "meme")
 
     /** Ways a photo can be in a category, worked out from what the scan found. */
     fun categorise(m: MediaItem, info: IndexInfo?, doc: DocInfo? = null): List<CategoryHit> {
+        /** Running confidence per category. */
         val scores = HashMap<Category, Float>()
+        /** Combines new evidence with what is there: 1 - (1 - old) * (1 - new), capped at 0.99. */
         fun add(c: Category, conf: Float) {
             val prev = scores[c] ?: 0f
             scores[c] = (1f - (1f - prev) * (1f - conf.coerceIn(0f, 1f))).coerceAtMost(0.99f)
         }
 
+        /** Ignore weak labels. */
         val labels = info?.labels.orEmpty().filter { it.second >= MIN_LABEL }.map { it.first.lowercase() to it.second }
+        // Each label adds evidence for every category that lists it.
         for ((cat, weights) in LABEL_WEIGHTS) for ((label, conf) in labels) weights[label]?.let { add(cat, conf * it) }
 
+        /** Text read from the picture (OCR). */
         val text = info?.text.orEmpty()
         val shot = ScreenshotIntel.confidence(m, text)
         if (shot > 0f) add(Category.SCREENSHOTS, shot)
 
+        /** Folder path and album name, used for app-folder rules. */
         val path = (m.relPath + "/" + m.bucket).lowercase()
         val social = SOCIAL_FOLDERS.any { path.contains(it) }
         if (social && !m.isVideo) add(Category.SOCIAL, 0.9f)
 
+        // Text-based rules only make sense for analysed photos, not videos.
         if (!m.isVideo && info != null) {
             val docType = doc?.type ?: DocumentIntel.classify(text)
             when {
@@ -158,7 +180,9 @@ object Categoriser {
             }
         }
 
+        /** Keep hits that are at least weak evidence; the screens hide those below SHOW_AT. */
         val hits = scores.filter { it.value >= MIN_LABEL * 0.8f }.map { CategoryHit(it.key, it.value) }
+        /** If nothing is confident enough, the photo goes to "Other". */
         val shown = hits.any { it.confidence >= SHOW_AT }
         return if (!shown && info != null && !m.isVideo) hits + CategoryHit(Category.OTHER, 1f) else hits
     }
@@ -168,8 +192,11 @@ object Categoriser {
      * [SHOW_AT] that the user hasn't removed. Sorted by confidence.
      */
     fun effective(stored: List<CategoryHit>): List<CategoryHit> {
+        /** Categories the user removed by hand. */
         val rejected = stored.filter { it.source == CategorySource.REJECTED }.map { it.category }.toSet()
+        /** Categories the user added by hand. */
         val manual = stored.filter { it.source == CategorySource.MANUAL }
+        /** Automatic categories that are confident, not removed and not already set manually. */
         val auto = stored.filter { it.source == CategorySource.AUTO && it.confidence >= SHOW_AT && it.category !in rejected && manual.none { m -> m.category == it.category } }
         val all = manual + auto
         // "Other" only makes sense when nothing else applies.

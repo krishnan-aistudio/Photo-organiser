@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  On-device tests for the Library: resume after interruption, change detection, prune protection with
+  limited access, saved categories with manual choices, protected document corrections.
+*/
+
 package com.promptphotos.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -29,6 +35,7 @@ class LibraryTest {
     /** Only removes this test's own rows, never other scan data. */
     @After fun tearDown() = lib.forget((1L..6L).map { item(it).uri })
 
+    // Test: Analysed items are skipped on resume.
     @Test fun analysedItemsAreSkippedOnResume() {
         val m = item(1)
         assertTrue(lib.needsIndex(m))
@@ -38,6 +45,7 @@ class LibraryTest {
         assertEquals(7L, lib[m.uri]?.dhash)
     }
 
+    // Test: Changed files are analysed again.
     @Test fun changedFilesAreAnalysedAgain() {
         val m = item(2)
         lib.putIndex(m, IndexInfo(emptyList(), "", 5L, dhash = 1L, sharpness = 1.0))
@@ -50,6 +58,7 @@ class LibraryTest {
         assertEquals("abc", lib.shaFor(m))
     }
 
+    // Test: Prune skipped when access is limited.
     @Test fun pruneSkippedWhenAccessIsLimited() {
         val m = item(3)
         lib.putIndex(m, IndexInfo(emptyList(), "", 5L, 1L, 1.0, 120.0, 0.0)); lib.save()
@@ -60,6 +69,7 @@ class LibraryTest {
         assertTrue(lib.needsIndex(m))
     }
 
+    // Test: Categories are saved and manual choices survive rescans.
     @Test fun categoriesAreSavedAndManualChoicesSurviveRescans() {
         val m = item(4)
         lib.putIndex(m, IndexInfo(listOf("Dog" to 0.95f), "", 5L, 1L, 300.0, 120.0, 0.0))
@@ -85,6 +95,7 @@ class LibraryTest {
         assertTrue(db.categories().urisIn(Category.TRAVEL.key, Categoriser.SHOW_AT).contains(m.uri))
     }
 
+    // Test: Corrected document details are not overwritten.
     @Test fun correctedDocumentDetailsAreNotOverwritten() {
         val m = item(5)
         lib.putIndex(m, IndexInfo(emptyList(), "Grand Total 100.00\nTax invoice GSTIN", 5L, 1L, 300.0, 120.0, 0.0))
@@ -98,6 +109,7 @@ class LibraryTest {
         assertTrue(lib.doc(m.uri)?.userEdited == true)
     }
 
+    // Test: Edited files are categorised again.
     @Test fun editedFilesAreCategorisedAgain() {
         val m = item(6)
         lib.putIndex(m, IndexInfo(emptyList(), "", 5L, 1L, 300.0, 120.0, 0.0)); lib.save()

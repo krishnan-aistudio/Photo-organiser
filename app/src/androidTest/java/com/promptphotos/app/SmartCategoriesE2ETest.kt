@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  End-to-end Smart Categories test on a real Android system: real files -> scan -> Smart Categories
+  worker -> Room; checks categories, AI provenance, no repeated work, manual choices surviving a full
+  rescan, and that deleting a category keeps the photo.
+*/
+
 package com.promptphotos.app
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -58,6 +65,7 @@ class SmartCategoriesE2ETest {
         }
     }
 
+    // Test: Real files are sorted and user choices survive.
     @Test fun realFilesAreSortedAndUserChoicesSurvive() {
         val onam = media.save("po_test_onam.jpg", "Pictures/PO-Test/", media.textImage(1200, 900, listOf("Happy Onam", "to all our customers"), size = 80f), png = false).toString()
         val news = media.save(
@@ -119,6 +127,7 @@ class SmartCategoriesE2ETest {
         assertNotNull(Library.get(ctx)[plain])
     }
 
+    // Test: Built in categories are seeded once.
     @Test fun builtInCategoriesAreSeededOnce() {
         store.ensureLoaded()
         val dao = AppDatabase.get(ctx).smartCategories()

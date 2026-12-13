@@ -1,0 +1,9 @@
+FILE: app/src/test/java/com/promptphotos/app/InsightsTest.kt
+============================================================
+
+PURPOSE
+JVM unit tests for domain/Insights.kt and data/LabelCodec.kt: media breakdowns, Analysis on empty,
+one-photo and mixed libraries, DeleteGuard, StorageInsights recommendations (each file counted once)
+and the label text format.
+HOW TO RUN
+gradle testDebugUnitTest.

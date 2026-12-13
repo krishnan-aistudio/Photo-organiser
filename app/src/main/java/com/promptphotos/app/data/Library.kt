@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  The shared in-memory index of everything the scan learned (labels, text, fingerprints, categories,
+  document details), backed by the Room database. Both the screens and the background scan use the
+  same singleton, so they always agree. Writes are batched ("dirty" sets) and saved in transactions.
+*/
+
 package com.promptphotos.app.data
 
 import android.content.Context
@@ -33,15 +40,23 @@ import java.util.concurrent.ConcurrentHashMap
  * text only, never images). Your photo folders are never written to.
  */
 class Library private constructor(ctx: Context) {
+    /** Application context (never an Activity, to avoid leaks). */
     private val app = ctx.applicationContext
+    /** The Room database. */
     private val db = AppDatabase.get(app)
+    /** Database rows by content URI. */
     private val rows = ConcurrentHashMap<String, MediaItemEntity>()
+    /** Scan results by URI (only for analysed items). */
     private val infos = ConcurrentHashMap<String, IndexInfo>()
+    /** Saved categories by URI. */
     private val cats = ConcurrentHashMap<String, List<CategoryHit>>()
+    /** Saved document details by URI. */
     private val docs = ConcurrentHashMap<String, DocInfo>()
+    /** URIs whose media_item row changed and must be written on the next save(). */
     private val dirty: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Items whose automatic categories / document details changed and must be written. */
     private val dirtySmart: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Counter that changes on every update; observed by the view model. */
     private val _version = MutableStateFlow(0)
     @Volatile private var loaded = false
 
@@ -50,10 +65,13 @@ class Library private constructor(ctx: Context) {
 
     /** Call from a background thread. */
     fun ensureLoaded() {
+        // Fast path: already loaded (no lock needed).
         if (loaded) return
+        // Double-checked locking so only one thread loads.
         synchronized(this) {
             if (loaded) return
             var all = db.media().all()
+            // Empty database: try importing v1.x JSON results once.
             if (all.isEmpty()) {
                 val imported = LegacyImport.run(app)
                 if (imported.isNotEmpty()) {
@@ -62,6 +80,7 @@ class Library private constructor(ctx: Context) {
                     all = imported
                 }
             }
+            // Fill the in-memory maps.
             all.forEach { e ->
                 rows[e.uri] = e
                 toInfo(e)?.let { infos[e.uri] = it }
@@ -73,12 +92,16 @@ class Library private constructor(ctx: Context) {
         bump()
     }
 
+    /** Scan results of one item (null = not analysed). */
     operator fun get(uri: String): IndexInfo? = infos[uri]
+    /** How many items have been analysed. */
     val indexedCount: Int get() = infos.size
+    /** How many items have saved categories. */
     val categorisedCount: Int get() = rows.values.count { it.smartVersion > 0 }
 
     /** The item with everything known about it: scan results, saved categories, document details. */
     fun photo(m: MediaItem): Photo {
+        /** The saved row for this item (may be null). */
         val r = rows[m.uri]
         // Saved categories are used once the item was categorised, or if the user set some by hand.
         val stored = cats[m.uri]?.takeIf { (r?.smartVersion ?: 0) > 0 || it.any { h -> h.source != CategorySource.AUTO } }
@@ -88,14 +111,18 @@ class Library private constructor(ctx: Context) {
     /** Before the scan has categorised an item, manual choices are combined with categories worked out on the fly. */
     private fun mergeLive(m: MediaItem, stored: List<CategoryHit>, r: MediaItemEntity?): List<CategoryHit> {
         if ((r?.smartVersion ?: 0) > 0) return stored
+        /** Categories worked out right now from the labels, for items not categorised yet. */
         val live = Categoriser.categorise(m, infos[m.uri], docs[m.uri])
         return stored + live.filter { l -> stored.none { it.category == l.category } }
     }
 
+    /** True once the scan's organise stage saved categories for this item. */
     fun isCategorised(uri: String): Boolean = (rows[uri]?.smartVersion ?: 0) > 0
 
+    /** Everything saved for an item, including manual choices. */
     fun storedCategories(uri: String): List<CategoryHit> = cats[uri].orEmpty()
 
+    /** Converts a database row into the small StoredState used by IndexPolicy. */
     private fun state(r: MediaItemEntity?): StoredState? = r?.let {
         StoredState(
             indexedAt = it.indexedAt, dateModified = it.dateModified, hasFingerprint = it.perceptualHash != null,
@@ -113,13 +140,16 @@ class Library private constructor(ctx: Context) {
     /** True if categories and document details must be worked out (no image is read). */
     fun needsSmart(m: MediaItem): Boolean = IndexPolicy.needsSmart(state(rows[m.uri]), m)
 
+    /** True if the item should get one extra OCR read at a larger size. */
     fun needsDeepText(m: MediaItem): Boolean = IndexPolicy.needsDeepText(
         state(rows[m.uri]), m, infos[m.uri]?.text.orEmpty(), infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first },
     )
 
+    /** Saves fresh scan results for one item (in memory; written on the next save()). */
     fun putIndex(m: MediaItem, info: IndexInfo) {
         val old = rows[m.uri]
         val base = withMeta(old, m)
+        /** "fresh" = new or changed file: its categories and larger text read must be redone. */
         val fresh = old == null || old.indexedAt == 0L || IndexPolicy.changed(state(old)!!, m) || old.indexedAt != info.indexedAt
         rows[m.uri] = base.copy(
             labels = LabelCodec.encode(info.labels),
@@ -174,6 +204,7 @@ class Library private constructor(ctx: Context) {
      * row per category, so the user's choice replaces the automatic one and later scans keep it.
      */
     fun setManualCategory(uri: String, c: Category, add: Boolean) {
+        /** Manual add = confidence 1 + MANUAL; manual remove = REJECTED (scans won't add it back). */
         val hit = CategoryHit(c, if (add) 1f else 0f, if (add) CategorySource.MANUAL else CategorySource.REJECTED)
         cats[uri] = cats[uri].orEmpty().filter { it.category != c } + hit
         db.categories().upsert(listOf(toEntity(uri, hit, System.currentTimeMillis())))
@@ -182,16 +213,19 @@ class Library private constructor(ctx: Context) {
 
     /** The user corrected a document's details. Marked as edited so scans never overwrite it. */
     fun updateDoc(uri: String, doc: DocInfo) {
+        /** Marked as edited so later scans never overwrite the user's correction. */
         val d = doc.copy(userEdited = true)
         docs[uri] = d
         db.docs().upsert(listOf(toEntity(uri, d)))
         bump()
     }
 
+    /** Document details of one item, if any. */
     fun doc(uri: String): DocInfo? = docs[uri]
 
     /** SHA-256 of the file if known and still valid for its current size and date. */
     fun shaFor(m: MediaItem): String? {
+        /** Copy hashes are only trusted while the file's size|modified stamp is unchanged. */
         val r = rows[m.uri] ?: return null
         return when (r.hashStamp) {
             m.contentStamp -> r.contentHash
@@ -200,15 +234,18 @@ class Library private constructor(ctx: Context) {
         }
     }
 
+    /** Saves a copy hash with the stamp it is valid for. */
     fun putSha(m: MediaItem, sha: String) {
         rows[m.uri] = withMeta(rows[m.uri], m).copy(contentHash = sha, hashStamp = m.contentStamp)
         dirty += m.uri
     }
 
+    /** Tells observers (screens) that something changed. */
     fun bump() = _version.update { it + 1 }
 
     /** Writes changed rows to the database. Call from a background thread. */
     fun save() {
+        /** Snapshot and clear the dirty sets first, so changes made meanwhile are kept for the next save. */
         val keys = dirty.toList()
         val smartKeys = dirtySmart.toList()
         if (keys.isEmpty() && smartKeys.isEmpty()) return
@@ -236,10 +273,12 @@ class Library private constructor(ctx: Context) {
      */
     fun prune(existingUris: Set<String>, limitedAccess: Boolean) {
         if (existingUris.isEmpty() || limitedAccess) return
+        /** Rows for files that are no longer in MediaStore. */
         val gone = rows.keys.filter { it !in existingUris }
         if (gone.isNotEmpty()) forget(gone)
     }
 
+    /** Removes items (and their categories, documents, views, favourites) from memory and the database. */
     fun forget(uris: Collection<String>) {
         uris.forEach { rows.remove(it); infos.remove(it); cats.remove(it); docs.remove(it); dirty.remove(it); dirtySmart.remove(it) }
         db.runInTransaction {
@@ -254,6 +293,7 @@ class Library private constructor(ctx: Context) {
         bump()
     }
 
+    /** Settings -> Clear scan data. Keeps the user's own categories and corrected documents. */
     fun clearScans() {
         synchronized(this) {
             rows.clear(); infos.clear(); cats.clear(); docs.clear(); dirty.clear(); dirtySmart.clear()
@@ -296,6 +336,7 @@ class Library private constructor(ctx: Context) {
         bump()
     }
 
+    /** Builds a row with the latest MediaStore metadata, keeping any saved scan results. */
     private fun withMeta(old: MediaItemEntity?, m: MediaItem): MediaItemEntity {
         val meta = MediaItemEntity(
             uri = m.uri, mediaStoreId = m.id, displayName = m.name, mimeType = m.mime,
@@ -309,25 +350,32 @@ class Library private constructor(ctx: Context) {
         ) ?: meta
     }
 
+    /** Database row -> IndexInfo (null if never analysed). */
     private fun toInfo(e: MediaItemEntity): IndexInfo? =
         if (e.indexedAt == 0L) null
         else IndexInfo(LabelCodec.decode(e.labels), e.ocrText, e.indexedAt, e.perceptualHash, e.sharpness, e.brightness, e.clipped)
 
+    /** Singleton access and conversion helpers between database rows and domain objects. */
     companion object {
+        /** The one shared Library instance. */
         @Volatile private var instance: Library? = null
         fun get(ctx: Context): Library =
             instance ?: synchronized(this) { instance ?: Library(ctx.applicationContext).also { instance = it } }
 
+        /** Database category row -> CategoryHit (unknown keys are skipped). */
         fun toHit(e: MediaCategoryEntity): CategoryHit? =
             Category.of(e.categoryKey)?.let { CategoryHit(it, e.confidence, CategorySource.of(e.source)) }
 
+        /** CategoryHit -> database row. */
         fun toEntity(uri: String, h: CategoryHit, now: Long) =
             MediaCategoryEntity(uri, h.category.key, h.confidence, h.source.code, now)
 
+        /** Database document row -> DocInfo. */
         fun toDoc(e: DocInfoEntity) = DocInfo(
             DocType.of(e.docType), ScreenshotType.of(e.screenshotType), e.merchant, e.docDate, e.amount, e.currency, e.reference, e.userEdited,
         )
 
+        /** DocInfo -> database row. */
         fun toEntity(uri: String, d: DocInfo) = DocInfoEntity(
             mediaUri = uri, docType = d.type?.key, screenshotType = d.screenshotType?.key, merchant = d.merchant, docDate = d.date,
             amount = d.amount, currency = d.currency, reference = d.reference, userEdited = d.userEdited, updatedAt = System.currentTimeMillis(),

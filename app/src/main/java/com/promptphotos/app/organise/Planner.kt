@@ -1,3 +1,10 @@
+/*
+  FILE OVERVIEW
+  "Organise with a prompt", step 1: turns the user's request into a JSON Plan. With a Claude API key it
+  sends the prompt plus a TEXT summary of the library (labels, folder names, dates, counts; never
+  photos) to Anthropic's API; without one it builds a simple keyword plan on the phone.
+*/
+
 package com.promptphotos.app.organise
 
 import com.promptphotos.app.domain.*
@@ -16,17 +23,28 @@ import java.util.Locale
  * The other fields are requirements (all must hold).
  */
 data class Match(
+    /** Matches if the photo has any of these labels. */
     val labelsAny: List<String> = emptyList(),
+    /** ...or any of these words in its text or file name. */
     val textAny: List<String> = emptyList(),
+    /** ...or is in a folder containing any of these. */
     val foldersAny: List<String> = emptyList(),
+    /** ...or its file name contains any of these. */
     val nameAny: List<String> = emptyList(),
+    /** The photo must have all of these labels. */
     val labelsAll: List<String> = emptyList(),
+    /** The photo must have none of these labels. */
     val excludeLabels: List<String> = emptyList(),
+    /** Allowed kinds: photo, video, screenshot, document. */
     val kinds: List<String> = emptyList(),
+    /** Earliest date taken (ms). */
     val dateFrom: Long? = null,
+    /** Latest date taken (ms). */
     val dateTo: Long? = null,
+    /** Labels below this confidence are ignored. */
     val minConfidence: Float = 0.6f,
 ) {
+    /** True if the photo meets the requirements and (if any alternatives are given) at least one of them. */
     fun matches(p: Photo): Boolean {
         val labels = p.labelSet(minConfidence)
         if (kinds.isNotEmpty() && p.kind !in kinds) return false
@@ -34,6 +52,7 @@ data class Match(
         if (dateTo != null && p.media.dateTaken > dateTo) return false
         if (labelsAll.isNotEmpty() && !labelsAll.all { it in labels }) return false
         if (excludeLabels.any { it in labels }) return false
+        /** With no alternatives, the requirements alone decide. */
         val hasAny = labelsAny.isNotEmpty() || textAny.isNotEmpty() || foldersAny.isNotEmpty() || nameAny.isNotEmpty()
         if (!hasAny) return true
         if (labelsAny.any { it in labels }) return true
@@ -47,24 +66,36 @@ data class Match(
     }
 }
 
+/** One album the plan asks for: name, description and which photos belong in it. */
 data class AlbumRule(val name: String, val description: String, val match: Match)
 
+/** A parsed plan: title, summary, optional scope, albums, optional grouping and options. */
 data class Plan(
+    /** Title shown above the results. */
     val title: String,
+    /** One-line explanation shown under the title. */
     val summary: String,
+    /** Optional filter applied before anything else. */
     val scope: Match?,
+    /** Named albums, in order. */
     val albums: List<AlbumRule>,
+    /** Optional grouping for the rest: event, day, month, year, folder, kind, label. */
     val groupBy: String?,
+    /** true = a photo may appear in several albums. */
     val allowOverlap: Boolean,
+    /** true = add an "Everything else" album. */
     val includeLeftover: Boolean,
 )
 
+/** Builds plans (online with Claude, or offline) and parses them. */
 object Planner {
 
+    /** Date format used in plans and the summary. */
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
 
     // ---------- parsing ----------
 
+    /** Parses and validates plan JSON (from Claude or the offline planner). */
     fun parsePlan(json: String): Plan {
         val o = JSONObject(json)
         return Plan(
@@ -89,10 +120,13 @@ object Planner {
         )
     }
 
+    /** Parses one "match" object. */
     private fun parseMatch(o: JSONObject): Match {
+        /** A JSON array of strings as a lower-case list. */
         fun list(k: String) = (o.optJSONArray(k) ?: JSONArray()).let { a ->
             (0 until a.length()).map { a.optString(it).lowercase().trim() }.filter { it.isNotEmpty() }
         }
+        /** A "yyyy-MM-dd" date as ms (end of day for the upper bound). */
         fun date(k: String, endOfDay: Boolean): Long? {
             val s = o.optString(k, "")
             if (s.length < 10) return null
@@ -116,12 +150,15 @@ object Planner {
 
     // ---------- library summary sent to Claude (text only, no images) ----------
 
+    /** The text summary sent to Claude: counts, date range, top folders, top labels and common words. */
     fun librarySummary(photos: List<Photo>): String {
+        /** Built as plain text. */
         val sb = StringBuilder()
         sb.append("Today: ").append(dayFmt.format(Date())).append('\n')
         sb.append("Items: ").append(photos.size).append(" (")
         sb.append(photos.groupingBy { it.kind }.eachCount().entries.joinToString { "${it.key}: ${it.value}" })
         sb.append(")\n")
+        /** How many items have scan results. */
         val scanned = photos.count { it.info != null }
         sb.append("Scanned for labels: ").append(scanned).append(" of ").append(photos.size).append('\n')
         if (photos.isNotEmpty()) {
@@ -177,6 +214,7 @@ Rules:
 
     /** Returns the raw JSON plan text. Throws with a readable message on failure. */
     fun askClaude(apiKey: String, model: String, prompt: String, photos: List<Photo>): String {
+        /** Request body for Anthropic's Messages API. */
         val body = JSONObject()
             .put("model", model)
             .put("max_tokens", 2500)
@@ -189,6 +227,7 @@ Rules:
                     )
                 )
             )
+        /** HTTPS request with the user's own API key. */
         val conn = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20_000
@@ -233,6 +272,7 @@ Rules:
 
     // ---------- offline fallback ----------
 
+    /** Words ignored by the offline planner. */
     private val stop = setOf(
         "the", "and", "for", "with", "all", "my", "me", "show", "find", "photos", "photo", "pictures", "picture",
         "pics", "images", "group", "sort", "organise", "organize", "into", "from", "that", "this", "have", "are",
@@ -242,7 +282,9 @@ Rules:
 
     /** Simple keyword plan used when no API key is set. Returns JSON. */
     fun offlinePlan(prompt: String, photos: List<Photo>): String {
+        /** The prompt in lower case. */
         val q = prompt.lowercase()
+        /** Guess a grouping from words like "trip", "month", "folder". */
         val groupBy = when {
             "trip" in q || "event" in q || "outing" in q -> "event"
             "month" in q -> "month"
@@ -252,15 +294,22 @@ Rules:
             "type" in q || "kind" in q -> "kind"
             else -> null
         }
+        /** Remaining meaningful words (singular). */
         val words = q.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 3 && it !in stop }.map { it.trimEnd('s') }
+        /** All labels the scan found in this library. */
         val vocab = photos.flatMap { it.labelSet(0.5f) }.toSet()
+        /** Labels that match words of the prompt. */
         val labels = vocab.filter { l -> words.any { w -> l.contains(w) || w.contains(l) } }
+        /** The plan, built as JSON so it goes through the same parser as Claude's plans. */
         val o = JSONObject()
             .put("title", prompt.take(60))
             .put("includeLeftover", groupBy != null)
         if (groupBy != null) o.put("groupBy", groupBy)
+        /** At most one "Matches" album. */
         val albums = JSONArray()
+        /** Words that ask for a kind of item. */
         val kindWords = mapOf("screenshot" to "screenshot", "video" to "video", "document" to "document")
+        /** Kinds named in the prompt. */
         val kinds = kindWords.filterKeys { k -> words.any { it.startsWith(k.take(5)) } }.values.toList()
         if (words.isNotEmpty() && (groupBy == null || labels.isNotEmpty() || kinds.isNotEmpty())) {
             val m = JSONObject()

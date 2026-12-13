@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Opens the real app on an emulator with real scanned files, walks through the main screens
+  (including Smart Categories) and saves a screenshot of each for review.
+*/
+
 package com.promptphotos.app
 
 import android.Manifest
@@ -81,6 +87,7 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
+    // Test: Walk through main screens.
     @Test fun walkThroughMainScreens() {
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }

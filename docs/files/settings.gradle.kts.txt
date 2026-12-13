@@ -1,0 +1,6 @@
+FILE: settings.gradle.kts
+=========================
+
+PURPOSE
+Tells Gradle which repositories to use for plugins and libraries (Google Maven, Maven Central,
+Gradle Plugin Portal), names the project and includes the single module ":app".

@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/data/Prefs.kt
+==========================================================
+
+PURPOSE
+Stores and reads all user settings, and reads device storage sizes.
+
+CONTENTS
+- Prefs: onboarding done, Claude API key and model, include videos, whole phone vs chosen folders,
+  theme, large-file threshold, daily auto-scan, recycle bin, auto-organise new photos,
+  recent searches (last 10) and saved prompt views. Stored in SharedPreferences "settings".
+- DeviceInfo: total/free phone storage (StatFs) and the size of the app's own data.
+
+USED BY
+AppViewModel (settings screens), App.kt, ScanWorker, NewMediaWorker, SmartCategoryWorker.

@@ -1,0 +1,9 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/UiScreenshotsTest.kt
+========================================================================
+
+PURPOSE
+Launches the real app with real scanned files and walks through Home, Albums, Search, photo details,
+Clean, Settings, document review, Organisation, Insights and the Smart Categories screens, saving a
+screenshot of each (published to the ui-screenshots-api29/34 branches by the workflow).
+HOW TO RUN
+Instrumented tests workflow.

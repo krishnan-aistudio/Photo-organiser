@@ -1,3 +1,8 @@
+/*
+  FILE OVERVIEW
+  Test helpers that build MediaItem and Photo objects for the JVM unit tests (no Android needed).
+*/
+
 package com.promptphotos.app
 
 import com.promptphotos.app.domain.IndexInfo

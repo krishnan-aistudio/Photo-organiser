@@ -1,3 +1,9 @@
+/*
+  FILE OVERVIEW
+  Test helper that creates real image files in MediaStore (drawn with Canvas, or raw bytes with
+  metadata such as PNG text chunks) and deletes them afterwards.
+*/
+
 package com.promptphotos.app
 
 import android.content.ContentValues
