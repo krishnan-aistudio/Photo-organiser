@@ -119,6 +119,9 @@ class UiScreenshotsTest {
             shot("01_home")
             rule.onNodeWithTag("homeMore").performClick()
             shot("01b_home_more_menu")
+            // Close the menu by choosing an item (a popup has no window focus for Back on newer Android).
+            rule.onNodeWithTag("more_storage").performClick()
+            rule.waitForIdle()
             androidx.test.espresso.Espresso.pressBack()
 
             tab(Tabs.PHOTOS)
