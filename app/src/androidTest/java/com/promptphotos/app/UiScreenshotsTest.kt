@@ -100,6 +100,20 @@ class UiScreenshotsTest {
         return bmp
     }
 
+    /** The activity under test (set by each test). */
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    /**
+     * Back through the activity's back dispatcher (the app's own Back handling). Unlike Espresso's
+     * pressBack it doesn't need window focus, which system dialogs on the emulator (e.g. "Pixel
+     * Launcher isn't responding") can take away.
+     */
+    private fun back() {
+        rule.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
     private fun tab(i: Int) {
         rule.onNodeWithTag("tab_$i").performClick()
     }
@@ -113,7 +127,7 @@ class UiScreenshotsTest {
 
     // Test: Walk through main screens.
     @Test fun walkThroughMainScreens() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
             shot("01_home")
@@ -122,7 +136,7 @@ class UiScreenshotsTest {
             // Close the menu by choosing an item (a popup has no window focus for Back on newer Android).
             rule.onNodeWithTag("more_storage").performClick()
             rule.waitForIdle()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
 
             tab(Tabs.PHOTOS)
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
@@ -138,13 +152,13 @@ class UiScreenshotsTest {
 
             rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png")[0].performClick()
             shot("05_photo_screenshot_details")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
 
             rule.onNodeWithTag("qa_clean").performClick(); shot("06_clean")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
             rule.onNodeWithTag("homeSettings").performClick(); shot("07_settings")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
 
             rule.onNodeWithTag("homeSearch").performClick()
             rule.onNodeWithTag("searchField").performTextClearance()
@@ -156,17 +170,17 @@ class UiScreenshotsTest {
             shot("09_photo_receipt_details")
             rule.onNodeWithTag("reviewDoc").performClick()
             shot("10_review_receipt")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
+            back()
 
             more("more_org")
             rule.onNodeWithTag("orgStatus").assertExists()
             shot("11_organisation")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
             rule.onNodeWithTag("storageOverview").performClick()
             shot("12_storage_insights")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
 
             tab(Tabs.ALBUMS)
             // The albums list is lazy: scroll the list itself until the section is composed.
@@ -187,9 +201,9 @@ class UiScreenshotsTest {
             shot("16_photo_smart_section")
             rule.onNodeWithTag("editSmart").performClick()
             shot("17_change_categories")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
+            back()
             rule.onNodeWithTag("manageCategories").performClick()
             shot("18_manage_categories")
         }
@@ -198,7 +212,7 @@ class UiScreenshotsTest {
     // Test: Selection and deletion from the Photos tab: long-press selects, Select all, the shared
     // dialog (cancel keeps everything), then deleting one of the app's own test photos for real.
     @Test fun selectAndDeleteFromPhotos() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000)
             tab(Tabs.PHOTOS)
@@ -238,7 +252,7 @@ class UiScreenshotsTest {
             TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
             TestListenableWorkerBuilder<com.promptphotos.app.video.VideoWorker>(ctx).build().doWork()
         }
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000)
             tab(Tabs.ALBUMS)
@@ -266,9 +280,9 @@ class UiScreenshotsTest {
             assertTrue("video frames are drawn ($colourful of 9 points)", colourful >= 5)
             rule.onNodeWithTag("playerInfo").performClick()
             deviceShot("23_video_details")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            rule.onNodeWithText("Close").performClick()
+            back()
+            back()
             tab(Tabs.VIDEOS)
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
             shot("23b_videos_tab")
