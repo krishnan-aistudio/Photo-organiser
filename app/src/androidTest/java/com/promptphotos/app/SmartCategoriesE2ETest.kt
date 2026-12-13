@@ -14,6 +14,8 @@ import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.smartcat.SmartCategoryWorker
 import com.promptphotos.app.smartcat.Source
 import com.promptphotos.app.work.ScanWorker
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -47,12 +49,12 @@ class SmartCategoriesE2ETest {
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork())
     }
 
-    private fun quiesce() {
+    private suspend fun quiesce() {
         val wm = WorkManager.getInstance(ctx)
-        wm.cancelUniqueWork(SmartCategoryWorker.NAME).result.get()
+        wm.cancelUniqueWork(SmartCategoryWorker.NAME)
         repeat(100) {
-            if (wm.getWorkInfosForUniqueWork(SmartCategoryWorker.NAME).get().all { it.state.isFinished }) return
-            Thread.sleep(100)
+            if (wm.getWorkInfosForUniqueWorkFlow(SmartCategoryWorker.NAME).first().all { it.state.isFinished }) return
+            delay(100)
         }
     }
 
