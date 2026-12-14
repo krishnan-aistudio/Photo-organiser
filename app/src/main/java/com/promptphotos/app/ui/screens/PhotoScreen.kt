@@ -9,6 +9,12 @@
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
@@ -144,7 +150,6 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
             }
             CategoriesSection(vm, p)
             SmartCategorySection(vm, p)
-            DocInfoSection(vm, p)
             val labels = p.info?.labels.orEmpty()
             if (labels.isNotEmpty()) {
                 Text("On-device labels (with confidence)", fontWeight = FontWeight.Bold)
@@ -154,9 +159,26 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
             } else if (p.info == null) {
                 Text("Not analysed yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            p.info?.text?.takeIf { it.isNotBlank() }?.let {
-                Text("Text in photo", fontWeight = FontWeight.Bold)
-                Text(it, fontSize = 14.sp)
+            // The text read from the photo: press and hold to select part of it, or copy it all.
+            p.info?.text?.takeIf { it.isNotBlank() }?.let { text ->
+                val clipboard = LocalClipboardManager.current
+                AppCard(modifier = Modifier.testTag("photoText")) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Text in photo", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(
+                            onClick = {
+                                clipboard.setText(AnnotatedString(text))
+                                Toast.makeText(ctx, "Text copied", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.testTag("copyText"),
+                        ) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Copy")
+                        }
+                    }
+                    SelectionContainer { Text(text, fontSize = 14.sp) }
+                }
             }
             // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
             if (!p.media.isVideo) {

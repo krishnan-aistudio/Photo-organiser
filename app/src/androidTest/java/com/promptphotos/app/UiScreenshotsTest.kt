@@ -179,13 +179,12 @@ class UiScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             shot("08_photo_receipt")
-            rule.onNodeWithTag("reviewDoc").performScrollTo()
-            shot("09_photo_receipt_details")
+            // The text read from the photo can be selected and copied.
+            rule.onNodeWithTag("photoText").performScrollTo()
+            shot("09_photo_receipt_text")
+            rule.onNodeWithTag("copyText").performClick()
             // Text is read on request: the photo offers a "Read text" button.
             rule.onNodeWithTag("readText").assertExists()
-            rule.onNodeWithTag("reviewDoc").performClick()
-            shot("10_review_receipt")
-            back()
             back()
             back()
 

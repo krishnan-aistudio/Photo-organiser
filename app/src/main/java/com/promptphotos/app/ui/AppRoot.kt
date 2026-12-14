@@ -82,7 +82,6 @@ import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
 import com.promptphotos.app.ui.screens.CompareScreen
 import com.promptphotos.app.ui.screens.DuplicatesScreen
-import com.promptphotos.app.ui.screens.EditDocScreen
 import com.promptphotos.app.ui.screens.FoldersScreen
 import com.promptphotos.app.ui.screens.InsightsTab
 import com.promptphotos.app.ui.screens.LargeFilesScreen
@@ -214,7 +213,6 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Privacy -> PrivacyPolicyScreen(vm)
         Route.Insights -> InsightsTab(vm, asScreen = true)
         Route.Organisation -> OrganisationScreen(vm)
-        is Route.EditDoc -> EditDocScreen(vm, r.uri)
         Route.SmartCategories -> SmartCategoriesScreen(vm)
         is Route.SmartCategoryDetail -> SmartCategoryDetailScreen(vm, r.key)
         is Route.SmartCategoryAssign -> SmartCategoryAssignScreen(vm, r.uris)

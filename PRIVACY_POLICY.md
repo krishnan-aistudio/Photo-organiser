@@ -64,13 +64,6 @@ The app never deletes anything by itself. Files are removed only after you revie
 in Android's own dialog. On Android 11 and newer they go to the system recycle bin first by default,
 and you can restore them for about 30 days.
 
-## Optional Claude prompts
-
-This applies only if you add your own Claude API key in Settings. When you use **Organise with a
-prompt**, the app sends your prompt and a text summary (labels, folder names, dates and counts) to
-Anthropic's API over an encrypted connection. Photos, thumbnails and fingerprints are never sent.
-Anthropic's own privacy policy covers that request.
-
 ## Advertising
 
 The free app shows banner ads from Google AdMob on the Albums and Insights screens. Google may
@@ -90,7 +83,7 @@ any analytics or crash-reporting service.
 |---|---|
 | Photos and videos (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`; `READ_EXTERNAL_STORAGE` on Android 10–12) | To find, measure and organise your media |
 | Notifications, foreground service | To show scan progress while scanning in the background |
-| Internet | For ads, and for the optional Claude prompt |
+| Internet | For ads |
 
 You can change or revoke photo access at any time in Android Settings → Apps → Photo-Organiser →
 Permissions.

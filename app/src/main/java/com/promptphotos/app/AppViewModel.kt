@@ -123,8 +123,6 @@ sealed interface Route {
     data object Insights : Route
     /** Smart organisation status screen. */
     data object Organisation : Route
-    /** Review/correct a document's details. */
-    data class EditDoc(val uri: String) : Route
     // Smart Categories
     data object SmartCategories : Route
     /** One Smart Category with its images. */
@@ -283,10 +281,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var selectedFolders by mutableStateOf(prefs.folders)
     /** Include videos. */
     var includeVideos by mutableStateOf(prefs.includeVideos)
-    /** Optional Claude API key. */
-    var apiKey by mutableStateOf(prefs.apiKey)
-    /** Claude model. */
-    var model by mutableStateOf(prefs.model)
     /** Theme: 0 system, 1 light, 2 dark. */
     var theme by mutableStateOf(prefs.theme)
     /** Large-file threshold in MB. */
@@ -406,6 +400,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // Start-up: load the library, start background loops and observers.
     init {
         viewModelScope.launch(Dispatchers.IO) { lib.ensureLoaded() }
+        // The optional Claude API key setting was removed: forget any key saved by an older version.
+        viewModelScope.launch(Dispatchers.IO) { if (prefs.apiKey.isNotEmpty()) prefs.apiKey = "" }
         viewModelScope.launch { lib.version.collect { invalidate() } }
         viewModelScope.launch { recomputeLoop() }
         viewModelScope.launch {
@@ -628,11 +624,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autoScan = v; prefs.autoScan = v
         ScanScheduler.setAuto(getApplication(), v)
     }
-    /** Saves the Claude key and model. */
-    fun saveClaude(key: String, mdl: String) {
-        prefs.apiKey = key; apiKey = prefs.apiKey
-        prefs.model = mdl; model = prefs.model
-    }
 
     /** Auto-organise new photos on/off (arms or cancels the watcher). */
     fun updateAutoOrganise(v: Boolean) {
@@ -776,7 +767,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- organise with a prompt ----------
 
-    /** "Organise with a prompt": plan (Claude or offline) -> albums. */
+    /** "Organise with a prompt": keyword plan on the phone -> albums. */
     fun organize(text: String = prompt) {
         /** The prompt. */
         val q = text.trim()
@@ -790,8 +781,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 /** Network or offline planning, off the main thread. */
                 val planJson = withContext(Dispatchers.IO) {
-                    if (apiKey.isNotBlank()) Planner.askClaude(apiKey, model, q, ps)
-                    else Planner.offlinePlan(q, ps)
+                    // Planned on the phone by keywords; nothing is sent anywhere.
+                    Planner.offlinePlan(q, ps)
                 }
                 // Apply the plan in the background.
                 result = withContext(Dispatchers.Default) { Organizer.apply(q, Planner.parsePlan(planJson), ps) }

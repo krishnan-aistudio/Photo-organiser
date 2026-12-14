@@ -327,9 +327,8 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 ## 10. "Organise with a prompt" flow
 
 `OrganiseScreen` → `vm.organize(prompt)`:
-1. **Plan.** With a Claude API key, `Planner.askClaude()` sends the prompt and a text summary of
-   the library (counts, folders, labels, common words; never photos) to Anthropic's API and gets
-   back a JSON plan. Without a key, `Planner.offlinePlan()` builds a keyword plan on the phone.
+1. **Plan.** `Planner.offlinePlan()` builds a keyword plan on the phone. Nothing is sent anywhere
+   (the optional Claude API key setting was removed; any saved key is cleared on start).
 2. **Apply.** `Organizer.apply()` turns the plan into virtual albums: named rule albums, optional
    grouping by event/month/year/folder/kind/label, and "Everything else".
 3. The result can be saved as a view (stored in Prefs) or kept as a real user album.
@@ -355,7 +354,7 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 - **Organisation → Clear derived data** removes labels, text, categories, document details and
   automatic Smart Categories. Copy fingerprints are kept.
 - **Organisation → Clear viewed history** clears Recently Viewed.
-- Network use is limited to ads (after consent) and the optional Claude prompt (text only).
+- Network use is limited to ads (after consent).
 
 ---
 

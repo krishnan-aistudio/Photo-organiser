@@ -101,8 +101,6 @@ private fun LinkRow(title: String, sub: String? = null, onClick: () -> Unit) {
 @Composable
 fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
     val ctx = LocalContext.current
-    var key by remember { mutableStateOf(vm.apiKey) }
-    var model by remember { mutableStateOf(vm.model) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -187,22 +185,6 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                         vm.useRecycleBin,
                     ) { vm.setRecycleBin(it) }
                 }
-            }
-
-            // Optional Claude API key and model.
-            SettingsSection("Smart prompts (optional)") {
-                Text(
-                    "With a Claude API key, \"Organise with a prompt\" understands free-form requests. Only your prompt and a " +
-                        "text summary (labels, folder names, dates, counts) are sent — never photos. Without a key, simple keyword matching is used.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedTextField(
-                    value = key, onValueChange = { key = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Claude API key") }, placeholder = { Text("sk-ant-…") }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                )
-                OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(onClick = { vm.saveClaude(key, model); Toast.makeText(ctx, "Saved", Toast.LENGTH_SHORT).show() }) { Text("Save") }
             }
 
             // Privacy policy, ad choices and photo access.
@@ -307,7 +289,6 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "For videos: length, resolution, bitrate, frame rate, sound, encoder, the same metadata, and a fingerprint of three tiny frames to suggest possible duplicates; the player remembers where you stopped.",
     "Where it is stored" to "In the app's private database on your phone. It never contains copies of your photos. Clear it any time in Settings → Clear scan data, or by uninstalling the app.",
     "Deleting" to "The app deletes nothing by itself. Files are only removed after you review them and confirm in Android's own dialog. On Android 11 and newer they go to the recycle bin first by default.",
-    "Optional Claude prompts" to "Only if you add your own Claude API key: when you organise with a prompt, your prompt and a text summary of labels, folder names, dates and counts are sent to Anthropic's API over an encrypted connection. Photos, thumbnails and fingerprints are never sent.",
     "Advertising" to "The free app shows banner ads from Google AdMob on the Albums and Insights screens only. Google may collect device identifiers and usage data for ads; where the law requires it (EEA, UK) you are asked for consent first and can change it in Settings → Ad privacy choices. Ads never see your photos.",
     "What is not collected" to "No account, name, email, contacts or location. The app does not log file names or photo details to any analytics or crash service.",
     "Children" to "The app is not directed at children under 13.",

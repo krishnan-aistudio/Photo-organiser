@@ -42,7 +42,7 @@ Android 10 (API 29) and newer.
 | Storage insights | Donut chart (photos, videos, screenshots, apps & other, free), storage by type (photos, videos, screenshots, duplicate copies, similar photos, large files, documents & receipts), recommendations (review duplicates, large videos, old screenshots, blurry and similar photos) with an estimate of recoverable space that counts each file once, plus scan and clean-up history. Opened from Home or Clean. |
 | Background scan | WorkManager with a progress notification. Three stages: copies (SHA-256), analysis (labels, fingerprint, sharpness, brightness), organise (categories, screenshot type, document details). **Text in pictures (OCR) is read only on request**: "Read text" on a photo, "Read text (OCR)" on a selection, or Settings → Text in photos → "Read text in all photos" (`TextReadWorker`, a 1600 px read on the phone), after which receipts, screenshot types, text search and Smart Categories use it. Incremental: only new, changed or older-method items are processed. Results are written to Room in batches, so a stopped or killed scan resumes. **New photos** are noticed with a WorkManager content-URI trigger even when the app is closed (on by default after the first scan), plus the optional daily **Auto-scan** while charging. |
 | Organisation screen | Scanned, categorised and pending counts, status, last scan, counts per category, and privacy controls: re-sort everything, clear labels/text/categories (keeps your edits), clear view history. |
-| Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, optional Claude API key, privacy policy, ad privacy choices, photo access, help & support, version. |
+| Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, text in photos (OCR on request), privacy policy, ad privacy choices, photo access, help & support, version. |
 | Ads | AdMob banners on Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
 
 ## Project structure
@@ -230,8 +230,8 @@ form must declare the AdMob SDK.
   take real objects (an album, a group) instead of string routes, and the stack survives rotation.
 - **Rewarded ad:** not added. No feature is held back, so there is nothing honest to reward;
   the brief marked it optional.
-- **Optional Claude prompts** send text (prompt plus a summary of labels, folder names and dates)
-  to Anthropic only if you add your own API key. Photos are never sent.
+- **Organise with a prompt** works on the phone by keywords; nothing is sent anywhere. The
+  optional Claude API key setting was removed, and a key saved by an older version is cleared.
 
 ## Smart Categories
 

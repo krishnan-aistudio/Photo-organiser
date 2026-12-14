@@ -560,8 +560,7 @@ fun OrganiseScreen(vm: AppViewModel) {
                         else Text("Organise", fontSize = 16.sp)
                     }
                     Text(
-                        if (vm.apiKey.isBlank()) "No Claude API key set, so prompts are matched by simple keywords. Add a key in Settings for smarter results."
-                        else "Only your prompt and a text summary of labels, folders and dates are sent to Claude — never your photos.",
+                        "Prompts are matched by keywords on your phone. Nothing is sent anywhere.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

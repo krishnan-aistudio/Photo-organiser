@@ -1,8 +1,7 @@
 /*
   FILE OVERVIEW
-  "Organise with a prompt", step 1: turns the user's request into a JSON Plan. With a Claude API key it
-  sends the prompt plus a TEXT summary of the library (labels, folder names, dates, counts; never
-  photos) to Anthropic's API; without one it builds a simple keyword plan on the phone.
+  "Organise with a prompt", step 1: turns the user's request into a JSON Plan with a simple keyword
+  plan built on the phone. Nothing is sent anywhere.
 */
 
 package com.promptphotos.app.organise
@@ -209,66 +208,6 @@ Rules:
 - groupBy with no albums groups everything in scope; with albums it groups only what the albums did not take.
 - For a search ("find", "show me"), make one album of matches and set includeLeftover false.
 - If the request cannot be done with labels, text, folders, names, kinds or dates, do the closest useful thing and say so in the summary."""
-
-    // ---------- calling Claude ----------
-
-    /** Returns the raw JSON plan text. Throws with a readable message on failure. */
-    fun askClaude(apiKey: String, model: String, prompt: String, photos: List<Photo>): String {
-        /** Request body for Anthropic's Messages API. */
-        val body = JSONObject()
-            .put("model", model)
-            .put("max_tokens", 2500)
-            .put("system", SYSTEM)
-            .put(
-                "messages", JSONArray().put(
-                    JSONObject().put("role", "user").put(
-                        "content",
-                        "Request: \"$prompt\"\n\nLibrary summary:\n${librarySummary(photos)}"
-                    )
-                )
-            )
-        /** HTTPS request with the user's own API key. */
-        val conn = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 20_000
-            readTimeout = 90_000
-            doOutput = true
-            setRequestProperty("content-type", "application/json")
-            setRequestProperty("x-api-key", apiKey)
-            setRequestProperty("anthropic-version", "2023-06-01")
-        }
-        try {
-            conn.outputStream.use { it.write(body.toString().toByteArray()) }
-            val code = conn.responseCode
-            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
-                ?.bufferedReader()?.use { it.readText() } ?: ""
-            if (code !in 200..299) {
-                val msg = try { JSONObject(text).getJSONObject("error").getString("message") } catch (_: Exception) { text.take(200) }
-                throw IllegalStateException(
-                    when (code) {
-                        401 -> "Your Claude API key was not accepted. Check it in Settings."
-                        429 -> "Too many requests. Wait a minute and try again."
-                        else -> "Claude error ($code): $msg"
-                    }
-                )
-            }
-            val content = JSONObject(text).getJSONArray("content")
-            val out = StringBuilder()
-            for (i in 0 until content.length()) {
-                val c = content.getJSONObject(i)
-                if (c.optString("type") == "text") out.append(c.getString("text"))
-            }
-            val s = out.toString()
-            val start = s.indexOf('{')
-            val end = s.lastIndexOf('}')
-            if (start < 0 || end <= start) throw IllegalStateException("Claude did not return a plan. Try rewording.")
-            val json = s.substring(start, end + 1)
-            parsePlan(json) // validate
-            return json
-        } finally {
-            conn.disconnect()
-        }
-    }
 
     // ---------- offline fallback ----------
 
