@@ -343,10 +343,10 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
     )
 }
 
-/** The Settings gear shown at the top right of every main tab. */
+/** The round Settings button shown at the top right of every main tab. */
 @Composable
 fun SettingsAction(vm: AppViewModel) {
-    Icon3DButton(Icons.Filled.Settings, Brand.Muted, "Settings", "settingsButton") { vm.push(Route.Settings) }
+    RoundButton(Icons.Filled.Settings, "Settings", "settingsButton") { vm.push(Route.Settings) }
 }
 
 /** Centered icon, title and explanation for empty lists. */

@@ -102,13 +102,15 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
 `AppViewModel.kt`); the last one is on screen.
 
 - `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
-- `Route.Main` shows three tabs: `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.CLEANUP`.
-  `vm.selectTab(i)` switches tab (and ends any selection). Every tab has a Settings gear
-  (`Route.Settings`) at the top right. The Photos top bar also opens Search (`Route.Search`) and
-  Albums (`Route.Albums`); Albums links to Organise with a prompt, Smart Categories and the Gallery.
-  The Videos top bar opens the Video Review Centre. The Clean up tab holds the storage overview
-  (tap for storage insights), the scan card, duplicates, similar photos, large files, blurred photos,
-  screenshots, video review and the recycle bin. Smart organisation status is in Settings.
+- `Route.Main` shows three tabs: `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.CLEANUP`, chosen in a floating
+  pill-shaped bottom bar. Beside the pill, a round button opens Albums (`Route.Albums`) and, on
+  Photos and Videos, a round button opens the sort-and-filter sheet (`vm.filterSheet`). Each tab
+  has a large title with round buttons: Search (`Route.Search`) on Photos, the Video Review Centre
+  on Videos, and Settings (`Route.Settings`) on every tab. Photos and Videos are grouped under day
+  headers (Today, Yesterday, 12 Dec…). Albums links to Organise with a prompt, Smart Categories and
+  the Gallery. The Clean up tab holds the storage overview (tap for storage insights), the scan
+  card, duplicates, similar photos, large files, blurred photos, screenshots, video review and the
+  recycle bin. Smart organisation status is in Settings.
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
 - The Back button pops the stack; on the main tabs it first returns to Photos.
@@ -211,7 +213,7 @@ even after a full rescan. Disabled categories are hidden, not deleted. Deleting 
 category removes only its assignments; photos are never touched. All of these rules are in
 `smartcat/SmartRules.kt`.
 
-**Screens:** Photos → Albums → Smart Categories card → grid (`SmartCategoriesScreen`) → category
+**Screens:** Albums button → Smart Categories card → grid (`SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
 add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens
 `SmartCategoryManageScreen`.

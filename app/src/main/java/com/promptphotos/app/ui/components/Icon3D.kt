@@ -3,7 +3,7 @@
   Glossy, raised ("3D") icon tiles drawn in Compose, so they stay sharp on every screen density and
   need no image files: a rounded tile with a light-to-dark gradient in the icon's colour, a soft
   coloured shadow underneath, a glass highlight across the top, a thin light rim, and a white glyph
-  with a small drop shadow. Used for the bottom tabs, the top bar buttons and every icon badge.
+  with a small drop shadow. Used for the bottom bar tabs and every icon badge.
 */
 
 package com.promptphotos.app.ui.components

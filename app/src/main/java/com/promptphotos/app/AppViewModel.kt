@@ -143,13 +143,13 @@ sealed interface Route {
     // Gallery Organiser (v2.4): screens that used to be tabs
     /** Smart search (opened from the Photos top bar). */
     data object Search : Route
-    /** Albums: phone folders, your albums, smart albums (opened from the Photos top bar). */
+    /** Albums: phone folders, your albums, smart albums (opened from the round button beside the bottom bar). */
     data object Albums : Route
 }
 
 /** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
 object Tabs {
-    /** All photos (Search and Albums open from its top bar). */
+    /** All photos (Search opens from its header; photos are grouped by day). */
     const val PHOTOS = 0
     /** All videos. */
     const val VIDEOS = 1
@@ -228,6 +228,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Selected bottom tab. Changing it ends any selection. */
     var tab by mutableStateOf(0)
         private set
+
+    /** True while the Photos or Videos sort-and-filter sheet is open (opened from the bottom bar). */
+    var filterSheet by mutableStateOf(false)
 
     /** Switches the bottom tab (and leaves selection mode). */
     fun selectTab(i: Int) { if (i != tab) endSelection(); tab = i }

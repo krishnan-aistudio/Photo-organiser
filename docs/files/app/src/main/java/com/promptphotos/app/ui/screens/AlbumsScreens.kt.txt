@@ -15,7 +15,7 @@ CONTENTS
 Albums are references only; files never move.
 
 USED BY
-AppRoot (Route.Albums, opened from the Photos top bar, and the album routes).
+AppRoot (Route.Albums, opened from the round button beside the bottom bar, and the album routes).
 
 CHANGED IN 2.3 (Smart Gallery)
 Gallery entry card under the Smart Categories card.

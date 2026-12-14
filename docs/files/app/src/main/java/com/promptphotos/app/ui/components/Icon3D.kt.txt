@@ -10,5 +10,5 @@ CONTENTS
 - Icon3DButton: a 48 dp top-bar button that shows an Icon3D.
 
 USED BY
-Bottom tabs (AppRoot), Photos/Videos top bar, SettingsAction and IconBadge (Components.kt), so every
+Bottom bar tabs (AppRoot) and IconBadge (Components.kt), so every
 icon badge in the app (Clean up rows, Albums links, category tiles) uses the same 3D style.

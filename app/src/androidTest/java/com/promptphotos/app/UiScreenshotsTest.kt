@@ -118,10 +118,9 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
-    /** Opens Albums from the Photos top bar. */
+    /** Opens Albums from the round button beside the bottom bar. */
     private fun albums() {
-        tab(Tabs.PHOTOS)
-        rule.onNodeWithTag("photosAlbums").performClick()
+        rule.onNodeWithTag("albumsButton").performClick()
     }
 
     // Test: Walk through main screens.
@@ -140,6 +139,13 @@ class UiScreenshotsTest {
             }
             val settingsTop = rule.onNodeWithTag("settingsButton").fetchSemanticsNode().boundsInRoot.top
             assertTrue("Settings ($settingsTop px) is below the status bar ($statusBar px)", settingsTop >= statusBar)
+            // Photos are grouped under day headers; sort and filters open from the round filter button.
+            rule.onAllNodesWithTag("dayHeader").fetchSemanticsNodes().isNotEmpty().let { assertTrue("day headers shown", it) }
+            rule.onNodeWithTag("filterButton").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isNotEmpty() }
+            deviceShot("02b_filters")
+            rule.onNodeWithTag("filterDone").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
             albums(); shot("02_albums")
             back()
 

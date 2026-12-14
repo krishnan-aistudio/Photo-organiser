@@ -93,6 +93,8 @@ import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.AccessActions
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.SettingsAction
+import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.ui.components.LargeTitleHeader
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.CategoryRow
@@ -120,17 +122,11 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar.
-        topBar = {
-            TopAppBar(
-                title = { Text("Clean up", fontWeight = FontWeight.Bold, maxLines = 1) },
-                actions = { SettingsAction(vm) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
+        topBar = { LargeTitleHeader("Clean up") { SettingsAction(vm) } },
     ) { pad ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(pad),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = pad.calculateBottomPadding() + FloatingBarSpace + 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { AccessBanner(vm, access) }

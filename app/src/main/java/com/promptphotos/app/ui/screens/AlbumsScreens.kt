@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums screen, opened from the Photos top bar (links to Organise with a prompt, Smart Categories and the Gallery;
+  Album screens: the Albums screen, opened from the round button beside the bottom bar (links to Organise with a prompt, Smart Categories and the Gallery;
   phone folders such as Camera, Screenshots, WhatsApp and Downloads; your own albums; smart,
   category and document albums, all as compact tiles with photo and video counts), one album's
   photos and videos with sorting and the app-wide selection (select, share, delete, remove from
@@ -116,7 +116,7 @@ import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ Albums screen
 
-/** Albums (opened from the Photos top bar): compact links, then phone folders, your albums and smart albums as small tiles. */
+/** Albums (opened from the round button beside the bottom bar): compact links, then phone folders, your albums and smart albums as small tiles. */
 @Composable
 fun AlbumsScreen(vm: AppViewModel) {
     var creating by remember { mutableStateOf(false) }

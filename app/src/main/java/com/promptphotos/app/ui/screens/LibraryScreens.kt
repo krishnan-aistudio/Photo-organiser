@@ -1,9 +1,10 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 /*
   FILE OVERVIEW
-  The Photos and Videos tabs (the top bar holds Search, Albums on Photos, Video review on Videos,
-  and Settings, as 3D icons; long-press a tile to select): a responsive grid of every photo (or video) in the chosen folders with
+  The Photos and Videos tabs (a large title with round Search, Video review on Videos, and Settings
+  buttons; photos grouped under day headers in an edge-to-edge grid; sort and filters in a bottom
+  sheet opened from the round filter button; long-press a tile to select): every photo (or video) in the chosen folders with
   search, sorting (date, size, name; length for videos), a Smart Category filter, an album filter
   (your albums and phone folders), a Large videos filter, file size and length on video tiles, the
   built-in player, and the app-wide selection: long-press to select, Select all of the filtered
@@ -14,7 +15,6 @@
 package com.promptphotos.app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,33 +29,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SdStorage
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.VideoSettings
-import androidx.compose.material.icons.filled.ViewModule
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -73,10 +63,21 @@ import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
 import com.promptphotos.app.ui.components.SettingsAction
-import com.promptphotos.app.ui.theme.Brand
-import androidx.compose.ui.text.style.TextOverflow
-import com.promptphotos.app.ui.components.Icon3DButton
 import com.promptphotos.app.ui.components.mediaItems
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.promptphotos.app.Tabs
+import com.promptphotos.app.domain.DayGroups
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.ui.components.LargeTitleHeader
+import com.promptphotos.app.ui.components.RoundButton
 import com.promptphotos.app.video.GalleryRules
 import com.promptphotos.app.video.GallerySort
 
@@ -103,9 +104,6 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
     var category by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var album by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var largeOnly by rememberSaveable(scope) { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
-    var catMenu by remember { mutableStateOf(false) }
-    var albumMenu by remember { mutableStateOf(false) }
     val threshold = vm.largeThresholdMb * 1024L * 1024L
 
     /** Categories that fit this tab (video categories on Videos) and have items. */
@@ -133,6 +131,10 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
     val filtered = query.isNotBlank() || category != null || album != null || largeOnly
     val selecting = vm.isSelecting(scope)
     SelectionBackHandler(vm, scope)
+    /** Day headers when sorted by date, like a phone gallery. */
+    val byDate = sort == GallerySort.NEWEST || sort == GallerySort.OLDEST
+    val days = remember(items, byDate) { if (byDate) DayGroups.group(items, System.currentTimeMillis()) else emptyList() }
+    val categoryName = category?.let { k -> cm.categories.firstOrNull { it.key == k }?.name }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -143,117 +145,45 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) },
                     SelectionAction("Change categories…", "sel_categories") { vm.push(Route.SmartCategoryAssign(vm.selection)) },
                 ),
-            ) else TopAppBar(
-                title = {
-                    Column {
-                        Text(if (video) "Videos" else "Photos", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            plural(items.size, if (video) "video" else "photo") + " · " + formatBytes(items.sumOf { it.media.size }),
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("${scope}Count"),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
-                actions = {
-                    // Photos opens the smart search screen; Videos filters this grid in place.
-                    // (Selecting starts with a long press on any tile.)
-                    Icon3DButton(
-                        if (searching) Icons.Filled.Close else Icons.Filled.Search, Brand.Blue,
-                        if (searching) "Close search" else "Search", "${scope}Search",
-                    ) { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) }
-                    if (!video) Icon3DButton(Icons.Filled.Collections, Brand.Purple, "Albums", "photosAlbums") { vm.push(Route.Albums) }
-                    if (video) Icon3DButton(Icons.Filled.VideoSettings, Brand.ChartVideos, "Video Review Centre", "videosReview") { vm.push(Route.VideoReview) }
-                    SettingsAction(vm)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            ) else LargeTitleHeader(
+                if (video) "Videos" else "Photos",
+                plural(items.size, if (video) "video" else "photo") + " · " + formatBytes(items.sumOf { it.media.size }),
+                subtitleTag = "${scope}Count",
+            ) {
+                // Photos opens the smart search screen; Videos filters this grid in place.
+                // (Selecting starts with a long press on any tile.)
+                RoundButton(
+                    if (searching) Icons.Filled.Close else Icons.Filled.Search,
+                    if (searching) "Close search" else "Search", "${scope}Search",
+                ) { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) }
+                if (video) RoundButton(Icons.Filled.VideoSettings, "Video Review Centre", "videosReview") { vm.push(Route.VideoReview) }
+                SettingsAction(vm)
+            }
         },
     ) { pad ->
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(if (video) 116.dp else 100.dp),
-            modifier = Modifier.fillMaxSize().padding(pad).testTag("${scope}Grid"),
-            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            // Edge-to-edge squares with thin gaps: about 5 across on a phone, more on tablets.
+            columns = GridCells.Adaptive(if (video) 96.dp else 74.dp),
+            modifier = Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()).testTag("${scope}Grid"),
+            contentPadding = PaddingValues(bottom = pad.calculateBottomPadding() + FloatingBarSpace),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (searching) OutlinedTextField(
                         value = query, onValueChange = { query = it.take(120) }, singleLine = true,
-                        placeholder = { Text(if (video) "Search names, folders, dates…" else "Search names, labels, text, dates…") },
+                        placeholder = { Text("Search names, folders, dates…") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth().testTag("${scope}SearchField"),
                     )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        // Sort
-                        item {
-                            Box {
-                                AssistChip(
-                                    onClick = { sortMenu = true }, label = { Text(sort.label) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp)) },
-                                    modifier = Modifier.testTag("${scope}Sort"),
-                                )
-                                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                                    GallerySort.entries.filter { video || (it != GallerySort.LONGEST && it != GallerySort.SHORTEST) }.forEach { s ->
-                                        DropdownMenuItem(text = { Text(s.label + if (s == sort) "  ✓" else "") }, onClick = { sort = s; sortMenu = false })
-                                    }
-                                }
-                            }
-                        }
-                        // Large videos
-                        if (video) item {
-                            FilterChip(
-                                selected = largeOnly, onClick = { largeOnly = !largeOnly },
-                                label = { Text("Large (${vm.largeThresholdMb} MB+)") },
-                                leadingIcon = { Icon(Icons.Filled.SdStorage, null, Modifier.size(18.dp)) },
-                                modifier = Modifier.testTag("videosLarge"),
-                            )
-                        }
-                        // Category
-                        item {
-                            Box {
-                                FilterChip(
-                                    selected = category != null, onClick = { catMenu = true },
-                                    label = { Text(category?.let { k -> cm.categories.firstOrNull { it.key == k }?.name } ?: "Category") },
-                                    leadingIcon = { Icon(Icons.Filled.ViewModule, null, Modifier.size(18.dp)) },
-                                    modifier = Modifier.testTag("${scope}Category"),
-                                )
-                                DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
-                                    DropdownMenuItem(text = { Text("All categories") }, onClick = { category = null; catMenu = false })
-                                    if (cats.isEmpty()) DropdownMenuItem(text = { Text("No categories yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }, onClick = { catMenu = false }, enabled = false)
-                                    cats.forEach { c ->
-                                        DropdownMenuItem(text = { Text("${c.name} (${cm.groups[c.key]?.items?.size ?: 0})") }, onClick = { category = c.key; catMenu = false })
-                                    }
-                                }
-                            }
-                        }
-                        // Album
-                        item {
-                            Box {
-                                FilterChip(
-                                    selected = album != null, onClick = { albumMenu = true },
-                                    label = { Text(albumName ?: "Album") },
-                                    leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null, Modifier.size(18.dp)) },
-                                    modifier = Modifier.testTag("${scope}Album"),
-                                )
-                                DropdownMenu(expanded = albumMenu, onDismissRequest = { albumMenu = false }) {
-                                    DropdownMenuItem(text = { Text("All albums") }, onClick = { album = null; albumMenu = false })
-                                    if (vm.albums.isNotEmpty()) {
-                                        HorizontalDivider()
-                                        Text("My albums", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                                        vm.albums.forEach { a ->
-                                            DropdownMenuItem(text = { Text(a.name) }, onClick = { album = userAlbumKey(a.id); albumMenu = false })
-                                        }
-                                    }
-                                    if (folders.isNotEmpty()) {
-                                        HorizontalDivider()
-                                        Text("On this phone", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                                        folders.forEach { f ->
-                                            DropdownMenuItem(text = { Text("${f.name} (${f.items.size})") }, onClick = { album = f.key; albumMenu = false })
-                                        }
-                                    }
-                                }
-                            }
+                    // Active filters, each with a tap to clear (the filter button opens the full list).
+                    if (category != null || album != null || largeOnly || !byDate) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!byDate) item { InputChip(true, { sort = GallerySort.NEWEST }, { Text(sort.label) }, trailingIcon = { Icon(Icons.Filled.Close, "Reset sort", Modifier.size(16.dp)) }) }
+                            if (largeOnly) item { InputChip(true, { largeOnly = false }, { Text("Large (${vm.largeThresholdMb} MB+)") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear", Modifier.size(16.dp)) }) }
+                            if (category != null) item { InputChip(true, { category = null }, { Text(categoryName ?: "Category") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear category", Modifier.size(16.dp)) }) }
+                            if (album != null) item { InputChip(true, { album = null }, { Text(albumName ?: "Album") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear album", Modifier.size(16.dp)) }) }
                         }
                     }
                     if (video && g.running) VideoProgress(g)
@@ -272,7 +202,52 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     )
                 }
             }
-            mediaItems(vm, scope, items, showSize = video, durationOf = g::durationOf) { p -> vm.push(openRoute(p, items)) }
+            val open: (Photo) -> Unit = { p -> vm.push(openRoute(p, items)) }
+            if (byDate) days.forEach { d ->
+                item(span = { GridItemSpan(maxLineSpan) }, key = "day_${d.key}", contentType = "day") {
+                    Text(
+                        d.label, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp).semantics { heading() }.testTag("dayHeader"),
+                    )
+                }
+                mediaItems(vm, scope, d.items, showSize = video, durationOf = g::durationOf, corner = 0.dp, open = open)
+            } else mediaItems(vm, scope, items, showSize = video, durationOf = g::durationOf, corner = 0.dp, open = open)
+        }
+    }
+
+    // Sort and filters, opened from the round filter button beside the bottom bar.
+    if (vm.filterSheet && vm.tab == (if (video) Tabs.VIDEOS else Tabs.PHOTOS)) {
+        ModalBottomSheet(onDismissRequest = { vm.filterSheet = false }, modifier = Modifier.testTag("filterSheet")) {
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Sort", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GallerySort.entries.filter { video || (it != GallerySort.LONGEST && it != GallerySort.SHORTEST) }.forEach { o ->
+                        FilterChip(sort == o, { sort = o }, { Text(o.label) }, modifier = Modifier.testTag("sort_${o.name}"))
+                    }
+                }
+                if (video) {
+                    Text("Size", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    FilterChip(largeOnly, { largeOnly = !largeOnly }, { Text("Large (${vm.largeThresholdMb} MB+)") }, modifier = Modifier.testTag("videosLarge"))
+                }
+                Text("Category", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(category == null, { category = null }, { Text("All") })
+                    if (cats.isEmpty()) Text("No categories yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                    cats.forEach { c ->
+                        FilterChip(category == c.key, { category = c.key }, { Text("${c.name} (${cm.groups[c.key]?.items?.size ?: 0})") })
+                    }
+                }
+                Text("Album", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(album == null, { album = null }, { Text("All") })
+                    vm.albums.forEach { a -> FilterChip(album == userAlbumKey(a.id), { album = userAlbumKey(a.id) }, { Text(a.name) }) }
+                    folders.forEach { f -> FilterChip(album == f.key, { album = f.key }, { Text("${f.name} (${f.items.size})") }) }
+                }
+                Button(onClick = { vm.filterSheet = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("filterDone")) { Text("Done") }
+            }
         }
     }
 }
