@@ -47,7 +47,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,8 +66,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
-import com.promptphotos.app.ui.components.Icon3D
-import com.promptphotos.app.ui.theme.Brand
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.core.app.ActivityCompat
@@ -257,11 +259,11 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
 /** Round Albums button, the tab pill, and the round filter button, floating above the content. */
 @Composable
 private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
-    /** Label, icon and colour per tab. */
+    /** Label, selected (filled) icon and unselected (outlined) icon per tab: Android's standard Material icons. */
     val tabs = listOf(
-        Triple("Photos", Icons.Filled.Image, Brand.Blue),
-        Triple("Videos", Icons.Filled.VideoLibrary, Brand.ChartVideos),
-        Triple("Clean up", Icons.Filled.CleaningServices, Brand.Green),
+        Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
+        Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
+        Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
     )
     val side = 56.dp
     Row(
@@ -281,7 +283,7 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEachIndexed { i, (label, icon, color) ->
+            tabs.forEachIndexed { i, (label, filled, outlined) ->
                 val on = vm.tab == i
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
@@ -290,11 +292,15 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon3D(icon, color, size = if (on) 30.dp else 26.dp, dimmed = !on)
+                    Icon(
+                        if (on) filled else outlined, contentDescription = null,
+                        tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(26.dp),
+                    )
                     Text(
                         label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
