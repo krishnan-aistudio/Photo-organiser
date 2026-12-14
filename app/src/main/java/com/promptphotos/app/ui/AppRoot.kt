@@ -2,7 +2,7 @@
   FILE OVERVIEW
   The top of the Compose UI: decides which phase is shown (splash, onboarding, permission, app),
   requests permissions, hosts Android's delete/trash consent dialog, handles the Back button, maps
-  every Route to its screen, draws the bottom navigation (Photos, Videos, Clean up), and hosts
+  every Route to its screen, draws the floating bottom bar (Albums, Photos, Videos, Clean up, filters), and hosts
   the shared delete confirmation dialog and feedback snackbar used by every screen.
 */
 
@@ -19,23 +19,41 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.ui.components.RoundButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.core.app.ActivityCompat
@@ -62,7 +82,6 @@ import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
 import com.promptphotos.app.ui.screens.CompareScreen
 import com.promptphotos.app.ui.screens.DuplicatesScreen
-import com.promptphotos.app.ui.screens.EditDocScreen
 import com.promptphotos.app.ui.screens.FoldersScreen
 import com.promptphotos.app.ui.screens.InsightsTab
 import com.promptphotos.app.ui.screens.LargeFilesScreen
@@ -194,7 +213,6 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Privacy -> PrivacyPolicyScreen(vm)
         Route.Insights -> InsightsTab(vm, asScreen = true)
         Route.Organisation -> OrganisationScreen(vm)
-        is Route.EditDoc -> EditDocScreen(vm, r.uri)
         Route.SmartCategories -> SmartCategoriesScreen(vm)
         is Route.SmartCategoryDetail -> SmartCategoryDetailScreen(vm, r.key)
         is Route.SmartCategoryAssign -> SmartCategoryAssignScreen(vm, r.uris)
@@ -210,50 +228,83 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         FeedbackSnackbar(
             vm,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(bottom = if (vm.stack.size == 1) 80.dp else 8.dp),
+                .padding(bottom = if (vm.stack.size == 1) FloatingBarSpace + 8.dp else 8.dp),
         )
     }
     // The one delete confirmation dialog (any screen).
     DeleteMediaDialog(vm)
 }
 
-/** Bottom navigation with Photos, Videos and Clean up. Settings is the gear at the top right of each tab. */
+/**
+ * The three main tabs under a floating bottom bar: a pill with Photos, Videos and Clean up, a round
+ * Albums button on the left and, on Photos and Videos, a round sort-and-filter button on the right.
+ * The grid scrolls behind the bar. Settings is the round button at the top right of each tab.
+ */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
-    /** Label, selected icon and unselected icon per tab. */
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // The content of the selected tab (each tab adds FloatingBarSpace below its last row).
+        when (vm.tab) {
+            Tabs.PHOTOS -> PhotosTab(vm)
+            Tabs.VIDEOS -> VideosTab(vm)
+            else -> CleanUpTab(vm, access)
+        }
+        // Hidden while selecting, when the selection bar's actions take over.
+        if (vm.selectionScope == null) FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** Round Albums button, the tab pill, and the round filter button, floating above the content. */
+@Composable
+private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
+    /** Label, selected (filled) icon and unselected (outlined) icon per tab: Android's standard Material icons. */
     val tabs = listOf(
-        Triple("Photos", Icons.Filled.Image, Icons.Outlined.Image),
+        Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
         Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
         Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
     )
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEachIndexed { i, (label, on, off) ->
-                    NavigationBarItem(
-                        selected = vm.tab == i,
-                        onClick = { vm.selectTab(i) },
-                        icon = { Icon(if (vm.tab == i) on else off, contentDescription = null) },
-                        label = { Text(label, maxLines = 1) },
-                        modifier = Modifier.testTag("tab_$i"),
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
+    val side = 56.dp
+    Row(
+        modifier.navigationBarsPadding().widthIn(max = 520.dp).fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp).testTag("bottomBar"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        RoundButton(Icons.Filled.Collections, "Albums", "albumsButton", size = side) { vm.push(Route.Albums) }
+        Row(
+            Modifier.weight(1f).height(side + 8.dp)
+                .shadow(10.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+                .clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .selectableGroup()
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { i, (label, filled, outlined) ->
+                val on = vm.tab == i
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+                        .selectable(selected = on, role = Role.Tab, onClick = { vm.selectTab(i) })
+                        .testTag("tab_$i"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        if (on) filled else outlined, contentDescription = null,
+                        tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(26.dp),
+                    )
+                    Text(
+                        label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
                     )
                 }
             }
-        },
-    ) { outer ->
-        Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
-            // The content of the selected tab.
-            when (vm.tab) {
-                Tabs.PHOTOS -> PhotosTab(vm)
-                Tabs.VIDEOS -> VideosTab(vm)
-                else -> CleanUpTab(vm, access)
-            }
         }
+        if (vm.tab == Tabs.CLEANUP) Spacer(Modifier.size(side))
+        else RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton", size = side) { vm.filterSheet = true }
     }
 }

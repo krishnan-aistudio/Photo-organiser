@@ -10,6 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import com.promptphotos.app.work.TextReadWorker
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.domain.Category
@@ -53,6 +55,14 @@ class SmartOrganisationE2ETest {
         val lib = Library.get(ctx)
         val items = MediaRepo.query(ctx, includeVideos = true).filter { it.uri in set.values }
         assertEquals("all four test files are visible in MediaStore", 4, items.size)
+
+        // The scan itself doesn't read text (OCR): that happens only when the user asks.
+        val receiptUri = set.getValue("receipt")
+        assertTrue("no text before Read text", lib[receiptUri]!!.text.isBlank())
+        assertFalse(lib.textRead(receiptUri))
+        // "Read text in all photos".
+        assertTrue(TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork() is ListenableWorker.Result.Success)
+        assertTrue(lib.textRead(receiptUri))
         val photos = items.associate { m -> set.entries.first { it.value == m.uri }.key to lib.photo(m) }
 
         // Every file was analysed and categorised, with the result saved.

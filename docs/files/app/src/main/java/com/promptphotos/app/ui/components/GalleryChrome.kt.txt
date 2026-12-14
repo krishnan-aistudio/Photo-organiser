@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/GalleryChrome.kt
+=====================================================================
+
+PURPOSE
+The gallery-style chrome of the main tabs.
+
+CONTENTS
+- FloatingBarSpace: room the floating bottom bar takes; lists add it below their last row.
+- RoundButton: round raised button with a soft shadow (header actions, Albums and filter buttons).
+- LargeTitleHeader: big title with an optional subtitle and round actions, below the status bar.
+
+USED BY
+AppRoot (floating bottom bar), LibraryScreens (Photos, Videos), CleanupScreens, SettingsAction.

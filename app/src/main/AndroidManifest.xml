@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The app manifest: permissions (photos/videos, notifications, foreground work, internet for ads and
-  optional Claude prompts), the Application class, ad configuration, the main Activity and
+  The app manifest: permissions (photos/videos, notifications, foreground work, internet for ads),
+  the Application class, ad configuration, the main Activity and
   WorkManager's foreground service type.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
-    <!-- Ads, and the optional Claude prompt (text only, never photos) -->
+    <!-- Ads (AdMob) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- The app: .App runs first; backups off (the index can be rebuilt; photos are not in it). -->

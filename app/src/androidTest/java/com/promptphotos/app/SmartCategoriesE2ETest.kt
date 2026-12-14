@@ -12,6 +12,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import com.promptphotos.app.work.TextReadWorker
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.db.AppDatabase
@@ -51,6 +53,8 @@ class SmartCategoriesE2ETest {
 
     private fun scanAndSort() = runBlocking {
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())
+        // Text is read only on request; read it for every test image, as "Read text in all photos" does.
+        TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork()
         // A finished scan queues the real background job; stop it so only this test's run writes.
         quiesce()
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork())

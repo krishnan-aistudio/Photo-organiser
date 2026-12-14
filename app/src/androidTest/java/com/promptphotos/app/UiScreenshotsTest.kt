@@ -34,6 +34,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import com.promptphotos.app.work.TextReadWorker
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.smartcat.SmartCategoryWorker
@@ -69,9 +71,14 @@ class UiScreenshotsTest {
     private val outDir = File(ctx.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
 
     @Before fun setUp() = runBlocking {
+        // The emulator's own "Pixel Launcher isn't responding" dialogs would cover the device screenshots.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("settings put global hide_error_dialogs 1").close()
         Prefs(ctx).onboarded = true
         media.createSet()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+        // Text is read only on request; read it as "Read text in all photos" does.
+        TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork()
         TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         Unit
     }
@@ -118,10 +125,9 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
-    /** Opens Albums from the Photos top bar. */
+    /** Opens Albums from the round button beside the bottom bar. */
     private fun albums() {
-        tab(Tabs.PHOTOS)
-        rule.onNodeWithTag("photosAlbums").performClick()
+        rule.onNodeWithTag("albumsButton").performClick()
     }
 
     // Test: Walk through main screens.
@@ -131,7 +137,23 @@ class UiScreenshotsTest {
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
             // The app opens on Photos.
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
-            shot("02a_photos")
+            deviceShot("02a_photos")
+            // The top bar must sit below the status bar (edge-to-edge), so Settings is never hidden.
+            var statusBar = 0
+            scenario.onActivity {
+                statusBar = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)
+                    ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            }
+            val settingsTop = rule.onNodeWithTag("settingsButton").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("Settings ($settingsTop px) is below the status bar ($statusBar px)", settingsTop >= statusBar)
+            // Photos are grouped under day headers; sort and filters open from the round filter button.
+            rule.onAllNodesWithTag("dayHeader").fetchSemanticsNodes().isNotEmpty().let { assertTrue("day headers shown", it) }
+            rule.onNodeWithTag("filterButton").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(800) // let the sheet finish sliding up
+            deviceShot("02b_filters")
+            rule.onNodeWithTag("filterDone").performClick()
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
             albums(); shot("02_albums")
             back()
 
@@ -146,7 +168,7 @@ class UiScreenshotsTest {
             back()
             back()
 
-            tab(Tabs.CLEANUP); shot("06_clean")
+            tab(Tabs.CLEANUP); deviceShot("06_clean")
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             back()
 
@@ -157,11 +179,12 @@ class UiScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             shot("08_photo_receipt")
-            rule.onNodeWithTag("reviewDoc").performScrollTo()
-            shot("09_photo_receipt_details")
-            rule.onNodeWithTag("reviewDoc").performClick()
-            shot("10_review_receipt")
-            back()
+            // The text read from the photo can be selected and copied.
+            rule.onNodeWithTag("photoText").performScrollTo()
+            shot("09_photo_receipt_text")
+            rule.onNodeWithTag("copyText").performClick()
+            // Text is read on request: the photo offers a "Read text" button.
+            rule.onNodeWithTag("readText").assertExists()
             back()
             back()
 
