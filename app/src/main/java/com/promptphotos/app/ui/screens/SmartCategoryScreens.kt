@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Smart Categories UI: entry card on the Albums tab, the category grid, one category's images,
+  Smart Categories UI: entry card on the Albums screen, the category grid, one category's images,
   assigning categories to images, managing categories, and the section on the photo screen.
 */
 
@@ -196,7 +196,7 @@ private val TINTS = listOf(Brand.Blue, Brand.Purple, Brand.Amber, Brand.Green, B
 /** Accent colour of a category (grey for Unclassified). */
 private fun tintFor(c: SmartCategory): Color = if (c.isUnclassified) Brand.Muted else TINTS[(c.sortOrder.coerceAtLeast(0)) % TINTS.size]
 
-/** Entry card on the Albums tab. */
+/** Entry card on the Albums screen. */
 @Composable
 fun SmartCategoriesEntryCard(vm: AppViewModel) {
     AppCard(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCategoriesEntry")) {

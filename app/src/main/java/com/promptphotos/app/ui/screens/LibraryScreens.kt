@@ -2,7 +2,8 @@
 
 /*
   FILE OVERVIEW
-  The Photos and Videos tabs: a responsive grid of every photo (or video) in the chosen folders with
+  The Photos and Videos tabs (the top bar holds Search, Albums on Photos, Video review on Videos,
+  Select and Settings): a responsive grid of every photo (or video) in the chosen folders with
   search, sorting (date, size, name; length for videos), a Smart Category filter, an album filter
   (your albums and phone folders), a Large videos filter, file size and length on video tiles, the
   built-in player, and the app-wide selection: long-press to select, Select all of the filtered
@@ -72,6 +73,7 @@ import com.promptphotos.app.ui.components.EmptyState
 import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.video.GalleryRules
 import com.promptphotos.app.video.GallerySort
@@ -150,8 +152,15 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     }
                 },
                 actions = {
-                    IconButton(onClick = { searching = !searching; if (!searching) query = "" }, modifier = Modifier.testTag("${scope}Search")) {
+                    // Photos opens the smart search screen; Videos filters this grid in place.
+                    IconButton(
+                        onClick = { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) },
+                        modifier = Modifier.testTag("${scope}Search"),
+                    ) {
                         Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = if (searching) "Close search" else "Search")
+                    }
+                    if (!video) IconButton(onClick = { vm.push(Route.Albums) }, modifier = Modifier.testTag("photosAlbums")) {
+                        Icon(Icons.Filled.Collections, contentDescription = "Albums")
                     }
                     if (video) IconButton(onClick = { vm.push(Route.VideoReview) }, modifier = Modifier.testTag("videosReview")) {
                         Icon(Icons.Filled.VideoSettings, contentDescription = "Video Review Centre")
@@ -159,6 +168,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("${scope}Select")) {
                         Icon(Icons.Filled.Checklist, contentDescription = "Select")
                     }
+                    SettingsAction(vm)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )

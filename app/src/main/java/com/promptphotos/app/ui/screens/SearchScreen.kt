@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Search (opened from Home): search box, filter chips (media, date, category), suggestions and recent searches,
+  Search (opened from the Photos top bar): search box, filter chips (media, date, category), suggestions and recent searches,
   an explanation of what is being matched, and the result grid.
 */
 
@@ -89,7 +89,7 @@ private val SUGGESTIONS = listOf(
 /** Selection scope of the search results. */
 private const val SEARCH_SCOPE = "search"
 
-/** Search (opened from Home and Photos). Results can be selected, shared and deleted like any grid. */
+/** Search (opened from the Photos top bar). Results can be selected, shared and deleted like any grid. */
 @Composable
 fun SearchTab(vm: AppViewModel) {
     val focus = LocalFocusManager.current

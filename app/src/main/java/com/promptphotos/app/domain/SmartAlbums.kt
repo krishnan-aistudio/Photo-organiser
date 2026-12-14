@@ -18,7 +18,7 @@ data class AlbumContext(
     val now: Long = System.currentTimeMillis(),
 )
 
-/** Which section of the Albums tab an album appears in. */
+/** Which section of the Albums screen an album appears in. */
 enum class AlbumGroup { SMART, CATEGORY, DOCUMENTS }
 
 /**
@@ -34,7 +34,7 @@ data class SmartAlbum(
     val description: String,
     /** Empty until photos are analysed. */
     val needsScan: Boolean,
-    /** Section on the Albums tab. */
+    /** Section on the Albums screen. */
     val group: AlbumGroup,
     /** Order the album uses before the user picks a sort; null = newest first. */
     val naturalOrder: Boolean = false,

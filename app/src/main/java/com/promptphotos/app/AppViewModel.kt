@@ -141,22 +141,20 @@ sealed interface Route {
     /** Unified gallery with Photos, Videos and Albums sections. */
     data class Gallery(val section: Int = 0) : Route
     // Gallery Organiser (v2.4): screens that used to be tabs
-    /** Search (opened from the Home and Photos top bars). */
+    /** Smart search (opened from the Photos top bar). */
     data object Search : Route
-    /** Clean-up tools (opened from Home). */
-    data object CleanUp : Route
+    /** Albums: phone folders, your albums, smart albums (opened from the Photos top bar). */
+    data object Albums : Route
 }
 
-/** Bottom navigation tabs. Search, Clean up and Settings open from Home's top bar and More menu. */
+/** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
 object Tabs {
-    /** Home dashboard. */
-    const val HOME = 0
-    /** All photos. */
-    const val PHOTOS = 1
+    /** All photos (Search and Albums open from its top bar). */
+    const val PHOTOS = 0
     /** All videos. */
-    const val VIDEOS = 2
-    /** Albums (phone folders, your albums, smart albums). */
-    const val ALBUMS = 3
+    const val VIDEOS = 1
+    /** Clean-up tools, storage overview and scan status. */
+    const val CLEANUP = 2
 }
 
 /** Progress of smart organisation over the chosen folders. */

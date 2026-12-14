@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   All advertising (AdMob) and the consent form (Google UMP), kept away from the app's logic.
-  Ad ids and the on/off switch come from build.gradle.kts. Banners appear only on Home, Albums and
+  Ad ids and the on/off switch come from build.gradle.kts. Banners appear only on Albums and
   Insights, never on clean-up, deletion or photo screens.
 */
 
@@ -35,7 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * All advertising lives here, away from the app's logic. Ad ids come from build.gradle.kts.
  *
- * Rules kept by the screens: banners only on Home, Albums and Insights; never on the
+ * Rules kept by the screens: banners only on Albums and Insights; never on the
  * clean-up review, deletion or photo preview screens; no ad ever blocks a feature.
  */
 object Ads {

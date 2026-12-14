@@ -17,7 +17,7 @@ without the user's confirmation in Android's own dialog.
 flowchart TB
     subgraph UI["UI layer (Jetpack Compose)"]
         MA[MainActivity] --> AR[AppRoot<br/>phases, routes, tabs]
-        AR --> Screens[Screens<br/>Home, Albums, Search, Clean, Settings,<br/>Photo, Smart Categories...]
+        AR --> Screens[Screens<br/>Photos, Videos, Clean up, Albums, Search, Settings,<br/>Photo, Smart Categories...]
     end
     subgraph State["State layer (view models)"]
         VM[AppViewModel]
@@ -81,7 +81,7 @@ sequenceDiagram
     R->>R: Phase.SPLASH -> SplashScreen
     R->>VM: finishSplash()
     VM-->>R: phase = ONBOARDING (first run) / PERMISSION (no access) / APP
-    R->>R: Phase.APP -> MainApp -> MainTabs (Home, Albums, Search, Clean, Settings)
+    R->>R: Phase.APP -> MainApp -> MainTabs (Photos, Videos, Clean up)
     VM->>VM: refreshMedia(autoScan = true): query MediaStore, prune deleted files,<br/>start an incremental scan if new items exist and a scan ran before
 ```
 
@@ -102,14 +102,16 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
 `AppViewModel.kt`); the last one is on screen.
 
 - `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
-- `Route.Main` shows the four tabs (since 2.4): `Tabs.HOME`, `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.ALBUMS`.
-  `vm.selectTab(i)` switches tab (and ends any selection). Search (`Route.Search`), Clean up
-  (`Route.CleanUp`) and Settings (`Route.Settings`) open from Home's top bar; Smart Categories,
-  storage analysis, duplicates, similar photos, the Video Review Centre, the recycle bin, Organise
-  with a prompt, Smart organisation and the Gallery open from Home's More menu.
+- `Route.Main` shows three tabs: `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.CLEANUP`.
+  `vm.selectTab(i)` switches tab (and ends any selection). Every tab has a Settings gear
+  (`Route.Settings`) at the top right. The Photos top bar also opens Search (`Route.Search`) and
+  Albums (`Route.Albums`); Albums links to Organise with a prompt, Smart Categories and the Gallery.
+  The Videos top bar opens the Video Review Centre. The Clean up tab holds the storage overview
+  (tap for storage insights), the scan card, duplicates, similar photos, large files, blurred photos,
+  screenshots, video review and the recycle bin. Smart organisation status is in Settings.
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
-- The Back button pops the stack; on the main tabs it first returns to Home.
+- The Back button pops the stack; on the main tabs it first returns to Photos.
 
 The stack lives in the view model, so it survives screen rotation.
 
@@ -209,7 +211,7 @@ even after a full rescan. Disabled categories are hidden, not deleted. Deleting 
 category removes only its assignments; photos are never touched. All of these rules are in
 `smartcat/SmartRules.kt`.
 
-**Screens:** Albums tab → Smart Categories card → grid (`SmartCategoriesScreen`) → category
+**Screens:** Photos → Albums → Smart Categories card → grid (`SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
 add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens
 `SmartCategoryManageScreen`.

@@ -118,11 +118,10 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
-    /** Opens a screen from Home's More menu. */
-    private fun more(tag: String) {
-        tab(Tabs.HOME)
-        rule.onNodeWithTag("homeMore").performClick()
-        rule.onNodeWithTag(tag).performClick()
+    /** Opens Albums from the Photos top bar. */
+    private fun albums() {
+        tab(Tabs.PHOTOS)
+        rule.onNodeWithTag("photosAlbums").performClick()
     }
 
     // Test: Walk through main screens.
@@ -130,21 +129,13 @@ class UiScreenshotsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
-            shot("01_home")
-            rule.onNodeWithTag("homeMore").performClick()
-            deviceShot("01b_home_more_menu")
-            // Close the menu by choosing an item (a popup has no window focus for Back on newer Android).
-            rule.onNodeWithTag("more_storage").performClick()
-            rule.waitForIdle()
-            back()
-
-            tab(Tabs.PHOTOS)
+            // The app opens on Photos.
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
             shot("02a_photos")
-            tab(Tabs.ALBUMS); shot("02_albums")
+            albums(); shot("02_albums")
+            back()
 
-            tab(Tabs.HOME)
-            rule.onNodeWithTag("homeSearch").performClick()
+            rule.onNodeWithTag("photosSearch").performClick()
             shot("03_search_suggestions")
             rule.onNodeWithTag("searchField").performTextInput("screenshots containing payment details")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
@@ -155,12 +146,12 @@ class UiScreenshotsTest {
             back()
             back()
 
-            rule.onNodeWithTag("qa_clean").performClick(); shot("06_clean")
-            back()
-            rule.onNodeWithTag("homeSettings").performClick(); shot("07_settings")
+            tab(Tabs.CLEANUP); shot("06_clean")
+            rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             back()
 
-            rule.onNodeWithTag("homeSearch").performClick()
+            tab(Tabs.PHOTOS)
+            rule.onNodeWithTag("photosSearch").performClick()
             rule.onNodeWithTag("searchField").performTextClearance()
             rule.onNodeWithTag("searchField").performTextInput("cafe")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
@@ -174,15 +165,19 @@ class UiScreenshotsTest {
             back()
             back()
 
-            more("more_org")
+            // Smart organisation status opens from Settings.
+            rule.onNodeWithTag("settingsButton").performClick()
+            rule.onNodeWithText("Organisation status").performScrollTo().performClick()
             rule.onNodeWithTag("orgStatus").assertExists()
             shot("11_organisation")
             back()
+            back()
+            tab(Tabs.CLEANUP)
             rule.onNodeWithTag("storageOverview").performClick()
             shot("12_storage_insights")
             back()
 
-            tab(Tabs.ALBUMS)
+            albums()
             // The albums list is lazy: scroll the list itself until the section is composed.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
             shot("13_albums_documents")
@@ -255,7 +250,7 @@ class UiScreenshotsTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000)
-            tab(Tabs.ALBUMS)
+            albums()
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("galleryEntry"))
             rule.onNodeWithTag("galleryEntry").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("galleryGrid").fetchSemanticsNodes().isNotEmpty() }
@@ -283,11 +278,11 @@ class UiScreenshotsTest {
             rule.onNodeWithText("Close").performClick()
             back()
             back()
+            back()
             tab(Tabs.VIDEOS)
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
             shot("23b_videos_tab")
-            tab(Tabs.HOME)
-            rule.onNodeWithTag("qa_videos").performClick()
+            rule.onNodeWithTag("videosReview").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("videoReview").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(1500) // the report is worked out in the background
             shot("24_video_review")

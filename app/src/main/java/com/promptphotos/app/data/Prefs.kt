@@ -105,7 +105,7 @@ class Prefs(ctx: Context) {
     }
 }
 
-/** Reads device-wide storage figures for the Home and Insights screens. */
+/** Reads device-wide storage figures for the Clean up and Insights screens. */
 object DeviceInfo {
     /** Total and free space of the phone's shared storage, as Android reports it. */
     fun storage(): DeviceStorage? = try {

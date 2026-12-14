@@ -292,7 +292,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Where it is stored" to "In the app's private database on your phone. It never contains copies of your photos. Clear it any time in Settings → Clear scan data, or by uninstalling the app.",
     "Deleting" to "The app deletes nothing by itself. Files are only removed after you review them and confirm in Android's own dialog. On Android 11 and newer they go to the recycle bin first by default.",
     "Optional Claude prompts" to "Only if you add your own Claude API key: when you organise with a prompt, your prompt and a text summary of labels, folder names, dates and counts are sent to Anthropic's API over an encrypted connection. Photos, thumbnails and fingerprints are never sent.",
-    "Advertising" to "The free app shows banner ads from Google AdMob on the Home, Albums and Insights screens only. Google may collect device identifiers and usage data for ads; where the law requires it (EEA, UK) you are asked for consent first and can change it in Settings → Ad privacy choices. Ads never see your photos.",
+    "Advertising" to "The free app shows banner ads from Google AdMob on the Albums and Insights screens only. Google may collect device identifiers and usage data for ads; where the law requires it (EEA, UK) you are asked for consent first and can change it in Settings → Ad privacy choices. Ads never see your photos.",
     "What is not collected" to "No account, name, email, contacts or location. The app does not log file names or photo details to any analytics or crash service.",
     "Children" to "The app is not directed at children under 13.",
     "Changes and contact" to "This policy may be updated with new versions of the app. Questions: $SUPPORT_URL",
