@@ -79,13 +79,13 @@ fun StorageOverview(vm: AppViewModel) {
 @Composable
 fun AccessBanner(vm: AppViewModel, access: AccessActions) {
     when (vm.access) {
-        Access.NONE -> Banner("Photo access is off, so there is nothing to show. Allow access to scan your photos.", Brand.Red) {
+        Access.NONE -> Banner("Photo access is off.", Brand.Red) {
             Button(onClick = if (access.permanentlyDenied) access.openSettings else access.request) {
                 Text(if (access.permanentlyDenied) "Open Settings" else "Allow access")
             }
         }
         Access.LIMITED -> Banner(
-            "You've allowed only selected photos, so results cover just those ${vm.media.size} items, not your whole phone.",
+            "Only ${vm.media.size} selected items allowed.",
             Brand.Amber,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,8 +139,8 @@ fun ScanCard(vm: AppViewModel) {
                     val note = when {
                         a.pendingHash > 0 || a.pendingScan > 0 ->
                             "${a.pendingScan + a.pendingHash} items still to check. Scan to finish."
-                        last?.status == "INTERRUPTED" || last?.status == "CANCELLED" -> "The last scan stopped early. Scan again to resume."
-                        last == null -> "Scan to organise your photos and find copies, similar and blurred photos."
+                        last?.status == "INTERRUPTED" || last?.status == "CANCELLED" -> "Last scan stopped. Scan again."
+                        last == null -> "Scan to organise and clean up."
                         else -> "Up to date."
                     }
                     Text(note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

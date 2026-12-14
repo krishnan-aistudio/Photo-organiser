@@ -58,11 +58,12 @@ import java.util.concurrent.TimeUnit
  *
  * Stage 1 – copies: only files that share a byte size with another file are read and
  *           fingerprinted (SHA-256), so most files are never read at all.
- * Stage 2 – analysis: each new or changed item gets labels, text, a look-alike
- *           fingerprint and sharpness/brightness estimates from a small thumbnail.
+ * Stage 2 – analysis: each new or changed item gets labels, a look-alike fingerprint and
+ *           sharpness/brightness estimates from a small thumbnail. Text (OCR) is not read
+ *           here; the user asks for it with "Read text" (TextReadWorker).
  * Stage 3 – organise: categories with confidence, screenshot type and document details
- *           are worked out from what stage 2 found. Screenshots and photos with text get
- *           one extra text read at a larger size first. Nothing leaves the phone.
+ *           are worked out from what stage 2 found (and any text already read). Nothing
+ *           leaves the phone.
  *
  * Every stage is incremental: only items that are new, changed, or processed by an
  * older method are touched, so a re-scan of an unchanged library does almost nothing.
@@ -155,11 +156,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 try {
                     for ((i, m) in toOrganise.withIndex()) {
                         if (isStopped) throw CancellationException()
-                        if (lib.needsDeepText(m)) {
-                            // If the larger read fails, keep the quick text and don't try again for this file version.
-                            lib.putDeepText(m, analyzer.deepText(m) ?: lib[m.uri]?.text.orEmpty())
-                        }
-                        organise(lib, m)
+                        // Text (OCR) is not read here: only when the user asks (TextReadWorker).
+                        organiseItem(lib, m)
                         organised++
                         val done = i + 1
                         if (done % 20 == 0 || done == toOrganise.size) report(STAGE_ORGANISE, done, toOrganise.size)
@@ -199,26 +197,6 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         // Videos: metadata and video categories for new or changed videos.
         if (status == "COMPLETED") try { VideoScheduler.runSoon(ctx) } catch (_: Exception) {}
         if (status == "FAILED") Result.retry() else Result.success()
-    }
-
-    /** Categories, screenshot type and document details for one analysed item. No image is read here. */
-    private fun organise(lib: Library, m: MediaItem) {
-        /** Quick text from the analysis stage (or the larger read). */
-        val info = lib[m.uri]
-        val text = info?.text.orEmpty()
-        /** Screenshot type, only for confident screenshots. */
-        val shotType = if (!m.isVideo && ScreenshotIntel.confidence(m, text) >= 0.5f) ScreenshotIntel.classify(m, text) else null
-        /** Document type from the text. */
-        val docType = if (m.isVideo) null else DocumentIntel.classify(text)
-        /** Only these are worth extracting details (merchant, amount, date...) from. */
-        val worthReading = docType != null || shotType == ScreenshotType.PAYMENT || shotType == ScreenshotType.SHOPPING || shotType == ScreenshotType.TRAVEL
-        /** Document details to save, if any. */
-        val doc = when {
-            worthReading -> DocumentIntel.extract(text, docType).copy(screenshotType = shotType)
-            shotType != null -> DocInfo(screenshotType = shotType)
-            else -> null
-        }
-        lib.putSmart(m, Categoriser.categorise(m, info, doc), doc, Categoriser.VERSION)
     }
 
     /** Publishes progress to the UI (WorkManager progress data). */
@@ -361,4 +339,27 @@ object ScanScheduler {
             .build()
         wm.enqueueUniquePeriodicWork(AUTO, ExistingPeriodicWorkPolicy.KEEP, req)
     }
+}
+
+/**
+ * Categories, screenshot type and document details for one analysed item, from its labels and any
+ * text read so far. No image is read here. Used by the scan and by TextReadWorker.
+ */
+internal fun organiseItem(lib: Library, m: MediaItem) {
+    /** Labels and any text read on request. */
+    val info = lib[m.uri]
+    val text = info?.text.orEmpty()
+    /** Screenshot type, only for confident screenshots. */
+    val shotType = if (!m.isVideo && ScreenshotIntel.confidence(m, text) >= 0.5f) ScreenshotIntel.classify(m, text) else null
+    /** Document type from the text. */
+    val docType = if (m.isVideo) null else DocumentIntel.classify(text)
+    /** Only these are worth extracting details (merchant, amount, date...) from. */
+    val worthReading = docType != null || shotType == ScreenshotType.PAYMENT || shotType == ScreenshotType.SHOPPING || shotType == ScreenshotType.TRAVEL
+    /** Document details to save, if any. */
+    val doc = when {
+        worthReading -> DocumentIntel.extract(text, docType).copy(screenshotType = shotType)
+        shotType != null -> DocInfo(screenshotType = shotType)
+        else -> null
+    }
+    lib.putSmart(m, Categoriser.categorise(m, info, doc), doc, Categoriser.VERSION)
 }

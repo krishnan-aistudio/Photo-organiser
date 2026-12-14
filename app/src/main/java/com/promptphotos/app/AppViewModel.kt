@@ -67,6 +67,8 @@ import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
+import com.promptphotos.app.work.TextReadWorker
+import com.promptphotos.app.work.TextReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -121,8 +123,6 @@ sealed interface Route {
     data object Insights : Route
     /** Smart organisation status screen. */
     data object Organisation : Route
-    /** Review/correct a document's details. */
-    data class EditDoc(val uri: String) : Route
     // Smart Categories
     data object SmartCategories : Route
     /** One Smart Category with its images. */
@@ -143,13 +143,13 @@ sealed interface Route {
     // Gallery Organiser (v2.4): screens that used to be tabs
     /** Smart search (opened from the Photos top bar). */
     data object Search : Route
-    /** Albums: phone folders, your albums, smart albums (opened from the Photos top bar). */
+    /** Albums: phone folders, your albums, smart albums (opened from the round button beside the bottom bar). */
     data object Albums : Route
 }
 
 /** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
 object Tabs {
-    /** All photos (Search and Albums open from its top bar). */
+    /** All photos (Search opens from its header; photos are grouped by day). */
     const val PHOTOS = 0
     /** All videos. */
     const val VIDEOS = 1
@@ -229,6 +229,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var tab by mutableStateOf(0)
         private set
 
+    /** True while the Photos or Videos sort-and-filter sheet is open (opened from the bottom bar). */
+    var filterSheet by mutableStateOf(false)
+
     /** Switches the bottom tab (and leaves selection mode). */
     fun selectTab(i: Int) { if (i != tab) endSelection(); tab = i }
 
@@ -278,10 +281,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var selectedFolders by mutableStateOf(prefs.folders)
     /** Include videos. */
     var includeVideos by mutableStateOf(prefs.includeVideos)
-    /** Optional Claude API key. */
-    var apiKey by mutableStateOf(prefs.apiKey)
-    /** Claude model. */
-    var model by mutableStateOf(prefs.model)
     /** Theme: 0 system, 1 light, 2 dark. */
     var theme by mutableStateOf(prefs.theme)
     /** Large-file threshold in MB. */
@@ -398,9 +397,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Declared before init: the observers started there write them straight away.
+    /** True while text is being read in pictures the user asked about. */
+    var readingText by mutableStateOf(false)
+        private set
+    /** Progress of the text read: items done and items in this run. */
+    var readDone by mutableStateOf(0)
+        private set
+    var readTotal by mutableStateOf(0)
+        private set
+
     // Start-up: load the library, start background loops and observers.
     init {
         viewModelScope.launch(Dispatchers.IO) { lib.ensureLoaded() }
+        // The optional Claude API key setting was removed: forget any key saved by an older version.
+        viewModelScope.launch(Dispatchers.IO) { if (prefs.apiKey.isNotEmpty()) prefs.apiKey = "" }
         viewModelScope.launch { lib.version.collect { invalidate() } }
         viewModelScope.launch { recomputeLoop() }
         viewModelScope.launch {
@@ -415,6 +426,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     scanTotal = running.progress.getInt(ScanWorker.TOTAL, 0)
                 } else if (was) {
                     refreshDevice()
+                }
+            }
+        }
+        viewModelScope.launch {
+            // Mirror the text-reading job into the UI, and say when it's done.
+            wm.getWorkInfosForUniqueWorkFlow(TextReadWorker.NAME).collect { infos ->
+                val running = infos.firstOrNull { !it.state.isFinished }
+                val was = readingText
+                readingText = running != null
+                if (running != null) {
+                    readDone = running.progress.getInt(TextReadWorker.DONE, 0)
+                    readTotal = running.progress.getInt(TextReadWorker.TOTAL, 0)
+                } else if (was) {
+                    showFeedback("Finished reading text. Search, receipts and categories now use it.")
                 }
             }
         }
@@ -609,11 +634,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autoScan = v; prefs.autoScan = v
         ScanScheduler.setAuto(getApplication(), v)
     }
-    /** Saves the Claude key and model. */
-    fun saveClaude(key: String, mdl: String) {
-        prefs.apiKey = key; apiKey = prefs.apiKey
-        prefs.model = mdl; model = prefs.model
-    }
 
     /** Auto-organise new photos on/off (arms or cancels the watcher). */
     fun updateAutoOrganise(v: Boolean) {
@@ -726,9 +746,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Stops a running scan. */
     fun stopScan() = ScanScheduler.stop(getApplication())
 
+    // ---------- reading text (OCR), only on request ----------
+
+
+    /** Reads the text in [uris] (videos are skipped). */
+    fun readText(uris: Collection<String>) {
+        val videos = media.filter { it.isVideo }.mapTo(HashSet()) { it.uri }
+        val photos = uris.filter { it !in videos }
+        if (photos.isEmpty()) return
+        TextReader.request(getApplication(), photos)
+        showFeedback(if (photos.size == 1) "Reading the text in this photo…" else "Reading the text in ${photos.size} photos…")
+    }
+
+    /** Reads the text in every photo whose text hasn't been read yet. */
+    fun readAllText() {
+        TextReader.requestAll(getApplication())
+        showFeedback("Reading the text in your photos. This keeps going in the background.")
+    }
+
+    /** Stops reading text. */
+    fun stopReadingText() = TextReader.stop(getApplication())
+
     // ---------- organise with a prompt ----------
 
-    /** "Organise with a prompt": plan (Claude or offline) -> albums. */
+    /** "Organise with a prompt": keyword plan on the phone -> albums. */
     fun organize(text: String = prompt) {
         /** The prompt. */
         val q = text.trim()
@@ -742,8 +783,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 /** Network or offline planning, off the main thread. */
                 val planJson = withContext(Dispatchers.IO) {
-                    if (apiKey.isNotBlank()) Planner.askClaude(apiKey, model, q, ps)
-                    else Planner.offlinePlan(q, ps)
+                    // Planned on the phone by keywords; nothing is sent anywhere.
+                    Planner.offlinePlan(q, ps)
                 }
                 // Apply the plan in the background.
                 result = withContext(Dispatchers.Default) { Organizer.apply(q, Planner.parsePlan(planJson), ps) }

@@ -143,11 +143,11 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composa
     }
 }
 
-/** A round tinted icon, as used on the category cards. */
+/** A plain monochrome icon used on cards and rows. [tint] is ignored: icons follow the theme's text colour. */
 @Composable
-fun IconBadge(icon: ImageVector, tint: Color, size: Dp = 40.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
+fun IconBadge(icon: ImageVector, @Suppress("UNUSED_PARAMETER") tint: Color, size: Dp = 40.dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size * 0.6f))
     }
 }
 
@@ -345,12 +345,10 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
     )
 }
 
-/** The Settings gear shown at the top right of every main tab. */
+/** The round Settings button shown at the top right of every main tab. */
 @Composable
 fun SettingsAction(vm: AppViewModel) {
-    IconButton(onClick = { vm.push(Route.Settings) }, modifier = Modifier.testTag("settingsButton")) {
-        Icon(Icons.Filled.Settings, contentDescription = "Settings")
-    }
+    RoundButton(Icons.Filled.Settings, "Settings", "settingsButton") { vm.push(Route.Settings) }
 }
 
 /** Centered icon, title and explanation for empty lists. */

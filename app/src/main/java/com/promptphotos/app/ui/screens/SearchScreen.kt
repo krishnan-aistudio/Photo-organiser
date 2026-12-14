@@ -133,7 +133,7 @@ fun SearchTab(vm: AppViewModel) {
 
             if (vm.photos.isNotEmpty() && vm.orgStats.categorised == 0 && vm.photos.none { it.info != null }) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Banner("Search by category and text works once photos are scanned. Dates, file names and videos work now.", Brand.Blue)
+                    Banner("Scan photos to search by content.", Brand.Blue)
                 }
             }
 
@@ -238,8 +238,7 @@ private fun Filters(vm: AppViewModel, f: SearchFilters) {
 private fun SearchNote(vm: AppViewModel) {
     Text(
         if (vm.searchUnderstandsImages) "Search compares picture content on your phone."
-        else "Search matches words against categories, on-device labels, text found in pictures (OCR), dates and file names. " +
-            "It doesn't understand what a picture shows beyond those labels. Everything runs on your phone.",
+        else "Searches labels, text, dates and file names.",
         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
     )
 }

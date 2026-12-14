@@ -75,6 +75,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -103,13 +104,14 @@ fun MediaTile(
     showSize: Boolean = false,
     durationMs: Long = p.media.durationMs,
     px: Int = 320,
+    corner: Dp = 8.dp,
 ) {
     val ctx = LocalContext.current
     val blue = MaterialTheme.colorScheme.primary
     Box(
-        modifier.clip(RoundedCornerShape(8.dp))
+        modifier.clip(RoundedCornerShape(corner))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(if (selected) 3.dp else 0.dp, if (selected) blue else Color.Transparent, RoundedCornerShape(8.dp))
+            .border(if (selected) 3.dp else 0.dp, if (selected) blue else Color.Transparent, RoundedCornerShape(corner))
             .combinedClickable(
                 onClick = onClick, onLongClick = onLongClick,
                 onClickLabel = if (selecting) (if (selected) "Deselect" else "Select") else "Open",
@@ -159,6 +161,7 @@ fun LazyGridScope.mediaItems(
     items: List<Photo>,
     showSize: Boolean = false,
     durationOf: (Photo) -> Long = { it.media.durationMs },
+    corner: Dp = 8.dp,
     open: (Photo) -> Unit,
 ) {
     items(items, key = { it.media.uri }) { p ->
@@ -171,6 +174,7 @@ fun LazyGridScope.mediaItems(
             modifier = Modifier.fillMaxWidth().aspectRatio(1f),
             showSize = showSize,
             durationMs = durationOf(p),
+            corner = corner,
         )
     }
 }
