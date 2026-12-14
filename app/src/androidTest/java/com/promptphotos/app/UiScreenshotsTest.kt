@@ -69,6 +69,9 @@ class UiScreenshotsTest {
     private val outDir = File(ctx.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
 
     @Before fun setUp() = runBlocking {
+        // The emulator's own "Pixel Launcher isn't responding" dialogs would cover the device screenshots.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("settings put global hide_error_dialogs 1").close()
         Prefs(ctx).onboarded = true
         media.createSet()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
@@ -143,6 +146,7 @@ class UiScreenshotsTest {
             rule.onAllNodesWithTag("dayHeader").fetchSemanticsNodes().isNotEmpty().let { assertTrue("day headers shown", it) }
             rule.onNodeWithTag("filterButton").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(800) // let the sheet finish sliding up
             deviceShot("02b_filters")
             rule.onNodeWithTag("filterDone").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
