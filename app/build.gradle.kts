@@ -4,6 +4,8 @@
   signing, release shrinking, per-CPU APKs), Room schema export, and all library dependencies.
 */
 
+import java.util.Properties
+
 // Plugins applied to this module.
 plugins {
     id("com.android.application")
@@ -54,7 +56,7 @@ android {
         // (never committed). Its SHA-1 is what Google Sign-in / Drive backup recognises.
         val keyProps = rootProject.file("keystore.properties")
         if (keyProps.exists()) {
-            val props = java.util.Properties().apply { keyProps.inputStream().use { load(it) } }
+            val props = Properties().apply { keyProps.inputStream().use { load(it) } }
             create("release") {
                 storeFile = file(props.getProperty("storeFile"))
                 storePassword = props.getProperty("storePassword")
