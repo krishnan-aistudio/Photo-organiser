@@ -2,7 +2,7 @@
   FILE OVERVIEW
   The top of the Compose UI: decides which phase is shown (splash, onboarding, permission, app),
   requests permissions, hosts Android's delete/trash consent dialog, handles the Back button, maps
-  every Route to its screen, draws the bottom navigation (Home, Photos, Videos, Albums), and hosts
+  every Route to its screen, draws the bottom navigation (Photos, Videos, Clean up), and hosts
   the shared delete confirmation dialog and feedback snackbar used by every screen.
 */
 
@@ -24,12 +24,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
@@ -59,14 +57,13 @@ import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
-import com.promptphotos.app.ui.screens.AlbumsTab
+import com.promptphotos.app.ui.screens.AlbumsScreen
 import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
 import com.promptphotos.app.ui.screens.CompareScreen
 import com.promptphotos.app.ui.screens.DuplicatesScreen
 import com.promptphotos.app.ui.screens.EditDocScreen
 import com.promptphotos.app.ui.screens.FoldersScreen
-import com.promptphotos.app.ui.screens.HomeTab
 import com.promptphotos.app.ui.screens.InsightsTab
 import com.promptphotos.app.ui.screens.LargeFilesScreen
 import com.promptphotos.app.ui.screens.OnboardingScreen
@@ -168,10 +165,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         vm.consentRequest?.let { consentLauncher.launch(IntentSenderRequest.Builder(it).build()) }
     }
 
-    // Back closes the top screen; on the main tabs it returns to Home first.
+    // Back closes the top screen; on the main tabs it returns to Photos first.
     // (Screens in selection mode register their own Back handler, which wins and leaves selection mode.)
     BackHandler(enabled = vm.stack.size > 1) { vm.pop() }
-    BackHandler(enabled = vm.stack.size == 1 && vm.tab != Tabs.HOME) { vm.selectTab(Tabs.HOME) }
+    BackHandler(enabled = vm.stack.size == 1 && vm.tab != Tabs.PHOTOS) { vm.selectTab(Tabs.PHOTOS) }
 
     Box(Modifier.fillMaxSize()) {
     // The screen for the route on top of the stack.
@@ -207,7 +204,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.VideoReviewList -> VideoReviewListScreen(vm, r.kind)
         is Route.Gallery -> GalleryScreen(vm, r.section)
         Route.Search -> SearchTab(vm)
-        Route.CleanUp -> CleanUpTab(vm, access)
+        Route.Albums -> AlbumsScreen(vm)
     }
         // Shared by every screen: result messages above the bottom navigation.
         FeedbackSnackbar(
@@ -220,15 +217,14 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     DeleteMediaDialog(vm)
 }
 
-/** Bottom navigation with Home, Photos, Videos and Albums. */
+/** Bottom navigation with Photos, Videos and Clean up. Settings is the gear at the top right of each tab. */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
     /** Label, selected icon and unselected icon per tab. */
     val tabs = listOf(
-        Triple("Home", Icons.Filled.Home, Icons.Outlined.Home),
         Triple("Photos", Icons.Filled.Image, Icons.Outlined.Image),
         Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-        Triple("Albums", Icons.Filled.Collections, Icons.Outlined.Collections),
+        Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -254,10 +250,9 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
         Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
             // The content of the selected tab.
             when (vm.tab) {
-                Tabs.HOME -> HomeTab(vm, access)
                 Tabs.PHOTOS -> PhotosTab(vm)
                 Tabs.VIDEOS -> VideosTab(vm)
-                else -> AlbumsTab(vm)
+                else -> CleanUpTab(vm, access)
             }
         }
     }

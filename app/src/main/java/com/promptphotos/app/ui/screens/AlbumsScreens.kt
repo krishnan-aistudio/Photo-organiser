@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums tab (links to Organise with a prompt, Smart Categories and the Gallery;
+  Album screens: the Albums screen, opened from the Photos top bar (links to Organise with a prompt, Smart Categories and the Gallery;
   phone folders such as Camera, Screenshots, WhatsApp and Downloads; your own albums; smart,
   category and document albums, all as compact tiles with photo and video counts), one album's
   photos and videos with sorting and the app-wide selection (select, share, delete, remove from
@@ -114,11 +114,11 @@ import com.promptphotos.app.ui.components.SelectableThumb
 import com.promptphotos.app.ui.components.Thumb
 import com.promptphotos.app.ui.theme.Brand
 
-// ------------------------------------------------------------------ Albums tab
+// ------------------------------------------------------------------ Albums screen
 
-/** The Albums tab: compact links, then phone folders, your albums and smart albums as small tiles. */
+/** Albums (opened from the Photos top bar): compact links, then phone folders, your albums and smart albums as small tiles. */
 @Composable
-fun AlbumsTab(vm: AppViewModel) {
+fun AlbumsScreen(vm: AppViewModel) {
     var creating by remember { mutableStateOf(false) }
     var allFolders by rememberSaveable { mutableStateOf(false) }
     val notScanned = vm.photos.isNotEmpty() && vm.photos.none { it.info != null }
@@ -128,11 +128,9 @@ fun AlbumsTab(vm: AppViewModel) {
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar with a "New album" button.
         topBar = {
-            TopAppBar(
-                title = { Text("Albums", fontWeight = FontWeight.Bold) },
-                actions = { IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            BackTopBar("Albums", { vm.pop() }) {
+                IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album") }
+            }
         },
     ) { pad ->
       BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
@@ -194,7 +192,7 @@ fun AlbumsTab(vm: AppViewModel) {
 
             // ---- automatic albums
             if (notScanned) item(span = { GridItemSpan(maxLineSpan) }) {
-                Banner("Smart albums fill in as photos are analysed. Start a scan from Home → Clean up.", Brand.Blue)
+                Banner("Smart albums fill in as photos are analysed. Start a scan from the Clean up tab.", Brand.Blue)
             }
             smartGroup(vm, "Smart Albums", AlbumGroup.SMART, hideEmpty = false)
             smartGroup(vm, "Categories", AlbumGroup.CATEGORY, hideEmpty = true)
@@ -238,7 +236,7 @@ private fun LazyGridScope.smartGroup(vm: AppViewModel, title: String, group: Alb
     }
 }
 
-/** A compact link row (icon, title, one line) used at the top of the Albums tab. */
+/** A compact link row (icon, title, one line) used at the top of the Albums screen. */
 @Composable
 private fun AlbumLink(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, sub: String, tag: String, onClick: () -> Unit) {
     Surface(

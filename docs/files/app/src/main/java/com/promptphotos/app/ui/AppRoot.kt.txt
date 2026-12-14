@@ -10,7 +10,7 @@ WHAT IT DOES
 - MainApp: starts ad consent, launches Android's own trash/delete consent dialogs when the view
   model asks, handles Back, and maps every Route (Duplicates, PhotoDetail, SmartCategories, ...)
   to its screen composable.
-- MainTabs: Scaffold with the bottom navigation bar (Home, Albums, Search, Clean, Settings).
+- MainTabs: Scaffold with the bottom navigation bar (Photos, Videos, Clean up).
 - findActivity / openAppSettings / AccessActions helpers.
 
 RELATED
@@ -20,5 +20,5 @@ CHANGED IN 2.3 (Smart Gallery)
 Shows the Gallery, video player and Video Review Centre screens.
 
 VERSION 2.4
-Bottom navigation: Home, Photos, Videos, Albums. Hosts the shared DeleteMediaDialog and the
-feedback snackbar for every screen; maps Route.Search and Route.CleanUp.
+Bottom navigation: Photos, Videos, Clean up (Settings is the gear at the top right of each tab; Albums opens from Photos). Hosts the shared DeleteMediaDialog and the
+feedback snackbar for every screen; maps Route.Search and Route.Albums.

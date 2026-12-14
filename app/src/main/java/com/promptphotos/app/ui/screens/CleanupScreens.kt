@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The Clean up screen (opened from Home) and its tools: exact duplicates, similar photos (with a side-by-side Compare screen),
+  The Clean up tab and its tools: exact duplicates, similar photos (with a side-by-side Compare screen),
   large files, blurred photos, screenshots and the recycle bin. Every tool lets the user select files
   and then goes to the review screen; nothing is deleted automatically.
 */
@@ -92,6 +92,7 @@ import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.AccessActions
 import com.promptphotos.app.ui.components.AppCard
+import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.CategoryRow
@@ -112,14 +113,20 @@ private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size
 
 // ------------------------------------------------------------------ Clean Up tab
 
-/** Clean up (opened from Home): scan status, suggestions and the list of clean-up tools. */
+/** The Clean up tab: storage overview, scan status, suggestions and the list of clean-up tools. */
 @Composable
 fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
     val a = vm.analysis
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar.
-        topBar = { BackTopBar("Clean up", { vm.pop() }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Clean up", fontWeight = FontWeight.Bold) },
+                actions = { SettingsAction(vm) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
@@ -127,8 +134,9 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { AccessBanner(vm, access) }
+            item { StorageOverview(vm) }
             item { ScanCard(vm) }
-            // Clean-up suggestions with the space they can free (moved here from Home).
+            // Clean-up suggestions with the space they can free (from the old Home screen).
             item { RecommendationsCard(vm, vm.storage) }
             item {
                 CategoryRow(

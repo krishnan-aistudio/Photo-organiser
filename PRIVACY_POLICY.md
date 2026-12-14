@@ -73,7 +73,7 @@ Anthropic's own privacy policy covers that request.
 
 ## Advertising
 
-The free app shows banner ads from Google AdMob on the Home, Albums and Insights screens. Google may
+The free app shows banner ads from Google AdMob on the Albums and Insights screens. Google may
 collect device identifiers (such as the advertising ID) and usage data to show and measure ads.
 Where the law requires it (for example in the EEA and the UK), you are asked for consent before ads
 load, and you can change your choice in **Settings → Ad privacy choices**. Ads never have access to

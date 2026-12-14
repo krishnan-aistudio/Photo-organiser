@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -63,6 +64,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +75,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.promptphotos.app.AppViewModel
+import com.promptphotos.app.Route
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
@@ -339,6 +343,14 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )
+}
+
+/** The Settings gear shown at the top right of every main tab. */
+@Composable
+fun SettingsAction(vm: AppViewModel) {
+    IconButton(onClick = { vm.push(Route.Settings) }, modifier = Modifier.testTag("settingsButton")) {
+        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+    }
 }
 
 /** Centered icon, title and explanation for empty lists. */

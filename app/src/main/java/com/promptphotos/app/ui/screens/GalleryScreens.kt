@@ -120,7 +120,7 @@ internal fun categoriesModel(vm: AppViewModel): SmartCategoriesModel {
 
 // ------------------------------------------------------------------ entry cards
 
-/** Entry card on the Albums tab: the unified Gallery. */
+/** Entry card on the Albums screen: the unified Gallery. */
 @Composable
 fun GalleryEntryCard(vm: AppViewModel) {
     AppCard(onClick = { vm.push(Route.Gallery(0)) }, modifier = Modifier.testTag("galleryEntry")) {
@@ -262,7 +262,7 @@ private fun GalleryAlbums(vm: AppViewModel, modifier: Modifier) {
     val byUri = remember(vm.photos) { vm.photos.associateBy { it.media.uri } }
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item { SectionTitle("My Albums") }
-        if (vm.albums.isEmpty()) item { Text("No albums yet. Create one on the Albums tab.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (vm.albums.isEmpty()) item { Text("No albums yet. Create one in Albums (the albums button on the Photos tab).", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(vm.albums, key = { it.id }) { a ->
             val members = vm.albumLinks[a.id].orEmpty().mapNotNull { byUri[it] }
             val v = members.count { it.media.isVideo }
