@@ -191,10 +191,8 @@ fun smartIcon(name: String): ImageVector = when (name) {
     else -> Icons.Filled.Category
 }
 
-/** Card accent colours, chosen by display order. */
-private val TINTS = listOf(Brand.Blue, Brand.Purple, Brand.Amber, Brand.Green, Brand.ChartVideos, Brand.Cyan, Brand.Red, Brand.BlueDeep)
-/** Accent colour of a category (grey for Unclassified). */
-private fun tintFor(c: SmartCategory): Color = if (c.isUnclassified) Brand.Muted else TINTS[(c.sortOrder.coerceAtLeast(0)) % TINTS.size]
+/** Category icons are plain and monochrome, like the rest of the app. */
+private fun tintFor(@Suppress("UNUSED_PARAMETER") c: SmartCategory): Color = Brand.Muted
 
 /** Entry card on the Albums screen. */
 @Composable

@@ -144,9 +144,9 @@ fun AlbumsScreen(vm: AppViewModel) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AlbumLink(Icons.Filled.AutoAwesome, Brand.Blue, "Organise with a prompt", "\"Group by trip\", \"Find receipts\"…", "organiseEntry") { vm.push(Route.Organise) }
-                    AlbumLink(Icons.Filled.Category, Brand.Purple, "Smart Categories", "Politics, festivals, memes, documents and more", "smartCategoriesEntry") { vm.push(Route.SmartCategories) }
-                    AlbumLink(Icons.Filled.PhotoLibrary, Brand.Cyan, "All media", "Photos and videos together, with filters", "galleryEntry") { vm.push(Route.Gallery(0)) }
+                    AlbumLink(Icons.Filled.AutoAwesome, Brand.Blue, "Organise with a prompt", "Type what you want", "organiseEntry") { vm.push(Route.Organise) }
+                    AlbumLink(Icons.Filled.Category, Brand.Purple, "Smart Categories", "Sorted by topic", "smartCategoriesEntry") { vm.push(Route.SmartCategories) }
+                    AlbumLink(Icons.Filled.PhotoLibrary, Brand.Cyan, "All media", "Photos and videos", "galleryEntry") { vm.push(Route.Gallery(0)) }
                 }
             }
 
@@ -176,10 +176,6 @@ fun AlbumsScreen(vm: AppViewModel) {
             if (vm.albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                 AppCard(onClick = { creating = true }, padding = 12.dp) {
                     Text("No albums yet", fontWeight = FontWeight.Bold)
-                    Text(
-                        "Create an album and add photos or videos. Albums are lists inside the app; your files stay where they are.",
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
             items(vm.albums, key = { "user_" + it.id }) { al ->
@@ -192,18 +188,11 @@ fun AlbumsScreen(vm: AppViewModel) {
 
             // ---- automatic albums
             if (notScanned) item(span = { GridItemSpan(maxLineSpan) }) {
-                Banner("Smart albums fill in as photos are analysed. Start a scan from the Clean up tab.", Brand.Blue)
+                Banner("Scan photos to fill smart albums.", Brand.Blue)
             }
             smartGroup(vm, "Smart Albums", AlbumGroup.SMART, hideEmpty = false)
             smartGroup(vm, "Categories", AlbumGroup.CATEGORY, hideEmpty = true)
             smartGroup(vm, "Documents & screenshots", AlbumGroup.DOCUMENTS, hideEmpty = true)
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Albums are views: nothing is moved or copied. Smart albums update automatically from on-device labels, text and file details. " +
-                        "There is no face recognition or location lookup, and categories are estimates you can correct on any photo.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             // Ad banner (only after consent).
             item(span = { GridItemSpan(maxLineSpan) }) { BannerAd() }
         }
@@ -339,7 +328,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
         }
         is AlbumRef.User -> {
             val al = vm.albums.firstOrNull { it.id == ref.id }
-            Triple(al?.name ?: "Album", "Your album. Removing an item here doesn't delete the file.", remember(vm.albumLinks, vm.media) { vm.userItems(ref.id) })
+            Triple(al?.name ?: "Album", "My album", remember(vm.albumLinks, vm.media) { vm.userItems(ref.id) })
         }
         is AlbumRef.Folder -> {
             val list = remember(vm.photos, ref.key) { DeviceAlbums.items(ref.key, vm.photos) }
@@ -407,7 +396,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
                         Icons.Filled.PhotoLibrary, "Nothing here yet",
-                        if (user != null) "Tap the add-photo button to choose photos." else "Items appear here once they are analysed.",
+                        if (user != null) "Tap + to add photos." else "Nothing here yet.",
                     )
                 }
             }
@@ -560,7 +549,7 @@ fun OrganiseScreen(vm: AppViewModel) {
                         else Text("Organise", fontSize = 16.sp)
                     }
                     Text(
-                        "Prompts are matched by keywords on your phone. Nothing is sent anywhere.",
+                        "Runs on your phone.",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -599,7 +588,7 @@ fun OrganiseScreen(vm: AppViewModel) {
                             TextButton(onClick = { vm.saveCurrent() }) { Text("Save view") }
                         }
                         if (r.note.isNotBlank()) Text(r.note, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                        if (r.albums.isEmpty()) Text("No photos matched. Try different words, or scan more photos.")
+                        if (r.albums.isEmpty()) Text("No matches.")
                     }
                 }
                 items(r.albums) { a -> ResultAlbumCard(a) { vm.push(Route.OrganiseAlbum(a)) } }

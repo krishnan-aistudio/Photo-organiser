@@ -86,7 +86,7 @@ data class Plan(
     val includeLeftover: Boolean,
 )
 
-/** Builds plans (online with Claude, or offline) and parses them. */
+/** Builds keyword plans on the phone and parses them. */
 object Planner {
 
     /** Date format used in plans and the summary. */
@@ -94,7 +94,7 @@ object Planner {
 
     // ---------- parsing ----------
 
-    /** Parses and validates plan JSON (from Claude or the offline planner). */
+    /** Parses and validates plan JSON (from the offline planner). */
     fun parsePlan(json: String): Plan {
         val o = JSONObject(json)
         return Plan(
@@ -147,9 +147,9 @@ object Planner {
         )
     }
 
-    // ---------- library summary sent to Claude (text only, no images) ----------
+    // ---------- library summary (text only, kept on the phone) ----------
 
-    /** The text summary sent to Claude: counts, date range, top folders, top labels and common words. */
+    /** A text summary: counts, date range, top folders, top labels and common words. */
     fun librarySummary(photos: List<Photo>): String {
         /** Built as plain text. */
         val sb = StringBuilder()
@@ -239,7 +239,7 @@ Rules:
         val vocab = photos.flatMap { it.labelSet(0.5f) }.toSet()
         /** Labels that match words of the prompt. */
         val labels = vocab.filter { l -> words.any { w -> l.contains(w) || w.contains(l) } }
-        /** The plan, built as JSON so it goes through the same parser as Claude's plans. */
+        /** The plan, built as JSON so it goes through the same parser as every plan. */
         val o = JSONObject()
             .put("title", prompt.take(60))
             .put("includeLeftover", groupBy != null)
@@ -264,7 +264,7 @@ Rules:
             albums.put(JSONObject().put("name", "Matches").put("description", "Photos matching: ${words.joinToString(", ")}").put("match", m))
         }
         o.put("albums", albums)
-        o.put("summary", "Matched by keywords on the phone (add a Claude API key in Settings for smarter results).")
+        o.put("summary", "Matched by keywords on the phone.")
         return o.toString()
     }
 }

@@ -137,20 +137,20 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             item {
                 CategoryRow(
                     Icons.Filled.PieChart, Brand.Green, "Storage insights",
-                    "What uses space, and how much the suggestions could free",
+                    "What uses space",
                     vm.storage?.let { if (it.recoverableBytes > 0) "up to " + formatBytes(it.recoverableBytes) else "" } ?: "",
                 ) { vm.push(Route.Insights) }
             }
             item {
                 CategoryRow(
                     Icons.Filled.ContentCopy, Brand.Purple, "Duplicate photos",
-                    "Byte-for-byte identical files", formatBytes(a.exactBytes),
+                    "Exact copies", formatBytes(a.exactBytes),
                 ) { vm.openCleanup(Route.Duplicates) }
             }
             item {
                 CategoryRow(
                     Icons.Filled.Collections, Brand.Blue, "Similar photos",
-                    "Bursts and retakes · ${plural(a.similar.size, "group")}", formatBytes(a.similarBytes),
+                    plural(a.similar.size, "group"), formatBytes(a.similarBytes),
                 ) { vm.openCleanup(Route.Similar) }
             }
             item {
@@ -162,7 +162,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             item {
                 CategoryRow(
                     Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred photos",
-                    "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low sharpness (estimates)", formatBytes(a.blurredBytes),
+                    "${a.blurred.size} blurred · ${a.lowSharpness.size} soft", formatBytes(a.blurredBytes),
                 ) { vm.openCleanup(Route.Blurred) }
             }
             item {
@@ -176,15 +176,9 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
                 item {
                     CategoryRow(
                         Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin",
-                        "Restore deleted items for about 30 days", if (vm.trashed.isEmpty()) "" else "${vm.trashed.size}",
+                        "Restore deleted items", if (vm.trashed.isEmpty()) "" else "${vm.trashed.size}",
                     ) { vm.loadTrash(); vm.push(Route.RecycleBin) }
                 }
-            }
-            item {
-                Text(
-                    "Nothing is selected for you and nothing is deleted until you review your choice and confirm in Android's own dialog.",
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
@@ -202,7 +196,7 @@ fun DuplicatesScreen(vm: AppViewModel) {
         sub = "${formatBytes(a.exactBytes)} can be freed",
         pendingNote = if (a.pendingHash > 0) "${plural(a.pendingHash, "file")} of the same size still to check. Run a scan to finish." else null,
         emptyTitle = "No identical copies found",
-        emptyBody = "Files count as duplicates only when their contents are exactly the same (checked with SHA-256), never by name or size alone.",
+        emptyBody = "No exact copies found.",
     )
 }
 
@@ -216,7 +210,7 @@ fun SimilarScreen(vm: AppViewModel) {
         sub = "Up to ${formatBytes(a.similarBytes)} if you keep one per group",
         pendingNote = if (a.pendingScan > 0) "${plural(a.pendingScan, "photo")} not analysed yet. Run a scan to include them." else null,
         emptyTitle = "No similar photos found",
-        emptyBody = "Photos taken within 30 minutes of each other that look almost the same are grouped here. They are suggestions, not exact copies.",
+        emptyBody = "No similar photos found.",
     )
 }
 
@@ -247,7 +241,7 @@ private fun GroupsScreen(
             }
             if (pendingNote != null) item { Banner(pendingNote, Brand.Amber) }
             if (!exact && groups.isNotEmpty()) {
-                item { Banner("Similar isn't identical: edits, crops and small changes matter. Compare before you choose.", Brand.Blue) }
+                item { Banner("Compare before deleting.", Brand.Blue) }
             }
             if (groups.isEmpty()) {
                 item { EmptyState(Icons.Filled.TaskAlt, emptyTitle, emptyBody) }
@@ -307,7 +301,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
         if (allSelected) {
             Text("Every item in this group is selected — none would be kept.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
-        Text("Tap to select · press and hold to preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tap to select · hold to preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -433,7 +427,7 @@ fun LargeFilesScreen(vm: AppViewModel) {
     }
     SelectGrid(
         vm, "Large Files", "${plural(items.size, "file")} · ${formatBytes(items.sumOf { it.media.size })}", items,
-        empty = { EmptyState(Icons.Filled.TaskAlt, "No large files", "Nothing here is ${vm.largeThresholdMb} MB or bigger. Try a smaller size below.") },
+        empty = { EmptyState(Icons.Filled.TaskAlt, "No large files", "Nothing over ${vm.largeThresholdMb} MB.") },
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -472,8 +466,7 @@ fun BlurredScreen(vm: AppViewModel) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Banner(
-                    "These are estimates from the amount of fine detail in each photo. Plain scenes like sky, " +
-                        "night shots or a white wall can be flagged even when in focus — check before deleting.",
+                    "Estimates. Check before deleting.",
                     Brand.Amber,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -491,7 +484,7 @@ fun ScreenshotsScreen(vm: AppViewModel) {
     val items = vm.analysis.screenshots
     SelectGrid(
         vm, "Screenshots", "${plural(items.size, "screenshot")} · ${formatBytes(items.sumOf { it.media.size })}", items,
-        empty = { EmptyState(Icons.Filled.TaskAlt, "No screenshots", "Screenshots are found from their folder and file name.") },
+        empty = { EmptyState(Icons.Filled.TaskAlt, "No screenshots", "No screenshots found.") },
     ) {}
 }
 
@@ -516,7 +509,7 @@ fun RecycleBinScreen(vm: AppViewModel) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Items you delete here go to Android's recycle bin and can be restored for about 30 days, then Android removes them for good.",
+                        "Kept for about 30 days.",
                         fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     vm.message?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }

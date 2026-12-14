@@ -143,10 +143,12 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composa
     }
 }
 
-/** A round tinted icon, as used on the category cards. */
+/** A plain monochrome icon used on cards and rows. [tint] is ignored: icons follow the theme's text colour. */
 @Composable
-fun IconBadge(icon: ImageVector, tint: Color, size: Dp = 40.dp) {
-    Icon3D(icon, tint, size)
+fun IconBadge(icon: ImageVector, @Suppress("UNUSED_PARAMETER") tint: Color, size: Dp = 40.dp) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(size * 0.6f))
+    }
 }
 
 /** Square tile with an icon, title and two lines of detail. */
