@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/BmffParser.kt
+================================================================
+
+PURPOSE
+Reads provenance metadata from MP4/MOV files without decoding any video.
+
+WHAT IT DOES
+Walks the top-level ISO-BMFF boxes of a video. Collects XMP (uuid box be7acfcb…) and detects a C2PA manifest (uuid box d8fec3d6…), even after the mdat media box, which it skips without reading. Reads the encoder tag (©too / ©swr) from a small moov box. Never reads more than 2 MB of metadata and never throws; damaged or non-BMFF input returns an empty result.
+
+USED BY
+VideoMetadataReader, VideoTest.

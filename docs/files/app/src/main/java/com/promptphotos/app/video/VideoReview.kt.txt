@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/VideoReview.kt
+=================================================================
+
+PURPOSE
+Analysis behind the Video Review Centre.
+
+WHAT IT DOES
+compute() returns large (100 MB+), old (2 years+), very long (20 min+), exact copies (from the scan's SHA-256 groups), possible duplicates (same length within 0.5 s, same shape, three frame fingerprints nearly equal), similar videos (length within 3% or 1 s, frames close) and unreadable videos. Each group suggests a video to keep (higher resolution, then bitrate, then camera folder, then oldest) and how much space the rest use. It never selects or deletes anything.
+
+USED BY
+GalleryModel, VideoReviewScreen, VideoTest, VideoE2ETest.

@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/VideoClassifier.kt
+=====================================================================
+
+PURPOSE
+Rules that put videos into the built-in video categories.
+
+WHAT IT DOES
+Defines VideoFacts (what MediaMetadataRetriever read). classify() assigns Camera (DCIM/Camera folder), WhatsApp, Screen Recordings, Downloaded, Movies (long and a second piece of evidence), AI Generated (provenance first, then a whole-word AI tool name, never for camera folders or screen recordings), Social Media and the user's own video categories. When the evidence is not there, no category is given. dynamicHits() works out Large (100 MB+), Long (10 min+) and Recently Added at display time, so they never go stale.
+
+USED BY
+VideoWorker, SmartCategoriesModel, VideoTest.

@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/StatusCards.kt
+=====================================================================
+
+PURPOSE
+Status cards shown at the top of the Clean up tab (they used to live on the Home screen, which
+was removed when the navigation was simplified to Photos, Videos and Clean up).
+
+CONTENTS
+- StorageOverview: photos, videos, media size and phone storage used/free; tap for Storage insights.
+- AccessBanner: explains missing/limited photo access with buttons to fix it.
+- ScanCard: scan stage and progress with Stop, or the last scan's time and results with Scan.
+
+USED BY
+CleanUpTab (CleanupScreens.kt).

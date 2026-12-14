@@ -154,7 +154,7 @@ fun RecommendationsCard(vm: AppViewModel, report: StorageReport?, modifier: Modi
 /** Date/time format for "last scan". */
 private val when_: DateFormat = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
 
-/** Short summary for the Home tab. */
+/** Short summary card for smart organisation. */
 @Composable
 fun OrganisationCard(vm: AppViewModel) {
     val s = vm.orgStats

@@ -14,3 +14,6 @@ enable/disable, create/rename/delete custom categories, rescan).
 
 USED BY
 ui/screens/SmartCategoryScreens.kt.
+
+CHANGED IN 2.3 (Smart Gallery)
+Includes videos: video counts, live video categories, isVideo(), custom categories for videos.

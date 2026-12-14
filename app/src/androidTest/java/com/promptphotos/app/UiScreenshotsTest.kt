@@ -19,6 +19,10 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
+import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -38,6 +42,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -73,42 +80,78 @@ class UiScreenshotsTest {
         val uris = media.uris.map { it.toString() }
         media.deleteAll()
         Library.get(ctx).forget(uris)
+        com.promptphotos.app.video.VideoStore.get(ctx).forget(uris)
     }
 
     private fun shot(name: String) {
         rule.waitForIdle()
         Thread.sleep(1500) // let thumbnails load
         rule.waitForIdle()
-        val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+        // The top window (a dialog when one is open).
+        val bmp = rule.onAllNodes(isRoot()).onLast().captureToImage().asAndroidBitmap()
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** A real screen capture (includes the video surface and dialogs, which Compose capture can't see). */
+    private fun deviceShot(name: String): Bitmap {
+        rule.waitForIdle()
+        val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return bmp
+    }
+
+    /** The activity under test (set by each test). */
+    private lateinit var scenario: ActivityScenario<MainActivity>
+
+    /**
+     * Back through the activity's back dispatcher (the app's own Back handling). Unlike Espresso's
+     * pressBack it doesn't need window focus, which system dialogs on the emulator (e.g. "Pixel
+     * Launcher isn't responding") can take away.
+     */
+    private fun back() {
+        rule.waitForIdle()
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
     }
 
     private fun tab(i: Int) {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
+    /** Opens Albums from the Photos top bar. */
+    private fun albums() {
+        tab(Tabs.PHOTOS)
+        rule.onNodeWithTag("photosAlbums").performClick()
+    }
+
     // Test: Walk through main screens.
     @Test fun walkThroughMainScreens() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
-            shot("01_home")
+            // The app opens on Photos.
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
+            shot("02a_photos")
+            albums(); shot("02_albums")
+            back()
 
-            tab(Tabs.ALBUMS); shot("02_albums")
-
-            tab(Tabs.SEARCH); shot("03_search_suggestions")
+            rule.onNodeWithTag("photosSearch").performClick()
+            shot("03_search_suggestions")
             rule.onNodeWithTag("searchField").performTextInput("screenshots containing payment details")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
             shot("04_search_payment")
 
             rule.onAllNodesWithContentDescription("Screenshot_20240305-101010.png")[0].performClick()
             shot("05_photo_screenshot_details")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
 
-            tab(Tabs.CLEAN); shot("06_clean")
-            tab(Tabs.SETTINGS); shot("07_settings")
+            tab(Tabs.CLEANUP); shot("06_clean")
+            rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
+            back()
 
-            tab(Tabs.SEARCH)
+            tab(Tabs.PHOTOS)
+            rule.onNodeWithTag("photosSearch").performClick()
             rule.onNodeWithTag("searchField").performTextClearance()
             rule.onNodeWithTag("searchField").performTextInput("cafe")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
@@ -118,19 +161,23 @@ class UiScreenshotsTest {
             shot("09_photo_receipt_details")
             rule.onNodeWithTag("reviewDoc").performClick()
             shot("10_review_receipt")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
+            back()
 
-            tab(Tabs.HOME)
-            rule.onNodeWithText("Smart Organisation").performClick()
+            // Smart organisation status opens from Settings.
+            rule.onNodeWithTag("settingsButton").performClick()
+            rule.onNodeWithText("Organisation status").performScrollTo().performClick()
             rule.onNodeWithTag("orgStatus").assertExists()
             shot("11_organisation")
-            androidx.test.espresso.Espresso.pressBack()
-            rule.onNodeWithText("Storage insights").performClick()
+            back()
+            back()
+            tab(Tabs.CLEANUP)
+            rule.onNodeWithTag("storageOverview").performClick()
             shot("12_storage_insights")
-            androidx.test.espresso.Espresso.pressBack()
+            back()
 
-            tab(Tabs.ALBUMS)
+            albums()
             // The albums list is lazy: scroll the list itself until the section is composed.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
             shot("13_albums_documents")
@@ -149,11 +196,98 @@ class UiScreenshotsTest {
             shot("16_photo_smart_section")
             rule.onNodeWithTag("editSmart").performClick()
             shot("17_change_categories")
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
-            androidx.test.espresso.Espresso.pressBack()
+            back()
+            back()
+            back()
             rule.onNodeWithTag("manageCategories").performClick()
             shot("18_manage_categories")
+        }
+    }
+
+    // Test: Selection and deletion from the Photos tab: long-press selects, Select all, the shared
+    // dialog (cancel keeps everything), then deleting one of the app's own test photos for real.
+    @Test fun selectAndDeleteFromPhotos() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(3000)
+            tab(Tabs.PHOTOS)
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performTouchInput { longClick() }
+            rule.onNodeWithTag("selectionCount").assertTextEquals("1 selected")
+            shot("26_photos_selection")
+            rule.onNodeWithTag("selectAll").performClick()
+            shot("27_photos_select_all")
+            rule.onNodeWithTag("selectionDelete").performClick()
+            rule.onNodeWithTag("deleteDialog").assertExists()
+            deviceShot("28_delete_dialog_bulk")
+            rule.onNodeWithTag("deleteCancel").performClick()
+            assertTrue("cancel keeps the files", MediaRepo.stillPresent(ctx, media.uris.map { it.toString() }).size == media.uris.size)
+            rule.onNodeWithTag("selectionCancel").performClick()
+
+            // Open one photo and delete it from its own screen (the app created it, so Android allows it without a dialog).
+            val mine = media.uris.map { it.toString() }.toSet()
+            val receipt = MediaRepo.query(ctx, false).first { it.name == "po_test_receipt.jpg" && it.uri in mine }.uri
+            rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            rule.onNodeWithTag("photoDelete").performClick()
+            rule.onNodeWithTag("deleteName").assertTextEquals("po_test_receipt.jpg")
+            deviceShot("29_delete_dialog_single")
+            rule.onNodeWithTag("deleteConfirm").performClick()
+            rule.waitUntil(15_000) { MediaRepo.stillPresent(ctx, listOf(receipt)).isEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isEmpty() }
+            shot("30_after_delete")
+        }
+    }
+
+    // Test: Gallery, video player and Video Review Centre with real videos.
+    @Test fun walkThroughVideoScreens() {
+        media.saveVideo("po_cam.mp4", "PO_TEST_cam.mp4", "DCIM/Camera/")
+        media.saveVideo("po_cam_reencoded.mp4", "po_test_copy.mp4", "Movies/PO-Test/")
+        media.saveVideo("po_ai.mp4", "po_test_ai.mp4", "Movies/PO-Test/")
+        runBlocking {
+            TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+            TestListenableWorkerBuilder<com.promptphotos.app.video.VideoWorker>(ctx).build().doWork()
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario = it
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(3000)
+            albums()
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("galleryEntry"))
+            rule.onNodeWithTag("galleryEntry").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("galleryGrid").fetchSemanticsNodes().isNotEmpty() }
+            shot("19_gallery_all")
+            rule.onNodeWithTag("galleryTab2").performClick()
+            shot("20_gallery_videos")
+            rule.onNodeWithTag("galleryTab3").performClick()
+            shot("21_gallery_albums")
+            rule.onNodeWithTag("galleryTab2").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
+            rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4")[0].performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("playerInfo").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(2500) // let playback start
+            val screen = deviceShot("22_video_player")
+            assertTrue("player error shown", rule.onAllNodesWithTag("playerError").fetchSemanticsNodes().isEmpty())
+            // The 4:3 test pattern fills the width in portrait: its upper part (above the centre controls) has colour.
+            val y = screen.height / 2 - screen.width / 4
+            val colourful = (1..9).count { k ->
+                val c = screen.getPixel(screen.width * k / 10, y)
+                maxOf(android.graphics.Color.red(c), android.graphics.Color.green(c), android.graphics.Color.blue(c)) > 60
+            }
+            assertTrue("video frames are drawn ($colourful of 9 points)", colourful >= 5)
+            rule.onNodeWithTag("playerInfo").performClick()
+            deviceShot("23_video_details")
+            rule.onNodeWithText("Close").performClick()
+            back()
+            back()
+            back()
+            tab(Tabs.VIDEOS)
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("PO_TEST_cam.mp4").fetchSemanticsNodes().isNotEmpty() }
+            shot("23b_videos_tab")
+            rule.onNodeWithTag("videosReview").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("videoReview").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(1500) // the report is worked out in the background
+            shot("24_video_review")
+            rule.onNodeWithTag("rv_similar").performClick()
+            shot("25_video_review_similar")
         }
     }
 }

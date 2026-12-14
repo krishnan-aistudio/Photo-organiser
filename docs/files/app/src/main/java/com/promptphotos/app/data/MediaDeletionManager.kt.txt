@@ -1,0 +1,22 @@
+FILE: app/src/main/java/com/promptphotos/app/data/MediaDeletionManager.kt
+=========================================================================
+
+PURPOSE
+The one place that deletes photos and videos (version 2.4). Every screen goes through it.
+
+WHAT IT DOES
+- delete(items, toBin, onDone): re-checks which files still exist (MediaRepo.stillPresent), finds
+  the ones this app created (MediaRepo.ownedBy) and removes those directly, and asks Android for
+  consent for the rest: createTrashRequest / createDeleteRequest on Android 11+, the per-file
+  RecoverableSecurityException flow on Android 10. One deletion runs at a time.
+- onConsentResult(ok): continues after Android's dialog; a refusal counts as cancelled.
+- Afterwards it checks MediaStore again and builds a DeletionResult (deleted, failed, already
+  gone, recycle bin, cancelled, error). It never reports success Android did not confirm.
+- Removes deleted files from the Library (scan results, categories, documents, views,
+  favourites), SmartCategoryStore, VideoStore and every album (album_media rows), and writes a
+  cleanup_event row.
+- DeletionText: pure wording/counting helpers (photo/video mix, summary line, owned split).
+Only the copy on this phone is deleted; cloud backups by other apps are never touched.
+
+USED BY
+AppViewModel (askDelete / confirmDeletePrompt / confirmDelete), DeletionE2ETest, GalleryOrganiserTest.

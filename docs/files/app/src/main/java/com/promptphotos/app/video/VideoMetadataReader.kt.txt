@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/VideoMetadataReader.kt
+=========================================================================
+
+PURPOSE
+Reads one video's details.
+
+WHAT IT DOES
+MediaMetadataRetriever: duration, resolution (rotation-aware), bitrate, frame rate, audio, MIME type, and three 64 px frames turned into fingerprints (never full-size frames). Then BmffParser + OriginAnalyser for AI provenance. Damaged or unsupported files are marked unreadable with the error instead of failing.
+
+USED BY
+VideoWorker.

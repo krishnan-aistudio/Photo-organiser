@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/VideoWorker.kt
+=================================================================
+
+PURPOSE
+Background job that indexes and sorts videos.
+
+WHAT IT DOES
+Runs after each completed scan and when the Gallery or Review Centre opens (battery not low, one run at a time). One MediaStore query per run; forgets deleted or moved videos (never on an empty list or limited access); reads metadata only for new or changed videos; sorts into video categories; saves in batches of 20, so a stopped run resumes. Shows a progress notification. VideoScheduler: runSoon, stop.
+
+USED BY
+ScanWorker, GalleryModel, SmartCategoriesModel, AppViewModel, tests.

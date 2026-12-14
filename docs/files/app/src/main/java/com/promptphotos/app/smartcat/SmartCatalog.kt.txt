@@ -13,3 +13,6 @@ To add a category: add a CategoryDef here (new key), add rules in SmartClassifie
 
 USED BY
 SmartCategoryStore (seeding), SmartClassifier, SmartRules, screens, tests.
+
+CHANGED IN 2.3 (Smart Gallery)
+Adds the 10 built-in video categories (keys starting vid_) and isVideoKey(); user video categories use custom_vid_.

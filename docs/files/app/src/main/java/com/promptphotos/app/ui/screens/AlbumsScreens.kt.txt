@@ -15,4 +15,12 @@ CONTENTS
 Albums are references only; files never move.
 
 USED BY
-AppRoot (Tabs.ALBUMS and the album routes).
+AppRoot (Route.Albums, opened from the Photos top bar, and the album routes).
+
+CHANGED IN 2.3 (Smart Gallery)
+Gallery entry card under the Smart Categories card.
+
+VERSION 2.4
+Albums tab: compact links, phone folders (DeviceAlbums), your albums and smart albums as small
+tiles with photo/video counts. Album screens use the shared selection (select, share, delete,
+add to album, remove from album) and support phone-folder albums (AlbumRef.Folder).

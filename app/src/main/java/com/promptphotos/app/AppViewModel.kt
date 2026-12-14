@@ -9,7 +9,6 @@
 package com.promptphotos.app
 
 import android.app.Application
-import android.app.RecoverableSecurityException
 import android.content.IntentSender
 import android.database.ContentObserver
 import android.net.Uri
@@ -27,6 +26,9 @@ import androidx.work.WorkManager
 import com.promptphotos.app.data.DeviceInfo
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
+import com.promptphotos.app.data.DeletionResult
+import com.promptphotos.app.data.DeletionText
+import com.promptphotos.app.data.MediaDeletionManager
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.data.db.AlbumEntity
 import com.promptphotos.app.data.db.AlbumMediaEntity
@@ -61,6 +63,8 @@ import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.smartcat.SmartCategoryScheduler
 import com.promptphotos.app.smartcat.SmartCategoryStore
+import com.promptphotos.app.video.VideoScheduler
+import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
@@ -127,20 +131,30 @@ sealed interface Route {
     data class SmartCategoryAssign(val uris: Set<String>) : Route
     /** Manage Smart Categories (on/off, your own categories). */
     data object SmartCategoryManage : Route
+    // Videos and the unified gallery (v2.3)
+    /** Built-in player for [uri]; next/previous move through [playlist]. */
+    data class VideoPlayer(val uri: String, val playlist: List<String> = emptyList()) : Route
+    /** Video Review Centre overview. */
+    data object VideoReview : Route
+    /** One Video Review Centre list (large, old, long, duplicates, similar, unreadable). */
+    data class VideoReviewList(val kind: String) : Route
+    /** Unified gallery with Photos, Videos and Albums sections. */
+    data class Gallery(val section: Int = 0) : Route
+    // Gallery Organiser (v2.4): screens that used to be tabs
+    /** Smart search (opened from the Photos top bar). */
+    data object Search : Route
+    /** Albums: phone folders, your albums, smart albums (opened from the Photos top bar). */
+    data object Albums : Route
 }
 
-/** Bottom navigation tabs. */
+/** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
 object Tabs {
-    /** Home tab index. */
-    const val HOME = 0
-    /** Albums tab index. */
-    const val ALBUMS = 1
-    /** Search tab index. */
-    const val SEARCH = 2
-    /** Clean tab index. */
-    const val CLEAN = 3
-    /** Settings tab index. */
-    const val SETTINGS = 4
+    /** All photos (Search and Albums open from its top bar). */
+    const val PHOTOS = 0
+    /** All videos. */
+    const val VIDEOS = 1
+    /** Clean-up tools, storage overview and scan status. */
+    const val CLEANUP = 2
 }
 
 /** Progress of smart organisation over the chosen folders. */
@@ -167,6 +181,8 @@ sealed interface AlbumRef {
     data class Smart(val key: String) : AlbumRef
     /** A user-created album. */
     data class User(val id: Long) : AlbumRef
+    /** A folder on the phone (Camera, Screenshots, Downloads, WhatsApp…), by DeviceAlbums key. */
+    data class Folder(val key: String) : AlbumRef
 }
 
 /** Start-up phases: splash, onboarding, permission request, then the app. */
@@ -209,8 +225,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Navigation back stack; the last entry is the screen on top. */
     var stack by mutableStateOf(listOf<Route>(Route.Main))
         private set
-    /** Selected bottom tab. */
+    /** Selected bottom tab. Changing it ends any selection. */
     var tab by mutableStateOf(0)
+        private set
+
+    /** Switches the bottom tab (and leaves selection mode). */
+    fun selectTab(i: Int) { if (i != tab) endSelection(); tab = i }
 
     /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
@@ -219,7 +239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Replaces the top screen (e.g. review -> receipt). */
     fun replaceTop(r: Route) { stack = stack.dropLast(1) + r }
     /** Back to the main tabs, optionally switching tab. */
-    fun home(toTab: Int? = null) { stack = listOf(Route.Main); toTab?.let { tab = it } }
+    fun home(toTab: Int? = null) { stack = listOf(Route.Main); toTab?.let { selectTab(it) } }
 
     // ---------- library ----------
     var access by mutableStateOf(Access.NONE)
@@ -326,7 +346,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var albumLinks by mutableStateOf<Map<Long, List<String>>>(emptyMap())
 
     // ---------- selection & deletion ----------
+    /** Selected items, by media URI (stable across scrolling, sorting and refreshes). */
     var selection by mutableStateOf<Set<String>>(emptySet())
+    /**
+     * The screen that owns selection mode (e.g. "photos", "album:12"), or null when no gallery
+     * screen is selecting. Clean-up screens use [selection] without a scope, as before.
+     */
+    var selectionScope by mutableStateOf<String?>(null)
+        private set
+    /** Items waiting for the user's answer in the delete confirmation dialog (null = no dialog). */
+    var deletePrompt by mutableStateOf<List<String>?>(null)
+        private set
+    /** Short feedback shown as a snackbar after an action; [feedbackId] changes with every message. */
+    var feedback by mutableStateOf<String?>(null)
+        private set
+    var feedbackId by mutableStateOf(0)
+        private set
     /** True while a deletion is in progress. */
     var deleting by mutableStateOf(false)
     /** One-line message shown on some screens. */
@@ -339,13 +374,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var trashed by mutableStateOf<List<MediaItem>>(emptyList())
 
     /** Which Android consent request is waiting for an answer. */
-    private enum class Pending { TRASH, DELETE, LEGACY, RESTORE, EMPTY_BIN }
+    private enum class Pending { DELETE, RESTORE, EMPTY_BIN }
     /** The current one. */
-    private var pending = Pending.TRASH
-    /** Files already gone before the request. */
-    @Volatile private var requested: List<MediaItem> = emptyList()
-    @Volatile private var legacyQueue: List<MediaItem> = emptyList()
-    private var alreadyGone = 0
+    private var pending = Pending.DELETE
+
+    /** The one deletion service used by every screen. */
+    private val deleter = MediaDeletionManager(app, viewModelScope) { sender ->
+        pending = Pending.DELETE
+        consentRequest = sender
+    }
 
     /** Bumped to rebuild photos, analysis, albums and insights (debounced). */
     private val recompute = MutableStateFlow(0)
@@ -677,6 +714,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun clearSmartCategories() {
         SmartCategoryScheduler.stop(getApplication())
         SmartCategoryStore.get(getApplication()).apply { ensureLoaded(); clearAuto() }
+        // Video metadata is derived data too; the next run rebuilds it.
+        VideoScheduler.stop(getApplication())
+        VideoStore.get(getApplication()).apply { ensureLoaded(); clear() }
     }
 
     // ---------- scanning ----------
@@ -829,8 +869,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Clears the selection. */
     fun clearSelection() { selection = emptySet() }
 
+    /** True while the gallery screen [scope] is in selection mode. */
+    fun isSelecting(scope: String): Boolean = selectionScope == scope
+
+    /**
+     * Enters selection mode for [scope] (long-press on a tile, or the Select button). Selection on
+     * another screen is dropped first, so each screen only ever acts on its own items.
+     */
+    fun startSelection(scope: String, uri: String? = null) {
+        if (selectionScope != scope) { selection = emptySet(); selectionScope = scope }
+        if (uri != null) selection = selection + uri
+    }
+
+    /** Leaves selection mode (Cancel, Back, tab change). */
+    fun endSelection() { selectionScope = null; selection = emptySet() }
+
     /** Opens a clean-up screen with nothing selected. */
-    fun openCleanup(r: Route) { selection = emptySet(); message = null; push(r) }
+    fun openCleanup(r: Route) { endSelection(); message = null; push(r) }
 
     /** Selected items that still exist. */
     fun selectedItems(): List<MediaItem> {
@@ -838,125 +893,85 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return selection.mapNotNull { byUri[it] }
     }
 
+    /** Media items for [uris] that still exist, in the given order. */
+    fun itemsFor(uris: Collection<String>): List<MediaItem> {
+        val byUri = mediaByUri()
+        return uris.mapNotNull { byUri[it] }
+    }
+
     /** A copy or look-alike group by id. */
     fun group(id: String): DupGroup? = (analysis.exact + analysis.similar).firstOrNull { it.id == id }
 
-    // ---------- safe deletion ----------
+    /** Shows a snackbar message. */
+    fun showFeedback(text: String) { feedback = text; feedbackId++ }
 
-    /** Opens the review screen for the selection. */
+    // ---------- deletion (one central service: MediaDeletionManager) ----------
+
+    /** Opens the delete confirmation dialog for one or more items (any screen). */
+    fun askDelete(uris: Collection<String>) {
+        if (uris.isEmpty() || deleting) return
+        deletePrompt = uris.toList()
+    }
+
+    /** Closes the confirmation dialog without deleting. */
+    fun dismissDelete() { deletePrompt = null }
+
+    /** The user confirmed the dialog: Android's own confirmation comes next. */
+    fun confirmDeletePrompt() {
+        val uris = deletePrompt ?: return
+        deletePrompt = null
+        runDelete(itemsFor(uris), showReceipt = false)
+    }
+
+    /** Opens the review screen for the selection (clean-up screens). */
     fun reviewSelection() { if (selection.isNotEmpty()) { message = null; push(Route.ReviewDelete) } }
 
-    /** After the user confirmed on the review screen: re-check the files, then ask Android. */
-    fun confirmDelete() {
-        val items = selectedItems()
+    /** After the user confirmed on the review screen: delete the selection and show the receipt. */
+    fun confirmDelete() { runDelete(selectedItems(), showReceipt = true) }
+
+    /** Hands [items] to the deletion service; the result updates every screen. */
+    private fun runDelete(items: List<MediaItem>, showReceipt: Boolean) {
         if (items.isEmpty() || deleting) return
         deleting = true
         message = null
-        viewModelScope.launch {
-            val ctx = getApplication<Application>()
-            /** Skip files deleted elsewhere since they were listed. */
-            val present = withContext(Dispatchers.IO) { MediaRepo.stillPresent(ctx, items.map { it.uri }) }
-            alreadyGone = items.count { it.uri !in present }
-            requested = items.filter { it.uri in present }
-            if (requested.isEmpty()) { reconcile(); return@launch }
-            val uris = requested.map { Uri.parse(it.uri) }
-            try {
-                // Choose how to delete, by Android version and the recycle-bin setting.
-                when {
-                    Build.VERSION.SDK_INT >= 30 && useRecycleBin -> {
-                        pending = Pending.TRASH
-                        consentRequest = Api30.trashRequest(resolver, uris, true)
-                    }
-                    Build.VERSION.SDK_INT >= 30 -> {
-                        pending = Pending.DELETE
-                        consentRequest = Api30.deleteRequest(resolver, uris)
-                    }
-                    else -> {
-                        pending = Pending.LEGACY
-                        legacyQueue = requested
-                        continueLegacyDelete()
-                    }
-                }
-            } catch (e: Exception) {
-                deleting = false
-                message = "Android couldn't start the delete request. Nothing was deleted."
+        val started = deleter.delete(items, useRecycleBin) { r -> onDeleted(r, showReceipt) }
+        if (!started) { deleting = false; showFeedback("Another deletion is still running.") }
+    }
+
+    /** Applies a checked deletion result: lists, counts, storage, selection, feedback. */
+    private fun onDeleted(r: DeletionResult, showReceipt: Boolean) {
+        val gone = r.goneUris
+        if (gone.isNotEmpty()) {
+            media = media.filter { it.uri !in gone }
+            allFolderCounts = MediaRepo.folders(media)
+            invalidate()
+        }
+        refreshDevice()
+        if (r.toBin && r.deleted.isNotEmpty()) loadTrash()
+        selection = selection - gone
+        if (selectionScope != null && r.deleted.isNotEmpty()) endSelection()
+        deleting = false
+        if (r.error) message = DeletionText.summary(r)
+        showFeedback(DeletionText.summary(r))
+        if (showReceipt) {
+            receipt = CleanupReceipt(r.requested, r.deleted, r.failed, r.alreadyGone.size, r.toBin, r.cancelled)
+            if (r.cancelled && r.deleted.isEmpty()) {
+                message = "You cancelled. Nothing was deleted."
+                return
             }
+            if (r.error) return
+            // Show the receipt (replacing the review screen).
+            if (stack.lastOrNull() == Route.ReviewDelete) replaceTop(Route.Receipt) else push(Route.Receipt)
         }
     }
 
-    /** Called with the result of Android's own confirmation dialog. */
     /** Called by AppRoot with the result of Android's own confirmation dialog. */
     fun onConsentResult(ok: Boolean) {
         consentRequest = null
         when (pending) {
-            Pending.TRASH, Pending.DELETE ->
-                if (ok) reconcile() else { deleting = false; message = "You cancelled. Nothing was deleted." }
-            Pending.LEGACY -> if (ok) continueLegacyDelete() else reconcile(cancelled = true)
+            Pending.DELETE -> deleter.onConsentResult(ok)
             Pending.EMPTY_BIN -> if (ok) { message = "Recycle bin emptied."; loadTrash(); refreshDevice() }
             Pending.RESTORE -> if (ok) { message = "Restored ${trashed.size} items."; loadTrash(); refreshMedia() }
-        }
-    }
-
-    /** Android 10: files not made by this app need the user's OK one at a time. */
-    private fun continueLegacyDelete() {
-        viewModelScope.launch(Dispatchers.IO) {
-            while (legacyQueue.isNotEmpty()) {
-                val m = legacyQueue.first()
-                try {
-                    resolver.delete(Uri.parse(m.uri), null, null)
-                    legacyQueue = legacyQueue.drop(1)
-                } catch (e: SecurityException) {
-                    /** Android 10 asks for consent per file through a RecoverableSecurityException. */
-                    val sender = Api29.consentSender(e)
-                    if (sender != null) {
-                        withContext(Dispatchers.Main) { consentRequest = sender }
-                        return@launch // carries on in onConsentResult
-                    }
-                    legacyQueue = legacyQueue.drop(1)
-                } catch (_: Exception) {
-                    legacyQueue = legacyQueue.drop(1)
-                }
-            }
-            withContext(Dispatchers.Main) { reconcile() }
-        }
-    }
-
-    /** Checks the media library to see what was really removed. Never assumes success. */
-    private fun reconcile(cancelled: Boolean = false) {
-        val asked = requested
-        viewModelScope.launch {
-            val ctx = getApplication<Application>()
-            /** Which of the requested files still exist. */
-            val still = withContext(Dispatchers.IO) { MediaRepo.stillPresent(ctx, asked.map { it.uri }) }
-            val removed = asked.filter { it.uri !in still }
-            val stillThere = asked.filter { it.uri in still }
-            val toBin = pending == Pending.TRASH
-            val r = CleanupReceipt(asked.size + alreadyGone, removed, stillThere, alreadyGone, toBin, cancelled)
-            /** Files to forget: the removed ones and selected ones that had already gone. */
-            val gone = removed.map { it.uri }.toSet() + selection.filter { s -> asked.none { it.uri == s } }
-            media = media.filter { it.uri !in gone }
-            allFolderCounts = MediaRepo.folders(media)
-            withContext(Dispatchers.IO) {
-                if (gone.isNotEmpty()) lib.forget(gone)
-                // Clean-up history row.
-                db.history().insertCleanup(
-                    CleanupEventEntity(
-                        createdAt = System.currentTimeMillis(), requestedCount = r.requested,
-                        deletedCount = removed.size, failedCount = stillThere.size,
-                        bytesFreed = r.bytesFreed, toRecycleBin = toBin,
-                    )
-                )
-            }
-            invalidate()
-            refreshDevice()
-            if (toBin) loadTrash()
-            requested = emptyList()
-            alreadyGone = 0
-            receipt = r
-            selection = selection - gone
-            deleting = false
-            // Show the receipt (replacing the review screen).
-            if (stack.lastOrNull() == Route.ReviewDelete) replaceTop(Route.Receipt) else push(Route.Receipt)
         }
     }
 
@@ -992,11 +1007,4 @@ private object Api30 {
     /** Consent request to delete for good. */
     fun deleteRequest(r: android.content.ContentResolver, uris: List<Uri>): IntentSender =
         MediaStore.createDeleteRequest(r, uris).intentSender
-}
-
-/** Android 10 helper. */
-private object Api29 {
-    /** Extracts the consent dialog from Android 10's security exception. */
-    fun consentSender(e: SecurityException): IntentSender? =
-        (e as? RecoverableSecurityException)?.userAction?.actionIntent?.intentSender
 }

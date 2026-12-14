@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/VideoStore.kt
+================================================================
+
+PURPOSE
+Saved video metadata and resume positions.
+
+WHAT IT DOES
+In-memory copy of the video_info table (loaded once) with a version counter the screens watch; put/forget/clear; resume positions in video_playback.
+
+USED BY
+VideoWorker, GalleryModel, PlayerModel, SmartCategoriesModel, AppViewModel (privacy clear), tests.

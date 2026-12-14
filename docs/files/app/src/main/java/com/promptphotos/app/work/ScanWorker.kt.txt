@@ -17,3 +17,6 @@ CONTENTS
 
 USED BY
 AppViewModel (start/stop/progress), App.kt (watcher), tests.
+
+CHANGED IN 2.3 (Smart Gallery)
+A completed scan also queues VideoWorker.

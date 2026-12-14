@@ -1,0 +1,11 @@
+FILE: app/src/main/java/com/promptphotos/app/video/PlayerModel.kt
+=================================================================
+
+PURPOSE
+Owns the Media3 ExoPlayer for the built-in video player.
+
+WHAT IT DOES
+Kept in a view model so playback survives rotation. Opens a video with a playlist (next/previous), resumes from the saved position, play/pause, seek, ±10 s, speed 0.5–2×, handles audio focus and headphones being unplugged, reports errors (unsupported or damaged files), saves the position every few seconds and when leaving, and releases the player when the screen closes.
+
+USED BY
+VideoPlayerScreen.

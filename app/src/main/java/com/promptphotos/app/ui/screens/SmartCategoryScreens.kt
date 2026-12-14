@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Smart Categories UI: entry card on the Albums tab, the category grid, one category's images,
+  Smart Categories UI: entry card on the Albums screen, the category grid, one category's images,
   assigning categories to images, managing categories, and the section on the photo screen.
 */
 
@@ -10,6 +10,23 @@ package com.promptphotos.app.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.ScreenShare
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.SdStorage
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.VideoLabel
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.promptphotos.app.AlbumRef
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -125,13 +142,17 @@ import com.promptphotos.app.ui.components.IconBadge
 import com.promptphotos.app.ui.components.SectionTitle
 import com.promptphotos.app.ui.components.SelectableThumb
 import com.promptphotos.app.ui.components.Thumb
+import com.promptphotos.app.ui.components.SelectionAction
+import com.promptphotos.app.ui.components.SelectionBackHandler
+import com.promptphotos.app.ui.components.SelectionTopBar
+import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ shared bits
 
 /** The model shared by all Smart Categories screens, fed with the main view model's photos. */
 @Composable
-private fun smartModel(vm: AppViewModel): SmartCategoriesModel {
+internal fun smartModel(vm: AppViewModel): SmartCategoriesModel {
     /** The same model instance for all these screens (scoped to the Activity). */
     val m: SmartCategoriesModel = viewModel()
     LaunchedEffect(vm.photos) { m.setPhotos(vm.photos) }
@@ -141,6 +162,15 @@ private fun smartModel(vm: AppViewModel): SmartCategoriesModel {
 /** Material icon for an icon name stored in the database. */
 fun smartIcon(name: String): ImageVector = when (name) {
     "HowToVote" -> Icons.Filled.HowToVote
+    "Videocam" -> Icons.Filled.Videocam
+    "Chat" -> Icons.AutoMirrored.Filled.Chat
+    "ScreenShare" -> Icons.AutoMirrored.Filled.ScreenShare
+    "Download" -> Icons.Filled.Download
+    "Movie" -> Icons.Filled.Movie
+    "SdStorage" -> Icons.Filled.SdStorage
+    "Timer" -> Icons.Filled.Timer
+    "Schedule" -> Icons.Filled.Schedule
+    "VideoLabel" -> Icons.Filled.VideoLabel
     "AutoAwesome" -> Icons.Filled.AutoAwesome
     "Newspaper" -> Icons.Filled.Newspaper
     "SentimentVerySatisfied" -> Icons.Filled.SentimentVerySatisfied
@@ -166,7 +196,7 @@ private val TINTS = listOf(Brand.Blue, Brand.Purple, Brand.Amber, Brand.Green, B
 /** Accent colour of a category (grey for Unclassified). */
 private fun tintFor(c: SmartCategory): Color = if (c.isUnclassified) Brand.Muted else TINTS[(c.sortOrder.coerceAtLeast(0)) % TINTS.size]
 
-/** Entry card on the Albums tab. */
+/** Entry card on the Albums screen. */
 @Composable
 fun SmartCategoriesEntryCard(vm: AppViewModel) {
     AppCard(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCategoriesEntry")) {
@@ -185,17 +215,31 @@ fun SmartCategoriesEntryCard(vm: AppViewModel) {
 
 // ------------------------------------------------------------------ the category grid
 
-/** The category grid. */
+/**
+ * The Smart Categories overview: a compact 3-column grid (2 on narrow screens) in two sections,
+ * Smart Photo Categories and Smart Video Categories, each with View all and collapse controls.
+ * Layout only: the data, order and click targets are the same as before.
+ */
 @Composable
 fun SmartCategoriesScreen(vm: AppViewModel) {
     /** Smart Categories state. */
     val m = smartModel(vm)
     /** Overflow menu open? */
     var menu by remember { mutableStateOf(false) }
-    /** Enabled top-level categories. */
-    val top = m.categories.filter { it.isTop && it.enabled }
-    /** Categories with images first, empty ones after. */
+    /** Enabled top-level categories, in the existing catalog order. */
+    val top = m.categories.filter { it.isTop && it.enabled && !it.isVideo }
+    /** Categories with images first, empty ones after (same order as before). */
     val (filled, empty) = top.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
+    /** Section states: collapsed, and showing every category. Kept across rotation. */
+    var photosOpen by rememberSaveable { mutableStateOf(true) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    var videosOpen by rememberSaveable { mutableStateOf(true) }
+    var showAllVideo by rememberSaveable { mutableStateOf(false) }
+    /** Enabled video categories (built-in and the user's), with videos first. */
+    val videoTop = m.categories.filter { it.isTop && it.enabled && it.isVideo }
+    val (vFilled, vEmpty) = videoTop.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
+    /** Videos in the chosen folders. */
+    val videoCount = m.videos
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -213,28 +257,126 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
             }
         },
     ) { pad ->
+      BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
+        /** Columns from the real available width (also right in split-screen): 3, or 2 when narrow. */
+        val cols = SmartGridLayout.columns((maxWidth - 32.dp).value)
+        /** Preview shows three rows of categories that have images; View all shows every category. */
+        val shown = if (showAll) filled + empty else filled.take(cols * 3)
+        val hidden = (filled.size + empty.size) - shown.size
+        val vShown = if (showAllVideo) vFilled + vEmpty else vFilled.take(cols * 2)
+        val vHidden = (vFilled.size + vEmpty.size) - vShown.size
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(160.dp),
-            modifier = Modifier.fillMaxSize().padding(pad).testTag("smartGrid"),
+            columns = GridCells.Fixed(cols),
+            modifier = Modifier.fillMaxSize().testTag("smartGrid"),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { StatusBanner(vm, m) }
-            items(filled, key = { it.key }) { c -> CategoryCard(m, c) { vm.push(Route.SmartCategoryDetail(c.key)) } }
-            if (empty.isNotEmpty() && m.ready) {
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("No images yet") }
-                items(empty, key = { it.key }) { c -> CategoryCard(m, c, dim = true) { vm.push(Route.SmartCategoryDetail(c.key)) } }
+
+            // ---- Smart Photo Categories
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CompactSectionHeader(
+                    title = "Smart Photo Categories",
+                    detail = "${filled.size} of ${top.size} with images",
+                    open = photosOpen,
+                    onToggle = { photosOpen = !photosOpen },
+                    action = if (hidden > 0 || showAll) (if (showAll) "Show less" else "View all") else null,
+                    onAction = { showAll = !showAll; photosOpen = true },
+                    tag = "photoSection",
+                )
             }
+            if (photosOpen) {
+                items(shown, key = { it.key }) { c ->
+                    CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
+                }
+                if (m.ready && shown.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            "No categorised images yet. Categories fill in after the photo scan.",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            // ---- Smart Video Categories
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CompactSectionHeader(
+                    title = "Smart Video Categories",
+                    detail = plural(videoCount, "video") + " · ${vFilled.size} of ${videoTop.size} categories in use",
+                    open = videosOpen,
+                    onToggle = { videosOpen = !videosOpen },
+                    action = if (vHidden > 0 || showAllVideo) (if (showAllVideo) "Show less" else "View all") else null,
+                    onAction = { showAllVideo = !showAllVideo; videosOpen = true },
+                    tag = "videoSection",
+                )
+            }
+            if (videosOpen) {
+                if (vm.includeVideos && videoCount > 0) {
+                    items(vShown, key = { it.key }) { c ->
+                        CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
+                    }
+                }
+                if (!vm.includeVideos || videoCount == 0 || vShown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                            Text(
+                                when {
+                                    !vm.includeVideos -> "Videos are turned off in Settings."
+                                    videoCount == 0 -> "No videos in the chosen folders."
+                                    else -> "Videos are being sorted. Categories appear here shortly."
+                                },
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 10.dp).weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     "Sorted on your phone from on-device labels, the text in each image and the file's own details. Nothing is uploaded. " +
                         "Faces are not recognised, so leaders and celebrities are found only from text. " +
                         "\"AI Generated\" uses the file's provenance data (C2PA, IPTC, generator settings), never how an image looks. " +
                         "Guesses below ${(SmartClassifier.SHOW_AT * 100).toInt()}% confidence are not shown. You can correct any image.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                 )
             }
+        }
+      }
+    }
+}
+
+/** Column rule for the compact category grid, kept separate so it can be unit-tested. */
+object SmartGridLayout {
+    /** Width (dp, after side padding) below which only two columns fit comfortably. */
+    const val NARROW_DP = 320f
+
+    /** Three columns on regular phones, two on narrow screens. */
+    fun columns(availableDp: Float): Int = if (availableDp < NARROW_DP) 2 else 3
+}
+
+/** Compact section heading: title, a short detail, an optional action (View all) and a collapse arrow. */
+@Composable
+private fun CompactSectionHeader(
+    title: String, detail: String, open: Boolean, onToggle: () -> Unit,
+    action: String?, onAction: () -> Unit, tag: String,
+) {
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).clickable(onClickLabel = if (open) "Collapse" else "Expand", onClick = onToggle)) {
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.semantics { heading() })
+            Text(detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (action != null) TextButton(onClick = onAction, modifier = Modifier.testTag("${tag}_action")) { Text(action, fontSize = 13.sp) }
+        IconButton(onClick = onToggle, modifier = Modifier.testTag("${tag}_toggle")) {
+            Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = if (open) "Collapse $title" else "Expand $title")
         }
     }
 }
@@ -264,32 +406,58 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
     }
 }
 
-/** One category card: cover, icon, name, count and "New" badge. */
+/**
+ * One compact category tile: small thumbnail (newest image) or the category icon, the name on up
+ * to two lines, and the count. Neutral surface with a thin border; tiles in a row line up because
+ * the name always reserves two lines.
+ */
 @Composable
-private fun CategoryCard(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
-    /** The category's images. */
+internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+    /** The category's images (existing data, newest first). */
     val g = m.groups[c.key]
     /** Number of images. */
     val count = g?.items?.size ?: 0
-    /** Newest image as cover. */
+    /** Newest image as the thumbnail. */
     val cover: Photo? = g?.items?.firstOrNull()
-    AppCard(Modifier.alpha(if (dim) 0.6f else 1f).testTag("cat_${c.key}"), onClick = onClick, padding = 0.dp) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1.5f).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 400)
-            Box(Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) { IconBadge(smartIcon(c.icon), tintFor(c), 34.dp) }
+    /** Images added in the last 7 days. */
+    val recent = g?.recent ?: 0
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.alpha(if (dim) 0.55f else 1f).testTag("cat_${c.key}")
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${c.name}, ${plural(count, if (c.isVideo) "video" else "image")}" + if (recent > 0) ", $recent new" else ""
+            },
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 240)
+                else Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(28.dp))
+                if (cover != null) {
+                    // Small icon chip so the category is recognisable on top of any photo.
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp)
+                            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(14.dp)) }
+                }
+                if (recent > 0) {
+                    Text(
+                        "New", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Brand.Green, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
-            if ((g?.recent ?: 0) > 0) {
+            Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 Text(
-                    "New ${g!!.recent}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).background(Brand.Green, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                    c.name, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 16.sp,
+                    maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                Text(plural(count, if (c.isVideo) "video" else "image"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
-        }
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(c.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(plural(count, "image"), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
@@ -313,10 +481,11 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     var newestFirst by remember { mutableStateOf(true) }
     /** Sort menu open? */
     var sortMenu by remember { mutableStateOf(false) }
+    /** Selection scope of this screen (shared, app-wide selection). */
+    val scope = "cat:$key"
     /** Selection mode on? */
-    var selecting by remember { mutableStateOf(false) }
-    /** Selected image URIs. */
-    var picked by remember { mutableStateOf(setOf<String>()) }
+    val selecting = vm.isSelecting(scope)
+    SelectionBackHandler(vm, scope)
     /** "Remove from here" dialog open? */
     var confirmRemove by remember { mutableStateOf(false) }
 
@@ -332,7 +501,14 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            BackTopBar(cat?.name ?: "Category", { vm.pop() }, subtitle = plural(items.size, "image")) {
+            if (selecting) SelectionTopBar(
+                vm, items,
+                more = buildList {
+                    add(SelectionAction("Change categories…", "changeCategories") { vm.push(Route.SmartCategoryAssign(vm.selection)) })
+                    if (cat != null && !cat.isUnclassified) add(SelectionAction("Remove from this category", "removeFromCategory") { confirmRemove = true })
+                    add(SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) })
+                },
+            ) else BackTopBar(cat?.name ?: "Category", { vm.pop() }, subtitle = plural(items.size, if (cat?.isVideo == true) "video" else "image")) {
                 Box {
                     IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag("smartSort")) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = if (newestFirst) "Sort: newest first" else "Sort: oldest first")
@@ -342,23 +518,8 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                         DropdownMenuItem(text = { Text("Oldest first" + if (!newestFirst) " ✓" else "") }, onClick = { newestFirst = false; sortMenu = false })
                     }
                 }
-                IconButton(onClick = { selecting = !selecting; picked = emptySet() }, modifier = Modifier.testTag("smartSelect")) {
-                    Icon(if (selecting) Icons.Filled.Close else Icons.Filled.Checklist, contentDescription = if (selecting) "Stop selecting" else "Select images")
-                }
-            }
-        },
-        bottomBar = {
-            if (selecting && picked.isNotEmpty()) {
-                Surface(shadowElevation = 8.dp) {
-                    FlowRow(
-                        Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(onClick = { vm.push(Route.SmartCategoryAssign(picked)) }, modifier = Modifier.testTag("changeCategories")) { Text("Categories…") }
-                        if (cat != null && !cat.isUnclassified) OutlinedButton(onClick = { confirmRemove = true }) { Text("Remove from here") }
-                        OutlinedButton(onClick = { vm.push(Route.AddToAlbum(picked)) }) { Text("Add to album") }
-                        OutlinedButton(onClick = { shareImages(ctx, picked) }) { Text("Share") }
-                    }
+                IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("smartSelect")) {
+                    Icon(Icons.Filled.Checklist, contentDescription = "Select")
                 }
             }
         },
@@ -386,7 +547,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                             }
                         }
                     }
-                    if (selecting) Text("Tap images to select them. Long-press to open one.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+                    if (selecting) Text("Tap items to select them. Use the bin icon to delete, or ⋮ for categories and albums.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
                 }
             }
             if (items.isEmpty()) {
@@ -398,17 +559,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                     )
                 }
             }
-            items(items, key = { it.media.uri }) { p ->
-                if (selecting) {
-                    SelectableThumb(
-                        p, p.media.uri in picked, Modifier.aspectRatio(1f),
-                        onToggle = { picked = if (p.media.uri in picked) picked - p.media.uri else picked + p.media.uri },
-                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
-                    )
-                } else {
-                    Thumb(p, Modifier.aspectRatio(1f)) { vm.push(Route.PhotoDetail(p.media.uri)) }
-                }
-            }
+            mediaItems(vm, scope, items) { p -> vm.push(openRoute(p, items)) }
         }
     }
 
@@ -417,12 +568,12 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
         val target = m.categories.firstOrNull { it.key == shownKey } ?: cat
         AlertDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text("Remove ${plural(picked.size, "image")} from \"${target.name}\"?") },
-            text = { Text("Only the category is changed; the images stay on your phone. Later scans won't put them back here.") },
+            title = { Text("Remove ${plural(vm.selection.size, "item")} from \"${target.name}\"?") },
+            text = { Text("Only the category is changed; the files stay on your phone and are never deleted by this. Later scans won't put them back here.") },
             confirmButton = {
                 TextButton(onClick = {
-                    m.setManual(picked, emptySet(), setOf(target.key))
-                    confirmRemove = false; picked = emptySet(); selecting = false
+                    m.setManual(vm.selection, emptySet(), setOf(target.key))
+                    confirmRemove = false; vm.endSelection()
                 }) { Text("Remove") }
             },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Cancel") } },
@@ -430,15 +581,9 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     }
 }
 
-/** Opens Android's share sheet for one or more images. */
-private fun shareImages(ctx: android.content.Context, uris: Collection<String>) {
-    /** Image URIs. */
-    val list = ArrayList(uris.map { Uri.parse(it) })
-    /** SEND for one image, SEND_MULTIPLE for several. */
-    val i = if (list.size == 1) Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, list.first())
-    else Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
-    ctx.startActivity(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
-}
+/** Where tapping an item goes: the built-in player for videos (with the list for next/previous), details for photos. */
+fun openRoute(p: Photo, list: List<Photo>): Route =
+    if (p.media.isVideo) Route.VideoPlayer(p.media.uri, list.filter { it.media.isVideo }.map { it.media.uri }) else Route.PhotoDetail(p.media.uri)
 
 // ------------------------------------------------------------------ assign categories to images
 
@@ -448,7 +593,10 @@ fun SmartCategoryAssignScreen(vm: AppViewModel, uris: Set<String>) {
     /** Smart Categories state. */
     val m = smartModel(vm)
     /** Categories that can be assigned. */
-    val cats = m.categories.filter { it.enabled && !it.isUnclassified }
+    /** Video categories for videos, image categories for images (both for a mixed selection). */
+    val anyVideo = uris.any { m.isVideo(it) }
+    val anyImage = uris.any { !m.isVideo(it) }
+    val cats = m.categories.filter { it.enabled && !it.isUnclassified && ((it.isVideo && anyVideo) || (!it.isVideo && anyImage)) }
     /** Top-level categories. */
     val tops = cats.filter { it.isTop }
     // How many of the chosen images are in each category now.
@@ -546,7 +694,9 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
     /** Category being deleted. */
     var deleting by remember { mutableStateOf<SmartCategory?>(null) }
     /** Built-in top-level categories. */
-    val system = m.categories.filter { it.isSystem && it.isTop }
+    val system = m.categories.filter { it.isSystem && it.isTop && !it.isVideo }
+    /** Built-in video categories. */
+    val systemVideo = m.categories.filter { it.isSystem && it.isTop && it.isVideo }
     /** Custom categories. */
     val custom = m.categories.filter { !it.isSystem }
     Scaffold(
@@ -589,9 +739,22 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
                     }
                 }
             }
-            item { SectionTitle("Built-in categories") }
+            item { SectionTitle("Built-in photo categories") }
             item { Text("Turn off categories you don't want to see. Nothing is deleted; turn them back on any time.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(system, key = { it.key }) { c ->
+                AppCard(padding = 12.dp) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(smartIcon(c.icon), tintFor(c))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(c.name, fontWeight = FontWeight.Bold)
+                            Text(c.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Switch(checked = c.enabled, onCheckedChange = { m.setEnabled(c.key, it) }, modifier = Modifier.testTag("enable_${c.key}"))
+                    }
+                }
+            }
+            item { SectionTitle("Built-in video categories") }
+            items(systemVideo, key = { it.key }) { c ->
                 AppCard(padding = 12.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconBadge(smartIcon(c.icon), tintFor(c))
@@ -614,12 +777,12 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
         }
     }
 
-    if (creating) CategoryDialog("New category", "", "", "Create", onDismiss = { creating = false }) { name, kw ->
+    if (creating) CategoryDialog("New category", "", "", "Create", onDismiss = { creating = false }, askType = true) { name, kw, forVideo ->
         creating = false
-        m.createCustom(name, kw)
+        m.createCustom(name, kw, forVideo)
     }
     editing?.let { c ->
-        CategoryDialog("Edit category", c.name, c.keywords.joinToString(", "), "Save", onDismiss = { editing = null }) { name, kw ->
+        CategoryDialog("Edit category", c.name, c.keywords.joinToString(", "), "Save", onDismiss = { editing = null }) { name, kw, _ ->
             editing = null
             m.updateCustom(c.key, name, kw)
         }
@@ -637,7 +800,12 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
 
 /** Dialog for a category's name and keywords. */
 @Composable
-private fun CategoryDialog(title: String, name: String, keywords: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String, List<String>) -> Unit) {
+private fun CategoryDialog(
+    title: String, name: String, keywords: String, confirm: String, onDismiss: () -> Unit, askType: Boolean = false,
+    onConfirm: (String, List<String>, Boolean) -> Unit,
+) {
+    /** For videos (only asked when creating). */
+    var forVideo by remember { mutableStateOf(false) }
     /** Name being typed. */
     var n by remember { mutableStateOf(name) }
     /** Keywords being typed. */
@@ -649,10 +817,14 @@ private fun CategoryDialog(title: String, name: String, keywords: String, confir
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = n, onValueChange = { n = it.take(40) }, singleLine = true, label = { Text("Name") }, modifier = Modifier.testTag("categoryName"))
                 OutlinedTextField(value = k, onValueChange = { k = it.take(400) }, label = { Text("Keywords, comma separated (optional)") })
+                if (askType) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("For videos", modifier = Modifier.weight(1f))
+                    Switch(checked = forVideo, onCheckedChange = { forVideo = it }, modifier = Modifier.testTag("categoryForVideo"))
+                }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(n.trim(), k.split(',').map { it.trim() }.filter { it.isNotEmpty() }) }, enabled = n.isNotBlank()) { Text(confirm) }
+            TextButton(onClick = { onConfirm(n.trim(), k.split(',').map { it.trim() }.filter { it.isNotEmpty() }, forVideo) }, enabled = n.isNotBlank()) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -663,7 +835,6 @@ private fun CategoryDialog(title: String, name: String, keywords: String, confir
 /** Smart Categories facts for one image on the photo screen. */
 @Composable
 fun SmartCategorySection(vm: AppViewModel, p: Photo) {
-    if (p.media.isVideo) return
     /** Smart Categories state. */
     val m = smartModel(vm)
     /** The image URI. */

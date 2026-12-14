@@ -210,8 +210,50 @@ object SmartCatalog {
         "Analysed images that no category fits with enough confidence. Assign them by hand, or leave them here.", "HelpOutline",
     )
 
+    // ---------------------------------------------------------------- video categories (v2.3)
+    /** Key: Camera Videos (recorded with the phone's camera, from the camera folder). */
+    const val VID_CAMERA = "vid_camera"
+    /** Key: WhatsApp Videos (saved in WhatsApp's folders). */
+    const val VID_WHATSAPP = "vid_whatsapp"
+    /** Key: Screen Recordings (screen-recorder folders or file names). */
+    const val VID_SCREEN = "vid_screen_recordings"
+    /** Key: Downloaded Videos (Download folder). */
+    const val VID_DOWNLOADS = "vid_downloads"
+    /** Key: Movies (feature-length films, with clear evidence only). */
+    const val VID_MOVIES = "vid_movies"
+    /** Key: AI Generated Videos (provenance metadata or a known AI video tool). */
+    const val VID_AI = "vid_ai_generated"
+    /** Key: Social Media Videos (Instagram, Facebook, Telegram, Snapchat... folders). */
+    const val VID_SOCIAL = "vid_social"
+    /** Key: Large Videos (worked out live from the file size, never stored). */
+    const val VID_LARGE = "vid_large"
+    /** Key: Long Videos (worked out live from the duration, never stored). */
+    const val VID_LONG = "vid_long"
+    /** Key: Recently Added videos (worked out live from the date added, never stored). */
+    const val VID_RECENT = "vid_recent"
+
+    /** Video category keys start with this; the user's own video categories with "custom_vid_". */
+    const val VIDEO_PREFIX = "vid_"
+
+    /** True for video categories (built-in or the user's own). */
+    fun isVideoKey(key: String): Boolean = key.startsWith(VIDEO_PREFIX) || key.startsWith("custom_vid_")
+
+    /** The 10 video categories, in display order. */
+    val VIDEO: List<CategoryDef> = listOf(
+        top(VID_CAMERA, "Camera Videos", "Recorded with this phone's camera (videos in the camera folder).", "Videocam"),
+        top(VID_WHATSAPP, "WhatsApp Videos", "Videos received or saved through WhatsApp.", "Chat"),
+        top(VID_SCREEN, "Screen Recordings", "Recordings of the phone's screen, from screen-recorder folders or file names.", "ScreenShare"),
+        top(VID_DOWNLOADS, "Downloaded Videos", "Videos saved in the Download folder.", "Download"),
+        top(VID_MOVIES, "Movies", "Feature-length films: over an hour, or 40+ minutes with film-style file names. Never your camera or screen recordings.", "Movie"),
+        top(VID_AI, "AI Generated Videos", "Only videos whose file declares AI provenance (C2PA / IPTC) or that come from a known AI video tool. Never decided from looks.", "AutoAwesome"),
+        top(VID_SOCIAL, "Social Media Videos", "Videos from Instagram, Facebook, Telegram, Snapchat, ShareChat and similar apps' folders.", "Forum"),
+        top(VID_LARGE, "Large Videos", "Videos of 100 MB or more.", "SdStorage"),
+        top(VID_LONG, "Long Videos", "Videos of 10 minutes or longer.", "Timer"),
+        top(VID_RECENT, "Recently Added", "Videos added to the phone in the last 30 days.", "Schedule"),
+    )
+
     /** Everything to seed, parents before children. */
-    val ALL: List<CategoryDef> = TOP + UNCLASSIFIED_DEF + SUBS
+    val ALL: List<CategoryDef> = TOP + UNCLASSIFIED_DEF + SUBS + VIDEO
 
     /** Look-up table by key. */
     private val byKey = ALL.associateBy { it.key }

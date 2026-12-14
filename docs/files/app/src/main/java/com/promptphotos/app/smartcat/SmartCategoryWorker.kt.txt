@@ -13,3 +13,6 @@ SmartCategoryScheduler: runSoon (battery not low, one run at a time), rescan, st
 
 USED BY
 ScanWorker (queues it), SmartCategoriesModel, AppViewModel (stop on privacy clear), tests.
+
+CHANGED IN 2.3 (Smart Gallery)
+No longer forgets video rows (videos are sorted by VideoWorker) and applies only image custom rules.

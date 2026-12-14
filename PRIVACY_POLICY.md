@@ -42,6 +42,11 @@ and PNG text chunks. From these and the labels and text above it works out Smart
 confidence, a content type, the script of the text, and an origin label (confirmed AI provenance,
 likely AI-generated, possibly edited, or unknown origin). Location tags are not read for this.
 
+For **videos** it reads, on the phone, the length, resolution, bitrate, frame rate, whether there is
+sound, the encoder name and the same kinds of metadata blocks (XMP, C2PA), and makes a look-alike
+fingerprint from three tiny (64 px) frames to suggest possible duplicates. The built-in player
+remembers where you stopped watching. Nothing about your videos leaves the phone.
+
 ## Where it is stored
 
 All of this is kept in the app's private database on your phone. It never contains copies of your
@@ -68,7 +73,7 @@ Anthropic's own privacy policy covers that request.
 
 ## Advertising
 
-The free app shows banner ads from Google AdMob on the Home, Albums and Insights screens. Google may
+The free app shows banner ads from Google AdMob on the Albums and Insights screens. Google may
 collect device identifiers (such as the advertising ID) and usage data to show and measure ads.
 Where the law requires it (for example in the EEA and the UK), you are asked for consent before ads
 load, and you can change your choice in **Settings → Ad privacy choices**. Ads never have access to

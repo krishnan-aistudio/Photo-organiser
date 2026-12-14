@@ -1,0 +1,7 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/DeletionE2ETest.kt
+======================================================================
+
+PURPOSE
+On-device test of MediaDeletionManager with real MediaStore files created by the app: one photo
+removed everywhere (MediaStore, scan index, albums), bulk photos / videos / mixed with exact
+counts, files already gone, and the recycle bin on Android 11+.

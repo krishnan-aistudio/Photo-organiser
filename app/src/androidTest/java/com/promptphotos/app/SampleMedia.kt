@@ -6,6 +6,8 @@
 
 package com.promptphotos.app
 
+import androidx.test.platform.app.InstrumentationRegistry
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -118,6 +120,23 @@ class SampleMedia(private val ctx: Context) {
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+        r.openOutputStream(uri)!!.use { it.write(bytes) }
+        r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        uris += uri
+        return uri
+    }
+
+    /** Saves a video from the test APK's assets into the video collection (for the video tests). */
+    fun saveVideo(asset: String, name: String, relPath: String): Uri {
+        val bytes = InstrumentationRegistry.getInstrumentation().context.assets.open(asset).use { it.readBytes() }
+        val r = ctx.contentResolver
+        val v = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+            put(MediaStore.MediaColumns.RELATIVE_PATH, relPath)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v)!!
         r.openOutputStream(uri)!!.use { it.write(bytes) }
         r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
         uris += uri

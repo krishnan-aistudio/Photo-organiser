@@ -145,7 +145,7 @@ fun ReviewDeleteContent(
                     Row(verticalAlignment = Alignment.Top) {
                         IconBadge(Icons.Filled.Info, Brand.Blue, 36.dp)
                         Text(
-                            if (toBin) "Android will ask you to confirm. Items go to the recycle bin and can be restored for about 30 days from Clean Up → Recycle bin."
+                            if (toBin) "Android will ask you to confirm. Items go to the recycle bin and can be restored for about 30 days from Clean up → Recycle bin."
                             else "Android will ask you to confirm. Deleted items are removed from the phone and cannot be restored by this app.",
                             fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp),
                         )
@@ -221,10 +221,10 @@ fun ReceiptScreen(vm: AppViewModel) {
                 )
             }
             if (r.toRecycleBin && r.removed.isNotEmpty()) {
-                Banner("Changed your mind? Restore them from Clean Up → Recycle bin for about 30 days.", Brand.Blue)
+                Banner("Changed your mind? Restore them from Clean up → Recycle bin for about 30 days.", Brand.Blue)
             }
-            Button(onClick = { vm.home(2) }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(26.dp)) { Text("Done") }
-            OutlinedButton(onClick = { vm.startScan(); vm.home(0) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp)) {
+            Button(onClick = { vm.pop() }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(26.dp)) { Text("Done") }
+            OutlinedButton(onClick = { vm.startScan(); vm.home(com.promptphotos.app.Tabs.CLEANUP) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp)) {
                 Text("Rescan library")
             }
         }

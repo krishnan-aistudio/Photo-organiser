@@ -11,4 +11,7 @@ SelectGrid (shared selectable grid), LargeFilesScreen, BlurredScreen, Screenshot
 RecycleBinScreen. All selections go to the review screen; nothing is pre-selected for similar photos.
 
 USED BY
-AppRoot (Tabs.CLEAN and clean-up routes).
+AppRoot (Tabs.CLEANUP and clean-up routes).
+
+CHANGED IN 2.3 (Smart Gallery)
+Video Review Centre row (when videos are included).

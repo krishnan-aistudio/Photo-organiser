@@ -17,7 +17,7 @@ without the user's confirmation in Android's own dialog.
 flowchart TB
     subgraph UI["UI layer (Jetpack Compose)"]
         MA[MainActivity] --> AR[AppRoot<br/>phases, routes, tabs]
-        AR --> Screens[Screens<br/>Home, Albums, Search, Clean, Settings,<br/>Photo, Smart Categories...]
+        AR --> Screens[Screens<br/>Photos, Videos, Clean up, Albums, Search, Settings,<br/>Photo, Smart Categories...]
     end
     subgraph State["State layer (view models)"]
         VM[AppViewModel]
@@ -81,7 +81,7 @@ sequenceDiagram
     R->>R: Phase.SPLASH -> SplashScreen
     R->>VM: finishSplash()
     VM-->>R: phase = ONBOARDING (first run) / PERMISSION (no access) / APP
-    R->>R: Phase.APP -> MainApp -> MainTabs (Home, Albums, Search, Clean, Settings)
+    R->>R: Phase.APP -> MainApp -> MainTabs (Photos, Videos, Clean up)
     VM->>VM: refreshMedia(autoScan = true): query MediaStore, prune deleted files,<br/>start an incremental scan if new items exist and a scan ran before
 ```
 
@@ -102,10 +102,16 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
 `AppViewModel.kt`); the last one is on screen.
 
 - `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
-- `Route.Main` shows the five tabs; `vm.tab` selects one (`Tabs.HOME`...`Tabs.SETTINGS`).
+- `Route.Main` shows three tabs: `Tabs.PHOTOS`, `Tabs.VIDEOS`, `Tabs.CLEANUP`.
+  `vm.selectTab(i)` switches tab (and ends any selection). Every tab has a Settings gear
+  (`Route.Settings`) at the top right. The Photos top bar also opens Search (`Route.Search`) and
+  Albums (`Route.Albums`); Albums links to Organise with a prompt, Smart Categories and the Gallery.
+  The Videos top bar opens the Video Review Centre. The Clean up tab holds the storage overview
+  (tap for storage insights), the scan card, duplicates, similar photos, large files, blurred photos,
+  screenshots, video review and the recycle bin. Smart organisation status is in Settings.
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
-- The Back button pops the stack; on the main tabs it first returns to Home.
+- The Back button pops the stack; on the main tabs it first returns to Photos.
 
 The stack lives in the view model, so it survives screen rotation.
 
@@ -205,10 +211,36 @@ even after a full rescan. Disabled categories are hidden, not deleted. Deleting 
 category removes only its assignments; photos are never touched. All of these rules are in
 `smartcat/SmartRules.kt`.
 
-**Screens:** Albums tab → Smart Categories card → grid (`SmartCategoriesScreen`) → category
+**Screens:** Photos → Albums → Smart Categories card → grid (`SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
 add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens
 `SmartCategoryManageScreen`.
+
+---
+
+## 6b. Smart Gallery: videos (version 2.3)
+
+Videos get their own module (`video/`) that reuses the scan and the Smart Categories store.
+
+```mermaid
+flowchart TD
+    SW[ScanWorker completes] --> Q[VideoScheduler.runSoon<br/>battery not low, one run at a time]
+    OPEN[Gallery / Review Centre opened] --> Q
+    Q --> W[VideoWorker]
+    W --> F["One MediaStore query; forget deleted videos<br/>(never on an empty list or limited access)"]
+    F --> N{"New or changed?"}
+    N -- yes --> R["VideoMetadataReader: MediaMetadataRetriever<br/>(length, resolution, bitrate, fps, audio, 3 x 64 px frames)<br/>+ BmffParser (XMP / C2PA boxes) -> OriginAnalyser"]
+    N -- no --> C
+    R --> C["VideoClassifier: Camera, WhatsApp, Screen Recordings,<br/>Downloaded, Movies, AI Generated, Social Media, custom"]
+    C --> SV["Batches of 20: video_info + Smart Categories tables"]
+    SV --> UI["Screens: Smart Video Categories, Gallery,<br/>Video Review Centre (VideoReview.compute)"]
+```
+
+- **No guessing.** A category needs evidence from the folder, file name or metadata; without it the video gets none. AI Generated comes from provenance first, then a whole-word AI tool name, and never for camera folders or screen recordings.
+- **Live categories.** Large (100 MB+), Long (10 min+) and Recently Added are worked out when shown (`VideoClassifier.dynamicHits`), so they never go stale. Manual removals still apply.
+- **Player.** `PlayerModel` (Media3 ExoPlayer in a view model) survives rotation, resumes from `video_playback` (`PlaybackRules`), and is released when the screen closes.
+- **Review Centre.** Large, old, very long, exact copies (from the scan's SHA-256), possible duplicates and similar videos (length + three frame fingerprints), and unreadable files. Selections go through the existing review screen and Android's delete dialog (section 8). Nothing is selected or deleted automatically.
+- **Gallery.** `GalleryScreen` shows All / Photos / Videos / Albums with date, category and sort filters, and search via `GalleryRules` (the Search tab's query parser). The existing photo screens are unchanged.
 
 ---
 
@@ -223,40 +255,58 @@ All data is in the app's private storage. Photos themselves are never copied.
 | Room `album`, `album_media` | User albums (references only) |
 | Room `view_history`, `favourite` | Recently Viewed and in-app favourites |
 | Room `scan_history`, `cleanup_event` | History shown on Insights/Organisation |
-| Room `image_category` … `image_processing_state` | Smart Categories (database version 3) |
+| Room `image_category` … `image_processing_state` | Smart Categories (database version 3), photos and videos |
+| Room `video_info`, `video_playback` | Video metadata and frame fingerprints, resume positions (database version 4) |
 | SharedPreferences `settings` | All settings, recent searches, saved prompt views |
 | Cache folder `thumbs/` | Coil thumbnail cache (150 MB max) |
 
 `Library` and `SmartCategoryStore` keep in-memory copies (metadata and short text only), so
 screens are instant even with 50,000 photos. Writes go through batched transactions. Migrations
-1→2 and 2→3 only add columns and tables, and there is no destructive fallback, so data is never
+1→2, 2→3 and 3→4 only add columns and tables, and there is no destructive fallback, so data is never
 wiped on upgrade (`data/db/AppDatabase.kt`, checked by `MigrationTest`).
 
 ---
 
-## 8. Safe deletion flow
+## 8. Selection and deletion (version 2.4)
+
+Every screen that shows photos or videos uses the same building blocks (`ui/components/MediaGrid.kt`)
+and the same deletion service (`data/MediaDeletionManager.kt`). No screen deletes on its own.
+
+**Selection.** Gallery screens (Photos, Videos, albums, phone folders, Smart Categories, search,
+Gallery) call `mediaItems(vm, scope, items)`. Long-press starts selection mode for that screen's
+`scope`; tapping then toggles items; the top bar (`SelectionTopBar`) shows the count, the total size
+and the photo/video mix, with Select all (of the current filtered list), Share, Delete, Cancel and
+screen-specific actions (Add to album, Remove from album, Change categories, Remove from this
+category). Selection is kept in `vm.selection` by media URI, so it survives scrolling, sorting and
+refreshes. Back, Cancel and switching tabs end selection mode. The clean-up screens (duplicates,
+similar, large, blurred, screenshots, Video Review Centre lists) keep their review screen.
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant S as Clean-up screen
+    participant S as Any screen
     participant VM as AppViewModel
+    participant D as MediaDeletionManager
     participant A as Android
-    U->>S: select files (nothing pre-selected for look-alikes)
-    S->>VM: reviewSelection() -> ReviewDeleteScreen
-    U->>VM: confirm (extra warning if every copy of a group is selected)
-    VM->>VM: MediaRepo.stillPresent(): skip files already gone
-    VM->>A: Android 11+: createTrashRequest / createDeleteRequest<br/>Android 10: per-file RecoverableSecurityException
-    A-->>U: system confirmation dialog
+    U->>S: Delete (selection bar, photo screen, video player)
+    S->>VM: askDelete(uris) -> DeleteMediaDialog<br/>(name + type, or count + mix + size; bin; cloud note)
+    U->>VM: confirm (clean-up screens: ReviewDeleteScreen -> confirmDelete)
+    VM->>D: delete(items, toBin)
+    D->>D: MediaRepo.stillPresent(): skip files already gone<br/>MediaRepo.ownedBy(): files this app created
+    D->>A: own files: delete / move to bin directly<br/>others: createDeleteRequest / createTrashRequest (11+), per-file consent (10)
+    A-->>U: system confirmation dialog (only when needed)
     U-->>A: Allow / Deny
-    A-->>VM: onConsentResult(ok)
-    VM->>VM: reconcile(): re-check MediaStore, forget removed files,<br/>write cleanup_event, refresh storage
-    VM->>S: ReceiptScreen: deleted, already gone, not deleted, space freed
+    A-->>D: onConsentResult(ok)
+    D->>D: re-check MediaStore -> DeletionResult (deleted, failed, already gone, cancelled)<br/>forget in Library, Smart Categories, video store, album links; cleanup_event row
+    D-->>VM: onDeleted(): update lists, counts, storage, selection, snackbar (or receipt)
 ```
 
-The app never assumes a deletion worked. It checks MediaStore again afterwards and reports what
-really happened. On Android 11+ files go to the system recycle bin by default, and the Recycle
-Bin screen can restore them or empty it.
+The app never assumes a deletion worked: the result is what MediaStore shows afterwards, so a
+cancelled dialog or a partial failure is reported as such. On Android 11+ files go to the system
+recycle bin by default (Settings), and the Recycle Bin screen can restore them or empty it. Only the
+copy on this phone is removed; the app has no cloud backup of its own, and backups made by other
+apps (Google Photos and the like) are never touched. Removing an item from an album or a category
+only changes the album or category, never the file.
 
 ---
 
@@ -292,6 +342,7 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | `AutoScanWorker` | `photo_scan_auto` | Settings → Auto-scan | charging, battery not low, every 24 h |
 | `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (10 s – 2 min) |
 | `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |
+| `VideoWorker` | `video_index` | Completed scan, Gallery, Video Review Centre | battery not low |
 
 ---
 
@@ -313,7 +364,9 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
   classifier, origin analysis and the metadata parser, including 50,000-item performance checks.
 - **Instrumented tests** (`app/src/androidTest`, on emulators) cover Room and migrations, the
   Library, WorkManager, the end-to-end scan and Smart Categories pipelines on real MediaStore files,
-  Compose UI tests and a screenshot walkthrough.
+  Compose UI tests, a screenshot walkthrough (including selection and the delete dialog), and
+  `DeletionE2ETest` (single, bulk photo/video/mixed, already-gone and recycle-bin deletions on real
+  MediaStore files).
 - **GitHub Actions:** `build.yml` runs unit tests and builds APKs on every push (and publishes them
   to Releases from `main`); `instrumented-tests.yml` runs the emulator tests on API 29 and 34.
 
@@ -327,6 +380,8 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | Change the original categories | `domain/Categories.kt` (bump `Categoriser.VERSION`) |
 | Add a smart album | `domain/SmartAlbums.kt` |
 | Add a screen | a `Route` in `AppViewModel.kt`, a branch in `AppRoot.kt`, the composable in `ui/screens/` |
+| Show photos/videos with select and delete | `mediaItems()` + `SelectionTopBar` + `SelectionBackHandler` from `ui/components/MediaGrid.kt` |
+| Change how deletion works | `data/MediaDeletionManager.kt` only |
 | Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
 | Change colours or fonts | `ui/theme/Theme.kt` |
 | Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |

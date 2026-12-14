@@ -15,6 +15,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.SmartAlbums
+import com.promptphotos.app.video.VideoClassifier
+import com.promptphotos.app.video.VideoScheduler
+import com.promptphotos.app.video.VideoStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +37,10 @@ data class CategoryGroup(val category: SmartCategory, val items: List<Photo>, va
 class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     /** The shared Smart Categories store. */
     private val store = SmartCategoryStore.get(app)
+    /** Video metadata (for the live Long Videos category). */
+    private val videoStore = VideoStore.get(app)
+    /** Items by URI from the last computation. */
+    @Volatile private var byUri: Map<String, Photo> = emptyMap()
     /** Photos handed over by the screens. */
     private val photosIn = MutableStateFlow<List<Photo>>(emptyList())
 
@@ -64,10 +71,14 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     /** True after the first computation (avoids flashing "No images yet"). */
     var ready by mutableStateOf(false)
         private set
+    /** Videos in scope. */
+    var videos by mutableStateOf(0)
+        private set
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
             store.ensureLoaded()
+            videoStore.ensureLoaded()
             // Covers upgrades and anything the last scan didn't get to; does nothing if all is up to date.
             SmartCategoryScheduler.runSoon(getApplication())
         }
@@ -88,19 +99,24 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     /** Recomputes groups whenever the photos or the store change, at most every 200 ms. */
     @OptIn(FlowPreview::class)
     private suspend fun recomputeLoop() {
-        combine(photosIn, store.version) { p, _ -> p }.debounce(200).collectLatest { photos ->
+        combine(photosIn, store.version, videoStore.version) { p, _, _ -> p }.debounce(200).collectLatest { photos ->
             val r = withContext(Dispatchers.Default) { compute(photos) }
             categories = r.categories
             groups = r.groups
             images = r.images
             processed = r.processed
             analysed = r.analysed
+            videos = r.videos
+            byUri = r.byUri
             ready = true
         }
     }
 
     /** Everything compute() produces. */
-    private class Computed(val categories: List<SmartCategory>, val groups: Map<String, CategoryGroup>, val images: Int, val processed: Int, val analysed: Int)
+    private class Computed(
+        val categories: List<SmartCategory>, val groups: Map<String, CategoryGroup>, val images: Int, val processed: Int, val analysed: Int,
+        val videos: Int, val byUri: Map<String, Photo>,
+    )
 
     /** Groups images by effective category, newest first, and counts recent ones. */
     private fun compute(photos: List<Photo>): Computed {
@@ -113,9 +129,21 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
         /** "Recent" = added in the last 7 days. */
         val week = 7L * 24 * 60 * 60 * 1000
         val recent = HashMap<String, Int>()
-        /** Images only, newest first, so groups are already sorted. */
-        val sorted = photos.asSequence().filter { !it.media.isVideo }.sortedByDescending { it.media.dateTaken }
+        /** Newest first, so groups are already sorted. */
+        val sorted = photos.sortedByDescending { it.media.dateTaken }
+        var videos = 0
         for (p in sorted) {
+            if (p.media.isVideo) {
+                // Videos: stored categories plus the live Large / Long / Recently Added ones.
+                videos++
+                val keys = effectiveFor(p, now)
+                val isNew = now - SmartAlbums.addedAt(p.media) <= week
+                for (k in keys) {
+                    members.getOrPut(k) { ArrayList() } += p
+                    if (isNew) recent.merge(k, 1, Int::plus)
+                }
+                continue
+            }
             images++
             if (p.info != null) analysed++
             val uri = p.media.uri
@@ -131,15 +159,22 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
         }
         /** One group per category (empty groups included). */
         val groups = cats.associate { c -> c.key to CategoryGroup(c, members[c.key].orEmpty(), recent[c.key] ?: 0) }
-        return Computed(cats, groups, images, processed, analysed)
+        return Computed(cats, groups, images, processed, analysed, videos, sorted.associateBy { it.media.uri })
     }
+
+    /** Effective categories of one item; videos include their live categories. */
+    private fun effectiveFor(p: Photo, now: Long): Set<String> =
+        if (p.media.isVideo) store.effectiveWith(p.media.uri, VideoClassifier.dynamicHits(p.media, videoStore.facts(p.media.uri), now))
+        else store.effective(p.media.uri)
 
     /** One category's group. */
     fun group(key: String): CategoryGroup? = groups[key]
     /** Subcategories of a category. */
     fun subcategories(key: String): List<SmartCategory> = categories.filter { it.parentKey == key }
     /** Categories an image is shown in. */
-    fun effective(uri: String): Set<String> = store.effective(uri)
+    fun effective(uri: String): Set<String> = byUri[uri]?.let { effectiveFor(it, System.currentTimeMillis()) } ?: store.effective(uri)
+    /** True if [uri] is a video. */
+    fun isVideo(uri: String): Boolean = byUri[uri]?.media?.isVideo ?: false
     /** Saved origin of an image. */
     fun origin(uri: String): OriginSummary? = store.origin(uri)
     /** Script of an image's text. */
@@ -166,10 +201,12 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Creates a custom category; if it has keywords, images are re-sorted. */
-    fun createCustom(name: String, keywords: List<String>) {
+    fun createCustom(name: String, keywords: List<String>, forVideo: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            store.createCustom(name, keywords)
-            if (keywords.isNotEmpty()) SmartCategoryScheduler.runSoon(getApplication())
+            store.createCustom(name, keywords, forVideo)
+            if (keywords.isNotEmpty()) {
+                if (forVideo) VideoScheduler.runSoon(getApplication()) else SmartCategoryScheduler.runSoon(getApplication())
+            }
         }
     }
 
@@ -177,7 +214,7 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     fun updateCustom(key: String, name: String, keywords: List<String>) {
         viewModelScope.launch(Dispatchers.IO) {
             store.updateCustom(key, name, keywords)
-            SmartCategoryScheduler.runSoon(getApplication())
+            if (SmartCatalog.isVideoKey(key)) VideoScheduler.runSoon(getApplication()) else SmartCategoryScheduler.runSoon(getApplication())
         }
     }
 

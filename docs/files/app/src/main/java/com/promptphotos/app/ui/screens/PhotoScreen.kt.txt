@@ -12,3 +12,6 @@ Opening a photo records it for "Recently Viewed"; the heart marks a favourite.
 
 USED BY
 AppRoot (Route.PhotoDetail), opened from every grid.
+
+CHANGED IN 2.3 (Smart Gallery)
+A Play video button for videos.

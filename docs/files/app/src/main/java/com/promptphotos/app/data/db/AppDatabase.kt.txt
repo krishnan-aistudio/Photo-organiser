@@ -15,3 +15,6 @@ The generated schemas are committed under app/schemas/ and checked by MigrationT
 
 USED BY
 Library, AppViewModel, ScanWorker, SmartCategoryStore, instrumented tests.
+
+CHANGED IN 2.3 (Smart Gallery)
+Database version 4 adds video_info and video_playback (VideoDao). Migration 3 -> 4 only creates these two tables.

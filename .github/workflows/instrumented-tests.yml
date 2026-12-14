@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
   # Also runs for branches in review.
   push:
-    branches: [smart-organisation, smart-categories]
+    branches: [smart-organisation, smart-categories, gallery-organiser]
 
 # One job per Android version.
 jobs:

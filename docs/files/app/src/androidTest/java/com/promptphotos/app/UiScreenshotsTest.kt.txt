@@ -7,3 +7,6 @@ Clean, Settings, document review, Organisation, Insights and the Smart Categorie
 screenshot of each (published to the ui-screenshots-api29/34 branches by the workflow).
 HOW TO RUN
 Instrumented tests workflow.
+
+CHANGED IN 2.3 (Smart Gallery)
+Adds screenshots of the Gallery, video player, details and Video Review Centre.

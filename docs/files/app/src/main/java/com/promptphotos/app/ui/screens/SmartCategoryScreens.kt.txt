@@ -6,8 +6,18 @@ All Smart Categories screens.
 
 CONTENTS
 - SmartCategoriesEntryCard: the card on the Albums tab.
-- SmartCategoriesScreen: responsive grid of category cards (icon, name, count, cover, "New" badge),
-  status banner (scan first / sorting progress / items to sort) and rescan menu.
+- SmartCategoriesScreen: compact overview in two sections, "Smart Photo Categories" and "Smart
+  Video Categories". Each has a compact heading, a View all action and a collapse/expand arrow.
+  The photo section shows a responsive grid (3 columns on regular phones, 2 on narrow screens,
+  chosen from the real available width) of compact tiles. It previews three rows of categories
+  that have images; View all shows every enabled category. The video section links to the
+  existing Videos album, because Smart Categories sort images only. The status banner (scan
+  first, sorting progress, images to sort) and rescan menu are unchanged.
+- CompactSectionHeader / CompactCategoryTile: the heading and the tile. A tile has a small
+  thumbnail (newest image) or the category icon, the name on up to two lines and the count, on a
+  neutral surface with a thin border. It has one accessible description ("Politics, 120 images,
+  3 new") and opens the same category screen as before.
+- SmartGridLayout: the column rule (unit-tested).
 - SmartCategoryDetailScreen: images of one category; subcategory filter chips, date sort, select
   mode with Categories..., Remove from here, Add to album, Share; opens the photo screen.
 - SmartCategoryAssignScreen: tri-state checkboxes per category/subcategory for one or many images.
@@ -17,3 +27,6 @@ CONTENTS
 
 USED BY
 AppRoot (Smart Categories routes), AlbumsScreens (entry card), PhotoScreen (section).
+
+CHANGED IN 2.3 (Smart Gallery)
+Smart Video Categories grid, video categories in the Manage screen, a 'For videos' switch for new categories, videos open in the player, categories shown on a video's screen.
