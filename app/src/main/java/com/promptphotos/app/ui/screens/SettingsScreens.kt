@@ -145,6 +145,9 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                 }
             }
 
+            // Copies of chosen categories and albums in the user's own Google Drive.
+            SettingsSection("Google Drive backup") { BackupSettings(vm) }
+
             // Videos, folders, large-file size, auto-scan, scan now, clear scan data.
             SettingsSection("Scan preferences") {
                 SwitchRow("Include videos", null, vm.includeVideos) { vm.setVideos(it) }
@@ -266,12 +269,12 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 /** The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md). */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Last updated" to "14 December 2026.",
-    "In short" to "Your photos and videos never leave your phone. All analysis runs on the device. There is no account, no cloud storage and no server of ours. " +
+    "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
         "Text in pictures is read only when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
-        "Only two Google components use the internet: AdMob for ads and ML Kit diagnostics (no images or text).",
+        "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
         "Android's small thumbnails, a larger copy (about 1600 px) when you ask to read text, and file bytes for duplicate checks (never kept). " +
-        "Not read: location, contacts, accounts, microphone or camera.",
+        "Not read: location, contacts, accounts on the phone, microphone or camera.",
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
     "Read text (OCR)" to "Only when you tap Read text for a photo, a selection or all photos. ML Kit reads the text on the phone. " +
@@ -279,21 +282,25 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
     "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",
+    "Google Drive backup" to "Off until you sign in with Google. Google asks you to allow access only to files this app creates in your Drive; the app can't see anything else there. " +
+        "The original photos in the categories and albums you choose (with file names, without GPS location) are uploaded over HTTPS straight to a \"Photo Organiser\" folder in your Drive, " +
+        "daily and when you tap Back up now, on Wi-Fi only unless you allow mobile data. We never receive your photos or sign-in. " +
+        "The app keeps your account email, your choices and a list of uploaded photos on the phone. Category lists are not uploaded.",
     "Storage" to "Everything stays in the app's private storage on your phone; other apps can't read it and it holds no copies of your photos. " +
         "Android backup is off for this app. Data is kept until you clear it or uninstall the app.",
-    "What leaves your phone" to "Never: photos, videos, thumbnails, fingerprints, labels, text or file names. " +
+    "What leaves your phone" to "Never: thumbnails, fingerprints, labels, text, categories or searches. Photos and their file names only with Drive backup, only to your own Drive. " +
         "Google AdMob and its consent form may collect device identifiers (such as the advertising ID), IP address and ad interactions to show and measure ads; banners appear only on Albums and Insights. " +
         "Google ML Kit sends diagnostics to Google over HTTPS: device model and OS, app version, a per-installation ID, performance and error data, and input sizes, but not your images or text. " +
         "We use no analytics or crash reporting and receive none of this data.",
-    "What we don't do" to "We don't sell or share data, build profiles, ask for an account, or use your photos to train any model.",
+    "What we don't do" to "We don't sell or share data, build profiles, or use your photos to train any model. Signing in with Google is only for Drive backup and is optional.",
     "Your controls" to "Photo access: Android Settings → Apps → Photo-Organiser → Permissions. Folders and videos: Settings. " +
         "Text reading: only on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
-        "Ads: Settings → Ad privacy choices.",
+        "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
     "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",
-    "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans and text reads. Internet: for ads and consent.",
-    "Security" to "Processing is local, data is in Android's app sandbox and protected by your phone's encryption and lock. No passwords or keys are stored.",
+    "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, and Drive backup if you turn it on.",
+    "Security" to "Analysis is local, Drive uploads use HTTPS, data is in Android's app sandbox and protected by your phone's encryption and lock. No passwords are stored; Google Play services keeps the Drive sign-in.",
     "Children" to "The app is not directed at children under 13.",
-    "Your rights and contact" to "Your data is on your phone and under your control. For Google's processing see policies.google.com/privacy. " +
+    "Your rights and contact" to "Your data is on your phone (and, with backup, in your own Drive) and under your control. For Google's processing see policies.google.com/privacy. " +
         "Depending on where you live (for example GDPR or India's DPDP Act), you may have rights to access, correct or erase data; contact us and we'll help. " +
         "This policy may change with new versions. Contact: $SUPPORT_URL",
 )

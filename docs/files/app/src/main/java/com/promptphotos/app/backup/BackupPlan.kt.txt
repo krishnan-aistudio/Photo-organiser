@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/backup/BackupPlan.kt
+=====================================================================
+
+PURPOSE
+Pure rules of the Google Drive backup (unit-tested, no Android calls).
+
+CONTENTS
+- BackupTarget, UploadedFile, PlannedUpload, TargetKind.
+- BackupPlanner: target ids (cat:<key>, album:<id>), plan() = new or edited items still to upload,
+  newest first; backedUpCount(); folderName() makes safe Drive folder names; ROOT_FOLDER.
+
+USED BY
+BackupWorker, BackupPickerScreen, DriveBackupTest.

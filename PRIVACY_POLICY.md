@@ -7,15 +7,18 @@ the in-app copy in `ui/screens/SettingsScreens.kt`.*
 
 ## 1. In short
 
-- **Your photos and videos never leave your phone.** All analysis runs on the device. There is no
-  account, no cloud storage and no server of ours.
+- **Your photos and videos stay on your phone unless you turn on Google Drive backup.** All
+  analysis runs on the device. There is no server of ours. If you sign in with Google and choose
+  categories or albums to back up, copies of those photos go **only to your own Google Drive**
+  (section 6.3).
 - **The app only reads what you allow.** You can give access to all photos, to selected photos
   only (Android 14+), or none.
 - **Text in pictures is read only when you ask.** Scans do not read text.
 - **Nothing is deleted without you.** Every deletion is reviewed by you and confirmed in Android's
   own dialog.
-- **Two Google components talk to the internet:** AdMob for ads (after consent where required) and
-  ML Kit diagnostics (no images or text). Section 6 explains both.
+- **Google services talk to the internet:** AdMob for ads (after consent where required), ML Kit
+  diagnostics (no images or text), and, only if you turn it on, Google Drive backup. Section 6
+  explains each.
 
 ## 2. Who is responsible
 
@@ -30,8 +33,9 @@ With your permission, through Android's media library:
 - for an action that needs it, a larger copy of one picture (about 1600 px), described below
 - for duplicate checks, the file's bytes, read in small chunks and never kept
 
-The app does **not** read your location (GPS tags are not used), contacts, accounts, microphone or
-camera.
+The app does **not** read your location (GPS tags are not used), contacts, microphone or camera. It
+does not read the accounts on your phone; if you sign in for Drive backup, Google tells the app only
+your Google account's email address.
 
 ## 4. What each action does, on the phone
 
@@ -45,9 +49,11 @@ camera.
 | **Search** | Matches your words against the data above | Your last 10 searches |
 | **Organise with a prompt** | Builds albums by keywords on the phone | Albums and views you save |
 | **Recently viewed, favourites** | Records photos you open in the app and favourites you mark | The list (limited in length) |
+| **Google Drive backup** (off until you sign in and choose categories or albums) | Uploads the photos in the categories and albums you chose to a "Photo Organiser" folder in your own Google Drive, one folder per category or album; new and edited photos are added once a day and when you tap Back up now, on Wi-Fi only unless you allow mobile data | Your Google account's email, your choices, the Drive folder ids, and a list of which photos were uploaded (so nothing is uploaded twice) |
 | **Clean up and delete** | Suggests duplicates, similar, large and blurred items. You choose; Android asks you to confirm | A history of scans and clean-ups (counts and sizes) |
 
-Nothing in this table is sent anywhere.
+Nothing in this table is sent anywhere, except the photos you choose for Google Drive backup, which
+go to your own Drive.
 
 ## 5. Where it is stored and for how long
 
@@ -59,8 +65,9 @@ Nothing in this table is sent anywhere.
 
 ## 6. What leaves your phone
 
-**Your photos, videos, thumbnails, fingerprints, labels, text and file names are never sent.**
-Only these two Google components use the internet:
+**Thumbnails, fingerprints, labels, text, categories and search data are never sent.** Your
+photos and their file names leave the phone only if you turn on Google Drive backup, and then only
+to your own Drive. Only these Google components use the internet:
 
 1. **Google AdMob and the User Messaging Platform (ads and consent).** The free app shows banner
    ads on the Albums and Insights screens only, never on clean-up, deletion or photo screens.
@@ -75,12 +82,25 @@ Only these two Google components use the internet:
    According to Google, it does not include your images or the text read from them. See
    https://developers.google.com/ml-kit/android-data-disclosure
 
+3. **Google Drive backup (optional, off by default).** When you tap *Sign in with Google*,
+   Google's own screen asks you to let the app "see, edit, create and delete only the specific
+   Google Drive files you use with this app" (the `drive.file` permission). The app cannot see any
+   other file in your Drive. It then uploads the original files of the photos in the categories
+   and albums you picked, with their file names, over HTTPS, into a "Photo Organiser" folder in
+   your Drive. Android removes the photos' GPS location tags from what it hands to the app, so
+   the copies in Drive have no location. The upload goes straight from your phone to Google; we
+   never receive your photos, your sign-in or your access tokens (Google Play services keeps the
+   tokens). The copies are stored under your Google account and Google's terms and privacy policy
+   (https://policies.google.com/privacy), and they count towards your Drive storage. Category lists
+   and other app data are not uploaded.
+
 We do not use analytics or crash-reporting services, and we receive none of this data ourselves.
 
 ## 7. What we do not do
 
 - We do not sell, rent or share your data.
-- We do not build a profile of you. There is no account, name, email or phone number.
+- We do not build a profile of you. We have no account system; the Google account email used for
+  Drive backup stays on your phone.
 - We do not use your photos to train any model.
 - We do not read photos you have not given access to.
 
@@ -95,25 +115,31 @@ We do not use analytics or crash-reporting services, and we receive none of this
   text, categories, document details; categories you set by hand are kept); clear the viewed
   history; or uninstall the app.
 - **Ads consent:** Settings → Ad privacy choices.
+- **Google Drive backup:** off unless you sign in. In Settings → Google Drive backup you choose the
+  categories and albums, Wi-Fi only and charging only, and can stop a backup. *Sign out* stops all
+  backups, removes the app's access to your Drive and forgets your choices on the phone. Copies
+  already in your Drive stay there until you delete them in Google Drive. You can also remove the
+  app's access at https://myaccount.google.com/permissions
 
 ## 9. Deleting photos
 
 The app never deletes anything by itself. Files are removed only after you review the selection
 and confirm in Android's own dialog. On Android 11 and newer, items go to the system recycle bin
 first by default, and you can restore them for about 30 days. Only the copy on this phone is
-affected.
+affected. Copies in your Google Drive backup are not deleted; remove them in Google Drive if you
+want.
 
 ## 10. Permissions
 
 | Permission | Why |
 |---|---|
 | Photos and videos (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`; `READ_EXTERNAL_STORAGE` on Android 10–12) | To find, measure and organise your media |
-| Notifications, foreground service (data sync, media processing) | To show progress while a scan or text read runs in the background |
-| Internet | For ads and consent (section 6) |
+| Notifications, foreground service (data sync, media processing) | To show progress while a scan, text read or Drive backup runs in the background |
+| Internet | For ads and consent, and for Google Drive backup if you turn it on (section 6) |
 
 ## 11. Security
 
-All processing is local. Data stays in app-private storage, protected by Android's app sandbox and
+All analysis is local; Drive uploads use HTTPS directly to Google. Data stays in app-private storage, protected by Android's app sandbox and
 your phone's encryption and screen lock. Network traffic from the Google components above uses
 HTTPS. No password or key is stored by the app (the optional Claude API key setting was removed,
 and a key saved by an older version is erased on start).
@@ -125,7 +151,8 @@ The app is not directed at children under 13, and we do not knowingly collect da
 ## 13. Your rights, changes and contact
 
 Because we hold no data about you on any server, your data is under your control on your phone
-(section 8). For data Google processes for ads or ML Kit diagnostics, see Google's privacy policy
+and in your own Google Drive (section 8). For data Google processes for ads, ML Kit diagnostics or
+Drive, see Google's privacy policy
 (https://policies.google.com/privacy) and your Google account settings. Depending on where you live
 (for example the EU/UK GDPR or India's Digital Personal Data Protection Act, 2023), you may have
 rights to access, correct, erase or object; contact us and we will help.

@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/backup/BackupStore.kt
+=====================================================================
+
+PURPOSE
+What the Drive backup remembers on the phone (no photos, no tokens).
+
+CONTENTS
+- BackupStore: account email, chosen targets, Wi-Fi only, charging only, Drive folder ids,
+  last result; an append-only upload log (files/drive_backup_log.tsv) with uploaded(),
+  recordUpload(), forgetTarget(), forgetDrive(), clear().
+
+USED BY
+BackupWorker, BackupModel, BackupScheduler.

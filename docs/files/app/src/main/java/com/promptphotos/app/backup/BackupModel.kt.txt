@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/backup/BackupModel.kt
+=====================================================================
+
+PURPOSE
+Compose state and actions of the Drive backup for the screens.
+
+CONTENTS
+- BackupModel: account, targets, options, running/progress (observed from WorkManager), last
+  result; signIn()/onDialogResult(), toggle(), changeWifiOnly(), changeChargingOnly(), backUpNow(),
+  stop(), signOut().
+
+USED BY
+AppViewModel.backup; BackupScreens.kt.

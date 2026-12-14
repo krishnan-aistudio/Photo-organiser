@@ -4,6 +4,8 @@
   signing, release shrinking, per-CPU APKs), Room schema export, and all library dependencies.
 */
 
+import java.util.Properties
+
 // Plugins applied to this module.
 plugins {
     id("com.android.application")
@@ -32,8 +34,8 @@ android {
         applicationId = "com.promptphotos.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "2.4"
+        versionCode = 8
+        versionName = "2.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
@@ -50,6 +52,18 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Your own release key, read from keystore.properties in the project root when it exists
+        // (never committed). Its SHA-1 is what Google Sign-in / Drive backup recognises.
+        val keyProps = rootProject.file("keystore.properties")
+        if (keyProps.exists()) {
+            val props = Properties().apply { keyProps.inputStream().use { load(it) } }
+            create("release") {
+                storeFile = file(props.getProperty("storeFile"))
+                storePassword = props.getProperty("storePassword")
+                keyAlias = props.getProperty("keyAlias")
+                keyPassword = props.getProperty("keyPassword")
+            }
+        }
     }
 
     // Release build: R8 shrinking and resource shrinking.
@@ -58,7 +72,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     // One APK per phone chip type keeps the download small; the universal APK works on any phone.
@@ -137,6 +151,9 @@ dependencies {
     // Advertising and the consent form required in the EEA/UK
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+
+    // Sign in with Google and Drive access for the optional Google Drive backup
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 
     // Coroutines, including await() for Google Play Services tasks.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

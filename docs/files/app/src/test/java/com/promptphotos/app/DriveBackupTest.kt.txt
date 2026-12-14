@@ -1,0 +1,11 @@
+FILE: app/src/test/java/com/promptphotos/app/DriveBackupTest.kt
+=====================================================================
+
+PURPOSE
+Unit tests of BackupPlanner.
+
+CONTENTS
+Target ids, planning of new/edited uploads, photos in two targets, folder names.
+
+USED BY
+Gradle testDebugUnitTest.
