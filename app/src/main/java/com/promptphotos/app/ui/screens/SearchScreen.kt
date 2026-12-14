@@ -239,7 +239,7 @@ private fun SearchNote(vm: AppViewModel) {
     Text(
         if (vm.searchUnderstandsImages) "Search compares picture content on your phone."
         else "Search matches words against categories, on-device labels, text found in pictures (OCR), dates and file names. " +
-            "It doesn't understand what a picture shows beyond those labels. Everything runs on your phone.",
+            "It doesn't understand what a picture shows beyond those labels. Text is read only in photos you ask for (Settings → Text in photos). Everything runs on your phone.",
         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
     )
 }

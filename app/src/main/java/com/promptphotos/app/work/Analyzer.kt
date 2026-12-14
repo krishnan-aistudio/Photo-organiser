@@ -1,8 +1,9 @@
 /*
   FILE OVERVIEW
   Image analysis on the phone: loads a 720 px thumbnail from Android (never the full photo) and runs
-  ML Kit image labelling and text recognition, computes the look-alike fingerprint, sharpness and
-  brightness. Also the larger 1600 px text read and streaming SHA-256 for copy detection.
+  ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
+  recognition (OCR) runs only when the user asks for it: the larger 1600 px text read (deepText),
+  used by TextReadWorker. Also streaming SHA-256 for copy detection.
 */
 
 package com.promptphotos.app.work
@@ -41,8 +42,11 @@ class Analyzer(ctx: Context) {
     /** ML Kit text recogniser for Latin script (offline). */
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
-    /** Full analysis. Returns null if the file could not be read (deleted, corrupt, no access). */
-    suspend fun analyse(item: MediaItem): IndexInfo? {
+    /**
+     * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
+     * "Read text" request). Returns null if the file could not be read (deleted, corrupt, no access).
+     */
+    suspend fun analyse(item: MediaItem, readText: Boolean = false): IndexInfo? {
         /** Thumbnail first; unreadable files return null and are counted as errors. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
@@ -50,7 +54,7 @@ class Analyzer(ctx: Context) {
             val labels = try {
                 labeler.process(image).await().map { it.text to it.confidence }
             } catch (_: Exception) { emptyList() }
-            val text = if (item.isVideo) "" else try {
+            val text = if (item.isVideo || !readText) "" else try {
                 cleanText(textRecognizer.process(image).await().text)
             } catch (_: Exception) { "" }
             if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())

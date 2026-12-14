@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -134,6 +135,21 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
                     vm.autoOrganise,
                 ) { vm.updateAutoOrganise(it) }
                 LinkRow("Organisation status", "Scanned, categorised and pending photos; clear or redo the results") { vm.push(Route.Organisation) }
+            }
+
+            // Text in pictures (OCR) is read only when the user asks.
+            SettingsSection("Text in photos (OCR)") {
+                Text(
+                    "Scans don't read text, to save time and battery. Read it when you need receipts, payment screenshots or text search. " +
+                        "You can also read one photo from its details, or a selection from the Photos tab.",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (vm.readingText) {
+                    Text(if (vm.readTotal > 0) "Reading text: ${vm.readDone} of ${vm.readTotal}" else "Reading text…", fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = { vm.stopReadingText() }, modifier = Modifier.testTag("stopReadText")) { Text("Stop") }
+                } else {
+                    Button(onClick = { vm.readAllText() }, modifier = Modifier.testTag("readAllText")) { Text("Read text in all photos") }
+                }
             }
 
             // Videos, folders, large-file size, auto-scan, scan now, clear scan data.

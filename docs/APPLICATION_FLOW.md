@@ -155,7 +155,7 @@ flowchart TD
     Q --> SC[Scope.filter: chosen folders, videos?]
     SC --> S1["Stage 1 – Copies<br/>files sharing a byte size -> SHA-256<br/>(Analyzer.sha256, 64 KB chunks)"]
     S1 --> S2["Stage 2 – Analysis (new/changed items)<br/>720 px thumbnail -> ML Kit labels + text,<br/>dHash fingerprint, sharpness, brightness"]
-    S2 --> S3["Stage 3 – Organise<br/>larger 1600 px text read when useful,<br/>categories (Categoriser), screenshot type,<br/>document details (DocumentIntel)"]
+    S2 --> S3["Stage 3 – Organise<br/>(no text read: OCR is on request, TextReadWorker),<br/>categories (Categoriser), screenshot type,<br/>document details (DocumentIntel)"]
     S3 --> H[Scan history row + Analysis summary]
     H --> N[Queue SmartCategoryWorker]
 ```

@@ -34,6 +34,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.workDataOf
+import com.promptphotos.app.work.TextReadWorker
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.smartcat.SmartCategoryWorker
@@ -75,6 +77,8 @@ class UiScreenshotsTest {
         Prefs(ctx).onboarded = true
         media.createSet()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+        // Text is read only on request; read it as "Read text in all photos" does.
+        TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork()
         TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         Unit
     }
@@ -177,6 +181,8 @@ class UiScreenshotsTest {
             shot("08_photo_receipt")
             rule.onNodeWithTag("reviewDoc").performScrollTo()
             shot("09_photo_receipt_details")
+            // Text is read on request: the photo offers a "Read text" button.
+            rule.onNodeWithTag("readText").assertExists()
             rule.onNodeWithTag("reviewDoc").performClick()
             shot("10_review_receipt")
             back()

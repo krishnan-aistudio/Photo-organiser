@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/work/TextReadWorker.kt
+=====================================================================
+
+PURPOSE
+Reads text in pictures (OCR) only when the user asks. The scan no longer reads text.
+
+CONTENTS
+- TextReadWorker: reads each queued photo (or every photo not read yet, KEY_ALL) at ~1600 px with
+  ML Kit on the phone, saves the text, re-runs organiseItem (categories, receipts, screenshot type)
+  and asks Smart Categories to re-sort. Photos not reached when stopped stay queued.
+- TextReader: queue file of URIs in app storage; request(uris), requestAll(), stop().
+
+USED BY
+AppViewModel.readText / readAllText (photo details "Read text" button, Photos selection
+"Read text (OCR)", Settings → Text in photos → "Read text in all photos").

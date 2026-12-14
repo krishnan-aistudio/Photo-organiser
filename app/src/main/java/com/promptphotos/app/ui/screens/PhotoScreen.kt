@@ -9,6 +9,10 @@
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material.icons.filled.TextFields
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -153,6 +157,19 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
             p.info?.text?.takeIf { it.isNotBlank() }?.let {
                 Text("Text in photo", fontWeight = FontWeight.Bold)
                 Text(it, fontSize = 14.sp)
+            }
+            // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
+            if (!p.media.isVideo) {
+                val read = p.info?.text?.isNotBlank() == true
+                OutlinedButton(
+                    onClick = { vm.readText(listOf(p.media.uri)) },
+                    enabled = !vm.readingText,
+                    modifier = Modifier.testTag("readText"),
+                ) {
+                    Icon(Icons.Filled.TextFields, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (vm.readingText) "Reading text…" else if (read) "Read text again" else "Read text in this photo")
+                }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {

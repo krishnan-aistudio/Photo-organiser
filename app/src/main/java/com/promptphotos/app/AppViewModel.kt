@@ -67,6 +67,8 @@ import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
+import com.promptphotos.app.work.TextReadWorker
+import com.promptphotos.app.work.TextReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -421,6 +423,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
         }
+        viewModelScope.launch {
+            // Mirror the text-reading job into the UI, and say when it's done.
+            wm.getWorkInfosForUniqueWorkFlow(TextReadWorker.NAME).collect { infos ->
+                val running = infos.firstOrNull { !it.state.isFinished }
+                val was = readingText
+                readingText = running != null
+                if (running != null) {
+                    readDone = running.progress.getInt(TextReadWorker.DONE, 0)
+                    readTotal = running.progress.getInt(TextReadWorker.TOTAL, 0)
+                } else if (was) {
+                    showFeedback("Finished reading text. Search, receipts and categories now use it.")
+                }
+            }
+        }
         viewModelScope.launch { searchLoop() }
         viewModelScope.launch {
             db.activity().observeViews(SmartAlbums.VIEWED_LIMIT).collect { list -> viewed = list.associate { it.mediaUri to it.viewedAt }; invalidate() }
@@ -728,6 +744,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun startScan(type: String = "manual") = ScanScheduler.runNow(getApplication(), type)
     /** Stops a running scan. */
     fun stopScan() = ScanScheduler.stop(getApplication())
+
+    // ---------- reading text (OCR), only on request ----------
+
+    /** True while text is being read in pictures the user asked about. */
+    var readingText by mutableStateOf(false)
+        private set
+    /** Progress of the text read: items done and items in this run. */
+    var readDone by mutableStateOf(0)
+        private set
+    var readTotal by mutableStateOf(0)
+        private set
+
+    /** Reads the text in [uris] (videos are skipped). */
+    fun readText(uris: Collection<String>) {
+        val videos = media.filter { it.isVideo }.mapTo(HashSet()) { it.uri }
+        val photos = uris.filter { it !in videos }
+        if (photos.isEmpty()) return
+        TextReader.request(getApplication(), photos)
+        showFeedback(if (photos.size == 1) "Reading the text in this photo…" else "Reading the text in ${photos.size} photos…")
+    }
+
+    /** Reads the text in every photo whose text hasn't been read yet. */
+    fun readAllText() {
+        TextReader.requestAll(getApplication())
+        showFeedback("Reading the text in your photos. This keeps going in the background.")
+    }
+
+    /** Stops reading text. */
+    fun stopReadingText() = TextReader.stop(getApplication())
 
     // ---------- organise with a prompt ----------
 

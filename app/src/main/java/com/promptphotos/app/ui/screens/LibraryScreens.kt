@@ -47,6 +47,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -144,6 +149,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                 more = listOf(
                     SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) },
                     SelectionAction("Change categories…", "sel_categories") { vm.push(Route.SmartCategoryAssign(vm.selection)) },
+                    SelectionAction("Read text (OCR)", "sel_readText") { vm.readText(vm.selection); vm.endSelection() },
                 ),
             ) else LargeTitleHeader(
                 if (video) "Videos" else "Photos",
@@ -218,8 +224,10 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
     // Sort and filters, opened from the round filter button beside the bottom bar.
     if (vm.filterSheet && vm.tab == (if (video) Tabs.VIDEOS else Tabs.PHOTOS)) {
         ModalBottomSheet(onDismissRequest = { vm.filterSheet = false }, modifier = Modifier.testTag("filterSheet")) {
+          // The list scrolls; Done floats over its bottom-right corner and is always in reach.
+          Box(Modifier.fillMaxWidth()) {
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Sort", fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -246,8 +254,16 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     vm.albums.forEach { a -> FilterChip(album == userAlbumKey(a.id), { album = userAlbumKey(a.id) }, { Text(a.name) }) }
                     folders.forEach { f -> FilterChip(album == f.key, { album = f.key }, { Text("${f.name} (${f.items.size})") }) }
                 }
-                Button(onClick = { vm.filterSheet = false }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("filterDone")) { Text("Done") }
             }
+            ExtendedFloatingActionButton(
+                onClick = { vm.filterSheet = false },
+                icon = { Icon(Icons.Filled.Check, contentDescription = null) },
+                text = { Text("Done") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 20.dp).testTag("filterDone"),
+            )
+          }
         }
     }
 }

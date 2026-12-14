@@ -94,6 +94,9 @@ class Library private constructor(ctx: Context) {
 
     /** Scan results of one item (null = not analysed). */
     operator fun get(uri: String): IndexInfo? = infos[uri]
+
+    /** True once the text in this item has been read on the user's request (OCR). */
+    fun textRead(uri: String): Boolean = (rows[uri]?.deepTextAt ?: 0L) > 0L
     /** How many items have been analysed. */
     val indexedCount: Int get() = infos.size
     /** How many items have saved categories. */
