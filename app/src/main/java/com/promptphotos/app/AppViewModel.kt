@@ -397,6 +397,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Declared before init: the observers started there write them straight away.
+    /** True while text is being read in pictures the user asked about. */
+    var readingText by mutableStateOf(false)
+        private set
+    /** Progress of the text read: items done and items in this run. */
+    var readDone by mutableStateOf(0)
+        private set
+    var readTotal by mutableStateOf(0)
+        private set
+
     // Start-up: load the library, start background loops and observers.
     init {
         viewModelScope.launch(Dispatchers.IO) { lib.ensureLoaded() }
@@ -738,14 +748,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- reading text (OCR), only on request ----------
 
-    /** True while text is being read in pictures the user asked about. */
-    var readingText by mutableStateOf(false)
-        private set
-    /** Progress of the text read: items done and items in this run. */
-    var readDone by mutableStateOf(0)
-        private set
-    var readTotal by mutableStateOf(0)
-        private set
 
     /** Reads the text in [uris] (videos are skipped). */
     fun readText(uris: Collection<String>) {
