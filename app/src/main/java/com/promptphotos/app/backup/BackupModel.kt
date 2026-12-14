@@ -133,9 +133,9 @@ class BackupModel(private val app: Application, private val scope: CoroutineScop
         BackupScheduler.reschedule(app)
     }
 
-    fun setWifiOnly(v: Boolean) { wifiOnly = v; store.wifiOnly = v; BackupScheduler.reschedule(app) }
+    fun changeWifiOnly(v: Boolean) { wifiOnly = v; store.wifiOnly = v; BackupScheduler.reschedule(app) }
 
-    fun setChargingOnly(v: Boolean) { chargingOnly = v; store.chargingOnly = v; BackupScheduler.reschedule(app) }
+    fun changeChargingOnly(v: Boolean) { chargingOnly = v; store.chargingOnly = v; BackupScheduler.reschedule(app) }
 
     /** Backs up now (as soon as Wi-Fi / charging allow). */
     fun backUpNow() = BackupScheduler.runNow(app)

@@ -6,7 +6,7 @@ Compose state and actions of the Drive backup for the screens.
 
 CONTENTS
 - BackupModel: account, targets, options, running/progress (observed from WorkManager), last
-  result; signIn()/onDialogResult(), toggle(), setWifiOnly(), setChargingOnly(), backUpNow(),
+  result; signIn()/onDialogResult(), toggle(), changeWifiOnly(), changeChargingOnly(), backUpNow(),
   stop(), signOut().
 
 USED BY

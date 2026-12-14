@@ -81,8 +81,8 @@ fun BackupSettings(vm: AppViewModel) {
         Text(if (b.targets.isEmpty()) "None chosen" else "${b.targets.size} chosen", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     HorizontalDivider()
-    BackupSwitch("Wi‑Fi only", b.wifiOnly) { b.setWifiOnly(it) }
-    BackupSwitch("Only while charging", b.chargingOnly) { b.setChargingOnly(it) }
+    BackupSwitch("Wi‑Fi only", b.wifiOnly) { b.changeWifiOnly(it) }
+    BackupSwitch("Only while charging", b.chargingOnly) { b.changeChargingOnly(it) }
     HorizontalDivider()
 
     when {
