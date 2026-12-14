@@ -306,7 +306,7 @@ sequenceDiagram
 The app never assumes a deletion worked: the result is what MediaStore shows afterwards, so a
 cancelled dialog or a partial failure is reported as such. On Android 11+ files go to the system
 recycle bin by default (Settings), and the Recycle Bin screen can restore them or empty it. Only the
-copy on this phone is removed; the app has no cloud backup of its own, and backups made by other
+copy on this phone is removed; copies in the app's optional Google Drive backup stay in Drive, and backups made by other
 apps (Google Photos and the like) are never touched. Removing an item from an album or a category
 only changes the album or category, never the file.
 

@@ -32,6 +32,7 @@ import com.promptphotos.app.data.MediaDeletionManager
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.data.db.AlbumEntity
 import com.promptphotos.app.data.db.AlbumMediaEntity
+import com.promptphotos.app.backup.BackupModel
 import com.promptphotos.app.data.db.AlbumSummary
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.CleanupEventEntity
@@ -145,6 +146,8 @@ sealed interface Route {
     data object Search : Route
     /** Albums: phone folders, your albums, smart albums (opened from the round button beside the bottom bar). */
     data object Albums : Route
+    /** Choose categories and albums to back up to Google Drive. */
+    data object Backup : Route
 }
 
 /** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
@@ -219,6 +222,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val wm = WorkManager.getInstance(app)
     /** Content resolver, for delete/trash requests. */
     private val resolver = app.contentResolver
+    /** Google Drive backup state and actions. */
+    val backup = BackupModel(app, viewModelScope)
 
     // ---------- flow & navigation ----------
     var phase by mutableStateOf(Phase.SPLASH)

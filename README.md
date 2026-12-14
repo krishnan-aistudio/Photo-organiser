@@ -15,6 +15,8 @@ Android 10 (API 29) and newer.
 
 - [docs/APPLICATION_FLOW.md](docs/APPLICATION_FLOW.md): how the app works end to end (architecture,
   start-up, scan pipeline, Smart Categories, storage, deletion, search, background jobs).
+- [docs/GOOGLE_DRIVE_BACKUP.md](docs/GOOGLE_DRIVE_BACKUP.md): the optional Google Drive backup and the
+  Google Cloud setup it needs before release.
 - [docs/files/](docs/files/): one plain-text note per repository file, explaining its purpose.
 - Every source file starts with a `FILE OVERVIEW` comment, and classes, functions and important
   steps carry doc comments.
@@ -43,6 +45,7 @@ Android 10 (API 29) and newer.
 | Background scan | WorkManager with a progress notification. Three stages: copies (SHA-256), analysis (labels, fingerprint, sharpness, brightness), organise (categories, screenshot type, document details). **Text in pictures (OCR) is read only on request**: "Read text" on a photo, "Read text (OCR)" on a selection, or Settings → Text in photos → "Read text in all photos" (`TextReadWorker`, a 1600 px read on the phone), after which receipts, screenshot types, text search and Smart Categories use it. Incremental: only new, changed or older-method items are processed. Results are written to Room in batches, so a stopped or killed scan resumes. **New photos** are noticed with a WorkManager content-URI trigger even when the app is closed (on by default after the first scan), plus the optional daily **Auto-scan** while charging. |
 | Organisation screen | Scanned, categorised and pending counts, status, last scan, counts per category, and privacy controls: re-sort everything, clear labels/text/categories (keeps your edits), clear view history. |
 | Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, text in photos (OCR on request), privacy policy, ad privacy choices, photo access, help & support, version. |
+| **Google Drive backup** | Optional. Settings → Google Drive backup → *Sign in with Google*, then pick Smart Categories and your albums. Their photos are uploaded to **Photo Organiser/<category>** in your own Drive (one folder per category or album), once a day and on *Back up now*, Wi-Fi only by default, optionally only while charging. New and edited photos only; the app asks only for the `drive.file` permission (it sees only what it creates). Photos only: category lists are not uploaded. *Sign out* stops it and removes access. Needs a Google Cloud OAuth setup, see [docs/GOOGLE_DRIVE_BACKUP.md](docs/GOOGLE_DRIVE_BACKUP.md). |
 | Ads | AdMob banners on Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
 
 ## Project structure
@@ -293,8 +296,8 @@ use the Smart Categories tables with keys starting `vid_` (built-in) or `custom_
 new permissions: `READ_MEDIA_VIDEO` was already declared, brightness uses the window, volume uses
 `AudioManager` and the screen stays on with `keepScreenOn`.
 
-**Not included.** Cloud sync: the app has no sync or subscription system to extend, so this is left
-for a separate decision (destination, account, privacy-policy change).
+**Cloud.** Optional Google Drive backup of chosen categories and albums was added later; see
+[docs/GOOGLE_DRIVE_BACKUP.md](docs/GOOGLE_DRIVE_BACKUP.md).
 
 ## Ideas for later
 

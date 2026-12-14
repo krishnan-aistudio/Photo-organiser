@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/BackupScreens.kt
+=====================================================================
+
+PURPOSE
+Google Drive backup UI.
+
+CONTENTS
+- BackupSettings: the Settings section (Sign in with Google, account, Categories to back up,
+  Wi-Fi only, Only while charging, status, Back up now / Stop, Sign out).
+- BackupPickerScreen: checkboxes for Smart Categories and your albums, with item counts.
+
+USED BY
+SettingsScreen; AppRoot (Route.Backup).

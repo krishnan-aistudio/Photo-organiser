@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/backup/DriveAuth.kt
+=====================================================================
+
+PURPOSE
+Sign in with Google for the backup via Google Play services' AuthorizationClient, asking only
+for the drive.file scope.
+
+CONTENTS
+- DriveAuth: authorize(), resultFromIntent(), silentToken() for the worker (throws
+  DriveAuthException when the user must sign in again), clearToken(), revoke().
+
+USED BY
+BackupModel (sign-in, sign-out), BackupWorker (tokens).

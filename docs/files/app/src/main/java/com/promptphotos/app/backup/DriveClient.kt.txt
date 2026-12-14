@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/backup/DriveClient.kt
+=====================================================================
+
+PURPOSE
+Minimal Google Drive REST v3 client over HttpURLConnection.
+
+CONTENTS
+- DriveClient: userEmail(), folderAlive(), createFolder(), upload() (resumable upload; replaces
+  an existing file when given its id). Refreshes the token once on HTTP 401.
+- DriveHttpException: status code and Drive reason (quotaExceeded = Drive full).
+
+USED BY
+BackupWorker, BackupModel.
