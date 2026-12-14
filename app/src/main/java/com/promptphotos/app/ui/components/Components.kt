@@ -146,9 +146,7 @@ fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composa
 /** A round tinted icon, as used on the category cards. */
 @Composable
 fun IconBadge(icon: ImageVector, tint: Color, size: Dp = 40.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(tint.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.55f))
-    }
+    Icon3D(icon, tint, size)
 }
 
 /** Square tile with an icon, title and two lines of detail. */
@@ -348,9 +346,7 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
 /** The Settings gear shown at the top right of every main tab. */
 @Composable
 fun SettingsAction(vm: AppViewModel) {
-    IconButton(onClick = { vm.push(Route.Settings) }, modifier = Modifier.testTag("settingsButton")) {
-        Icon(Icons.Filled.Settings, contentDescription = "Settings")
-    }
+    Icon3DButton(Icons.Filled.Settings, Brand.Muted, "Settings", "settingsButton") { vm.push(Route.Settings) }
 }
 
 /** Centered icon, title and explanation for empty lists. */

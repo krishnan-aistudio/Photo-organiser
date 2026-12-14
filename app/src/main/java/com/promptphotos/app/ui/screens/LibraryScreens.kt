@@ -3,7 +3,7 @@
 /*
   FILE OVERVIEW
   The Photos and Videos tabs (the top bar holds Search, Albums on Photos, Video review on Videos,
-  Select and Settings): a responsive grid of every photo (or video) in the chosen folders with
+  and Settings, as 3D icons; long-press a tile to select): a responsive grid of every photo (or video) in the chosen folders with
   search, sorting (date, size, name; length for videos), a Smart Category filter, an album filter
   (your albums and phone folders), a Large videos filter, file size and length on video tiles, the
   built-in player, and the app-wide selection: long-press to select, Select all of the filtered
@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -74,6 +73,9 @@ import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
 import com.promptphotos.app.ui.components.SettingsAction
+import com.promptphotos.app.ui.theme.Brand
+import androidx.compose.ui.text.style.TextOverflow
+import com.promptphotos.app.ui.components.Icon3DButton
 import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.video.GalleryRules
 import com.promptphotos.app.video.GallerySort
@@ -144,30 +146,23 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
             ) else TopAppBar(
                 title = {
                     Column {
-                        Text(if (video) "Videos" else "Photos", fontWeight = FontWeight.Bold)
+                        Text(if (video) "Videos" else "Photos", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             plural(items.size, if (video) "video" else "photo") + " · " + formatBytes(items.sumOf { it.media.size }),
                             fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("${scope}Count"),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
                 actions = {
                     // Photos opens the smart search screen; Videos filters this grid in place.
-                    IconButton(
-                        onClick = { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) },
-                        modifier = Modifier.testTag("${scope}Search"),
-                    ) {
-                        Icon(if (searching) Icons.Filled.Close else Icons.Filled.Search, contentDescription = if (searching) "Close search" else "Search")
-                    }
-                    if (!video) IconButton(onClick = { vm.push(Route.Albums) }, modifier = Modifier.testTag("photosAlbums")) {
-                        Icon(Icons.Filled.Collections, contentDescription = "Albums")
-                    }
-                    if (video) IconButton(onClick = { vm.push(Route.VideoReview) }, modifier = Modifier.testTag("videosReview")) {
-                        Icon(Icons.Filled.VideoSettings, contentDescription = "Video Review Centre")
-                    }
-                    IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("${scope}Select")) {
-                        Icon(Icons.Filled.Checklist, contentDescription = "Select")
-                    }
+                    // (Selecting starts with a long press on any tile.)
+                    Icon3DButton(
+                        if (searching) Icons.Filled.Close else Icons.Filled.Search, Brand.Blue,
+                        if (searching) "Close search" else "Search", "${scope}Search",
+                    ) { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) }
+                    if (!video) Icon3DButton(Icons.Filled.Collections, Brand.Purple, "Albums", "photosAlbums") { vm.push(Route.Albums) }
+                    if (video) Icon3DButton(Icons.Filled.VideoSettings, Brand.ChartVideos, "Video Review Centre", "videosReview") { vm.push(Route.VideoReview) }
                     SettingsAction(vm)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

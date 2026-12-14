@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/Icon3D.kt
+=====================================================================
+
+PURPOSE
+Glossy, raised ("3D") icon tiles drawn in Compose (no image files, sharp on every density).
+
+CONTENTS
+- Icon3D: gradient tile in the icon's colour with a coloured shadow, glass highlight, light rim and
+  a white glyph with a drop shadow; dimmed variant for unselected tabs.
+- Icon3DButton: a 48 dp top-bar button that shows an Icon3D.
+
+USED BY
+Bottom tabs (AppRoot), Photos/Videos top bar, SettingsAction and IconBadge (Components.kt), so every
+icon badge in the app (Clean up rows, Albums links, category tiles) uses the same 3D style.

@@ -131,7 +131,15 @@ class UiScreenshotsTest {
             Thread.sleep(3000) // the library loads and smart albums are worked out in the background
             // The app opens on Photos.
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("photosGrid").fetchSemanticsNodes().isNotEmpty() }
-            shot("02a_photos")
+            deviceShot("02a_photos")
+            // The top bar must sit below the status bar (edge-to-edge), so Settings is never hidden.
+            var statusBar = 0
+            scenario.onActivity {
+                statusBar = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)
+                    ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            }
+            val settingsTop = rule.onNodeWithTag("settingsButton").fetchSemanticsNode().boundsInRoot.top
+            assertTrue("Settings ($settingsTop px) is below the status bar ($statusBar px)", settingsTop >= statusBar)
             albums(); shot("02_albums")
             back()
 
@@ -146,7 +154,7 @@ class UiScreenshotsTest {
             back()
             back()
 
-            tab(Tabs.CLEANUP); shot("06_clean")
+            tab(Tabs.CLEANUP); deviceShot("06_clean")
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             back()
 

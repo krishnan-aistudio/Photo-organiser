@@ -122,7 +122,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
         // Title bar.
         topBar = {
             TopAppBar(
-                title = { Text("Clean up", fontWeight = FontWeight.Bold) },
+                title = { Text("Clean up", fontWeight = FontWeight.Bold, maxLines = 1) },
                 actions = { SettingsAction(vm) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )

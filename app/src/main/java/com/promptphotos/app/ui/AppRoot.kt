@@ -19,6 +19,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -27,10 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.outlined.CleaningServices
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -46,6 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.promptphotos.app.ui.components.Icon3D
+import com.promptphotos.app.ui.theme.Brand
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.core.app.ActivityCompat
@@ -220,34 +221,36 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
 /** Bottom navigation with Photos, Videos and Clean up. Settings is the gear at the top right of each tab. */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
-    /** Label, selected icon and unselected icon per tab. */
+    /** Label, icon and colour per tab. */
     val tabs = listOf(
-        Triple("Photos", Icons.Filled.Image, Icons.Outlined.Image),
-        Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-        Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
+        Triple("Photos", Icons.Filled.Image, Brand.Blue),
+        Triple("Videos", Icons.Filled.VideoLibrary, Brand.ChartVideos),
+        Triple("Clean up", Icons.Filled.CleaningServices, Brand.Green),
     )
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                tabs.forEachIndexed { i, (label, on, off) ->
+                tabs.forEachIndexed { i, (label, icon, color) ->
                     NavigationBarItem(
                         selected = vm.tab == i,
                         onClick = { vm.selectTab(i) },
-                        icon = { Icon(if (vm.tab == i) on else off, contentDescription = null) },
-                        label = { Text(label, maxLines = 1) },
+                        icon = { Icon3D(icon, color, size = if (vm.tab == i) 34.dp else 30.dp, dimmed = vm.tab != i) },
+                        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         modifier = Modifier.testTag("tab_$i"),
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            indicatorColor = Color.Transparent,
                         ),
                     )
                 }
             }
         },
     ) { outer ->
-        Box(Modifier.padding(bottom = outer.calculateBottomPadding()).consumeWindowInsets(outer)) {
+        // Only the bottom bar's space is taken here. The status bar inset is left for each tab's own
+        // top bar, so the title and buttons never sit under the clock and battery icons.
+        val bottomPad = PaddingValues(bottom = outer.calculateBottomPadding())
+        Box(Modifier.padding(bottomPad).consumeWindowInsets(bottomPad)) {
             // The content of the selected tab.
             when (vm.tab) {
                 Tabs.PHOTOS -> PhotosTab(vm)
