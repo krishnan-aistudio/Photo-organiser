@@ -229,7 +229,12 @@ class UiScreenshotsTest {
             shot("09_photo_receipt_text")
             rule.onNodeWithTag("copyText").performClick()
             // Text is read on request: the photo offers a "Read text" button.
+            rule.onNodeWithTag("readText").assertDoesNotExist()
+            rule.onNodeWithTag("toolsToggle").performScrollTo().performClick()
             rule.onNodeWithTag("readText").assertExists()
+            rule.onNodeWithTag("openGallery").assertExists()
+            rule.onNodeWithTag("photoTools").performScrollTo()
+            shot("09b_photo_tools")
             back()
             back()
 
