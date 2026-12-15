@@ -298,7 +298,7 @@ fun DeleteMediaDialog(vm: AppViewModel) {
                     fontSize = 14.sp,
                 )
                 Text(
-                    "Only the copy on this phone is affected. Backups in Google Photos or other cloud apps are not deleted by Photo Organiser; manage those in that app.",
+                    "Only the copy on this phone is affected. Backups in Google Photos or other cloud apps are not deleted by Gallery Organiser; manage those in that app.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text("Android will ask you to confirm.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

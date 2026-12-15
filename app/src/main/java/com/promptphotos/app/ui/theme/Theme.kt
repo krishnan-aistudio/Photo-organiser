@@ -21,7 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Photo-Organiser design system: electric blue, cyan, light grey background, white cards, navy text. */
+/** Gallery Organiser design system: electric blue, cyan, light grey background, white cards, navy text. */
 object Brand {
     /** Primary brand blue. */
     val Blue = Color(0xFF1677F2)

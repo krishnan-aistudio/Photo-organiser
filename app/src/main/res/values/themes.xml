@@ -3,7 +3,7 @@
   The window theme used before Compose draws (background, transparent bars) and brand colours.
 -->
 <resources>
-    <style name="Theme.PhotoOrganiser" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.GalleryOrganiser" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/brand_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>

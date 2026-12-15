@@ -83,7 +83,7 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.ui.theme.Brand
 
-/** The Photo-Organiser mark: two stacked photo frames with a sun and hills. */
+/** The Gallery Organiser mark: two stacked photo frames with a sun and hills. */
 @Composable
 fun AppLogo(size: Dp = 96.dp) {
     Box(

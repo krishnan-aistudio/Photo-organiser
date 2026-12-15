@@ -82,14 +82,14 @@ jobs:
       - name: Rename APKs
         run: |
           ls -la app/build/outputs/apk/release/
-          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk PhotoOrganiser.apk
-          cp app/build/outputs/apk/release/app-universal-release.apk PhotoOrganiser-universal.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk GalleryOrganiser.apk
+          cp app/build/outputs/apk/release/app-universal-release.apk GalleryOrganiser-universal.apk
 
       # APKs as a downloadable artifact.
       - uses: actions/upload-artifact@v4
         with:
-          name: PhotoOrganiser-apk
-          path: PhotoOrganiser*.apk
+          name: GalleryOrganiser-apk
+          path: GalleryOrganiser*.apk
 
       # Only builds from main go to the Releases page you download from on your phone.
       # Only builds from main replace the "latest" release.
@@ -99,7 +99,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest PhotoOrganiser.apk PhotoOrganiser-universal.apk \
+          gh release create latest GalleryOrganiser.apk GalleryOrganiser-universal.apk \
             --target "${GITHUB_SHA}" \
-            --title "Photo-Organiser (latest build)" \
-            --notes "Download PhotoOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use PhotoOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
+            --title "Gallery Organiser (latest build)" \
+            --notes "Download GalleryOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use GalleryOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."

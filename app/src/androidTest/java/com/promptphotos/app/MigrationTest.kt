@@ -30,7 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Upgrading from database version 1 (Photo-Organiser 2.0) keeps scan results, albums and
+ * Upgrading from database version 1 (Gallery Organiser 2.0) keeps scan results, albums and
  * history. The version-1 tables are created exactly as Room 2.6 created them for v2.0.
  */
 @RunWith(AndroidJUnit4::class)

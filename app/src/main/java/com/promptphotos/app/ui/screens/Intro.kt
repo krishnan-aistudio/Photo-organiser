@@ -88,10 +88,10 @@ fun SplashScreen(onDone: () -> Unit) {
             AppLogo(112.dp)
             Spacer(Modifier.height(20.dp))
             Row {
-                Text("Photo-", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Organiser", color = Color(0xFF8FE6FF), fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Gallery ", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Organiser", color = Color(0xFF8FE6FF), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("Photo Organiser & Cleaner", color = Color.White.copy(alpha = .9f), fontSize = 17.sp)
+            Text("Photo & Video Cleaner", color = Color.White.copy(alpha = .9f), fontSize = 17.sp)
             Spacer(Modifier.height(18.dp))
             Text(TAGLINE, color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp))
         }
@@ -143,8 +143,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Box(Modifier.height(280.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { p.art() }
                 if (i == 0) {
                     Row {
-                        Text("Photo-", color = Brand.BlueDeep, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Organiser", color = Brand.Blue, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Gallery ", color = Brand.BlueDeep, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Organiser", color = Brand.Blue, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Spacer(Modifier.height(10.dp))
                 }
@@ -266,7 +266,7 @@ fun PermissionScreen(access: AccessActions, onSkip: () -> Unit) {
         AppLogo(72.dp)
         Text("Allow access to your photos", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Photo-Organiser needs to read your photos and videos to find duplicates, measure storage and build albums.",
+            "Gallery Organiser needs to read your photos and videos to find duplicates, measure storage and build albums.",
             fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Reason(Icons.Filled.Visibility, "Read only", "The app reads your photos. It only deletes when you choose files and confirm in Android's own dialog.")
