@@ -376,7 +376,7 @@ fun VideoReviewListScreen(vm: AppViewModel, kind: String) {
     ) { pad ->
         if (groups != null) {
             LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item { Text("Tap to select, long-press to preview. The suggested video to keep is marked; nothing is selected for you.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text("Tap to select · ▶ to play. The suggested video to keep is marked; nothing is selected for you.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (groups.isEmpty()) item { EmptyState(Icons.Filled.ContentCopy, "Nothing found", "No ${title.lowercase()} among your analysed videos.") }
                 items(groups, key = { it.id }) { grp -> VideoGroupCard(vm, g, grp) }
             }
@@ -387,7 +387,7 @@ fun VideoReviewListScreen(vm: AppViewModel, kind: String) {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tap to select, long-press to preview.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text("Tap to select · ▶ to play.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                         if (list.isNotEmpty()) TextButton(onClick = { vm.select(list.map { it.media.uri }) }) { Text("Select all") }
                     }
                 }
@@ -398,6 +398,7 @@ fun VideoReviewListScreen(vm: AppViewModel, kind: String) {
                             p, p.media.uri in vm.selection, Modifier.aspectRatio(1f),
                             onToggle = { vm.toggle(p.media.uri) },
                             onOpen = { vm.push(Route.VideoPlayer(p.media.uri, list.map { it.media.uri })) },
+                            onView = { vm.viewOrPlay(p, list.map { it.media.uri }) },
                         )
                         Text("${formatBytes(p.media.size)} · ${formatDuration(g.durationOf(p))}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -419,6 +420,7 @@ private fun VideoGroupCard(vm: AppViewModel, g: GalleryModel, grp: VideoGroup) {
                         p, p.media.uri in vm.selection, Modifier.size(120.dp),
                         onToggle = { vm.toggle(p.media.uri) },
                         onOpen = { vm.push(Route.VideoPlayer(p.media.uri, grp.items.map { it.media.uri })) },
+                        onView = { vm.viewOrPlay(p, grp.items.map { it.media.uri }) },
                     )
                     val f = g.facts(p.media.uri)
                     Text(if (p === grp.keep) "Suggested to keep" else formatBytes(p.media.size), fontSize = 11.sp, color = if (p === grp.keep) Brand.Green else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = if (p === grp.keep) FontWeight.Bold else FontWeight.Normal)

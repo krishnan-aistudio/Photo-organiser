@@ -78,6 +78,7 @@ import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
 import com.promptphotos.app.ui.screens.AlbumsScreen
+import com.promptphotos.app.ui.components.FullscreenPhoto
 import com.promptphotos.app.ui.screens.BackupPickerScreen
 import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
@@ -226,6 +227,15 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Albums -> AlbumsScreen(vm)
         Route.Backup -> BackupPickerScreen(vm)
     }
+        // The floating bar stays on the albums list and inside an album (hidden while selecting).
+        val top = vm.stack.last()
+        if ((top == Route.Albums || top is Route.AlbumDetail) && vm.selectionScope == null) {
+            FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter), inAlbums = true)
+        }
+        // A photo opened full screen from any screen.
+        vm.viewing?.let { u ->
+            FullscreenPhoto(android.net.Uri.parse(u), vm.photoByUri(u)?.media?.name ?: "Photo") { vm.viewing = null }
+        }
         // Shared by every screen: result messages above the bottom navigation.
         FeedbackSnackbar(
             vm,
@@ -258,7 +268,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
 
 /** Round Albums button, the tab pill, and the round filter button, floating above the content. */
 @Composable
-private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
+private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAlbums: Boolean = false) {
     /** Label, selected (filled) icon and unselected (outlined) icon per tab: Android's standard Material icons. */
     val tabs = listOf(
         Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
@@ -272,7 +282,14 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RoundButton(Icons.Filled.Collections, "Albums", "albumsButton", size = side) { vm.push(Route.Albums) }
+        // In Albums the button is highlighted and returns to the albums list.
+        RoundButton(
+            Icons.Filled.Collections, "Albums", "albumsButton", size = side,
+            tint = if (inAlbums) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+        ) {
+            if (!inAlbums) vm.push(Route.Albums)
+            else while (vm.stack.last() != Route.Albums && vm.stack.size > 1) vm.pop()
+        }
         Row(
             Modifier.weight(1f).height(side + 8.dp)
                 .shadow(10.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
@@ -284,10 +301,10 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { i, (label, filled, outlined) ->
-                val on = vm.tab == i
+                val on = !inAlbums && vm.tab == i
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
-                        .selectable(selected = on, role = Role.Tab, onClick = { vm.selectTab(i) })
+                        .selectable(selected = on, role = Role.Tab, onClick = { if (inAlbums) vm.home(i) else vm.selectTab(i) })
                         .testTag("tab_$i"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -306,7 +323,7 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier) {
                 }
             }
         }
-        if (vm.tab == Tabs.CLEANUP) Spacer(Modifier.size(side))
+        if (inAlbums || vm.tab == Tabs.CLEANUP) Spacer(Modifier.size(side))
         else RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton", size = side) { vm.filterSheet = true }
     }
 }

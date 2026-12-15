@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Smart Categories: the built-in categories (16 + Unclassified) and their subcategories, with stable
+  Smart Categories: the built-in categories (17 + Unclassified) and their subcategories, with stable
   keys, names, descriptions and icons. Seeded into the image_category table; add new ones here.
 */
 
@@ -54,6 +54,8 @@ object SmartCatalog {
     const val SPORTS = "sports"
     /** Key: Documents. */
     const val DOCUMENTS = "documents"
+    /** Key: ID & Personal Documents (ID cards, licences, PAN, passport, certificates). */
+    const val PERSONAL = "personal_docs"
     /** Key: Social Media. */
     const val SOCIAL = "social"
     /** Key: Wallpapers. */
@@ -67,7 +69,7 @@ object SmartCatalog {
     private fun sub(parent: String, key: String, name: String, description: String = "") =
         CategoryDef("$parent.$key", name, description, "", parent)
 
-    /** The 16 top-level categories, in display order. */
+    /** The 17 top-level categories, in display order. */
     val TOP: List<CategoryDef> = listOf(
         top(POLITICS, "Politics", "Election posters, party graphics, rallies, political quotes, government schemes and political news. Found from text and context; leaders' faces are not recognised.", "HowToVote"),
         top(AI, "AI Generated", "Only images whose file says it was made by an AI tool (C2PA, IPTC or generator settings) or that come from a known AI app. Never decided from looks alone; AI-edited photos are shown as possibly edited on the photo instead.", "AutoAwesome"),
@@ -83,6 +85,7 @@ object SmartCatalog {
         top(FOOD, "Food & Recipes", "Food photos, recipes, restaurant menus and food ads.", "Restaurant"),
         top(SPORTS, "Sports", "Cricket, football, sports posters and match information.", "SportsCricket"),
         top(DOCUMENTS, "Documents", "Receipts, invoices, bills, certificates, ID documents, business cards and tickets.", "Description"),
+        top(PERSONAL, "ID & Personal Documents", "Aadhaar, PAN, driving licence, passport, voter ID, other ID cards and certificates. Found best after text is read; numbers are never stored.", "Badge"),
         top(SOCIAL, "Social Media", "WhatsApp forwards, Instagram and Facebook posts, social screenshots and status images.", "Forum"),
         top(WALLPAPERS, "Wallpapers", "Phone-shaped images with little or no text: nature, abstract and artistic backgrounds.", "Wallpaper"),
     )
@@ -191,6 +194,14 @@ object SmartCatalog {
         sub(DOCUMENTS, "business_cards", "Business cards"),
         sub(DOCUMENTS, "tickets", "Tickets"),
         sub(DOCUMENTS, "bills", "Bills"),
+
+        sub(PERSONAL, "aadhaar", "Aadhaar"),
+        sub(PERSONAL, "pan", "PAN card"),
+        sub(PERSONAL, "driving_licence", "Driving licence"),
+        sub(PERSONAL, "passport", "Passport"),
+        sub(PERSONAL, "voter_id", "Voter ID"),
+        sub(PERSONAL, "id_cards", "Other ID cards"),
+        sub(PERSONAL, "certificates", "Certificates"),
 
         sub(SOCIAL, "whatsapp", "WhatsApp forwards"),
         sub(SOCIAL, "instagram", "Instagram posts"),

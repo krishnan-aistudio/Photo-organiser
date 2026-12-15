@@ -14,6 +14,7 @@ import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.smartcat.SmartCatalog.ADS
 import com.promptphotos.app.smartcat.SmartCatalog.AI
 import com.promptphotos.app.smartcat.SmartCatalog.DOCUMENTS
+import com.promptphotos.app.smartcat.SmartCatalog.PERSONAL
 import com.promptphotos.app.smartcat.SmartCatalog.EDUCATION
 import com.promptphotos.app.smartcat.SmartCatalog.FESTIVALS
 import com.promptphotos.app.smartcat.SmartCatalog.FINANCE
@@ -304,6 +305,22 @@ object SmartClassifier {
             t(0.9f, "this is to certify", "certificate of", "certify that"),
         "$DOCUMENTS.tickets" to t(0.55f, "pnr", "e ticket", "eticket", "seat", "coach") + t(S, "boarding pass", "e-ticket"),
 
+        // ---- ID & personal documents (matched only; ID numbers are never stored)
+        PERSONAL to t(W, "aadhaar", "aadhar", "uidai", "passport", "licence", "license", "elector", "dob", "ആധാർ") +
+            t(S, "government of india", "income tax department", "permanent account number", "driving licence", "driving license",
+                "unique identification authority", "election commission", "identity card", "id card", "republic of india",
+                "date of birth", "this is to certify", "certify that", "mark sheet", "marksheet", "birth certificate",
+                "re:\\b[a-z]{5}\\d{4}[a-z]\\b", "re:\\b\\d{4} \\d{4} \\d{4}\\b", "re:\\bp ind[a-z]{2,}"),
+        "$PERSONAL.aadhaar" to t(0.7f, "aadhaar", "aadhar", "uidai", "ആധാർ") +
+            t(0.9f, "unique identification authority", "re:\\b\\d{4} \\d{4} \\d{4}\\b"),
+        "$PERSONAL.pan" to t(0.9f, "income tax department", "permanent account number", "re:\\b[a-z]{5}\\d{4}[a-z]\\b"),
+        "$PERSONAL.driving_licence" to t(0.9f, "driving licence", "driving license", "licence to drive", "transport department"),
+        "$PERSONAL.passport" to t(0.5f, "passport") + t(0.9f, "re:\\bp ind[a-z]{2,}", "republic of india passport"),
+        "$PERSONAL.voter_id" to t(0.5f, "elector", "epic") + t(0.9f, "election commission of india", "elector photo identity card"),
+        "$PERSONAL.id_cards" to t(0.5f, "employee id", "student id", "college id") + t(0.8f, "identity card", "id card"),
+        "$PERSONAL.certificates" to t(0.5f, "certificate", "marksheet", "diploma", "degree") +
+            t(0.9f, "this is to certify", "certify that", "mark sheet", "birth certificate", "certificate of"),
+
         // ---- Social
         SOCIAL to t(W, "followers", "following", "likes", "comments", "reels", "reel", "tagged", "repost") +
             t(S, "forwarded many times", "liked by", "view all comments", "seen by"),
@@ -435,7 +452,7 @@ object SmartClassifier {
             DocType.INVOICE -> ev.add("$DOCUMENTS.invoices", 0.85f)
             DocType.BILL -> ev.add("$DOCUMENTS.bills", 0.85f)
             DocType.TICKET -> ev.add("$DOCUMENTS.tickets", 0.85f)
-            DocType.IDENTITY -> ev.add("$DOCUMENTS.identity", 0.8f)
+            DocType.IDENTITY -> { ev.add("$DOCUMENTS.identity", 0.8f); ev.add(PERSONAL, 0.8f, reason = "identity document") }
             DocType.GENERAL, null -> {}
         }
         if (isShot) when (p.screenshotType) {
@@ -458,6 +475,13 @@ object SmartClassifier {
         }
 
         // 4. qualifiers that need two kinds of evidence
+        // Certificates are personal documents too.
+        if (ev["$DOCUMENTS.certificates"] >= SHOW_AT) ev.add("$PERSONAL.certificates", ev["$DOCUMENTS.certificates"])
+        // A weak sub-type word alone (a stray "passport" in a travel ad) isn't an ID; strong phrases stay
+        // and lift the top category in step 8.
+        if (ev[PERSONAL] < SHOW_AT) listOf("aadhaar", "pan", "driving_licence", "passport", "voter_id", "id_cards", "certificates").forEach {
+            if (ev["$PERSONAL.$it"] < LIKELY) ev.scores.remove("$PERSONAL.$it")
+        }
         if (ev[POLITICS] >= SHOW_AT && ev[NEWS] >= 0.45f) ev.add("$POLITICS.news", minOf(ev[POLITICS], ev[NEWS] + 0.2f))
         if (ev[POLITICS] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$POLITICS.ads", minOf(ev[POLITICS], ev[ADS] + 0.15f))
         if (ev[POLITICS] >= SHOW_AT && !isShot && (text.contains('“') || text.contains('”') || text.contains('"'))) ev.add("$POLITICS.quotes", ev[POLITICS] * 0.8f)
