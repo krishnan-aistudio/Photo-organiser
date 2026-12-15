@@ -45,6 +45,7 @@ your Google account's email address.
 | **Copy check** (part of the scan) | For files that share their exact size with another file, a SHA-256 checksum of the contents, to confirm identical copies | The checksum |
 | **Read text (OCR)**, only when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone, left out of search, and shown in full only after fingerprint, face or screen lock |
 | **Smart Categories** | Reads each image's own metadata blocks, not its pixels: EXIF camera and software tags, XMP, C2PA Content Credentials, PNG text. Works out categories, the script of the text, and whether the file says it was made or edited with AI | Categories, content type, origin label |
+| **Faces** (off until you turn it on) | ML Kit finds faces in a 720 px thumbnail, offline. Each clear face is turned into a face embedding (192 numbers) by a small model inside the app, and similar faces are grouped into people. This is biometric data; it is never sent anywhere and never used to identify anyone by name | The face boxes, the embeddings (encrypted with a key held in the phone's Android Keystore), the groups and any names you type. Turning Faces off, or Clear scan data, deletes all of it and the key |
 | **Videos** | Length, resolution, bitrate, frame rate, sound, encoder and metadata blocks; a fingerprint from three tiny (64 px) frames to suggest possible duplicates | These details; where you stopped watching |
 | **Search** | Matches your words against the data above | Your last 10 searches |
 | **Organise with a prompt** | Builds albums by keywords on the phone | Albums and views you save |
@@ -65,7 +66,7 @@ go to your own Drive.
 
 ## 6. What leaves your phone
 
-**Thumbnails, fingerprints, labels, text, categories and search data are never sent.** Your
+**Thumbnails, fingerprints, labels, text, face data, categories and search data are never sent.** Your
 photos and their file names leave the phone only if you turn on Google Drive backup, and then only
 to your own Drive. Only these Google components use the internet:
 

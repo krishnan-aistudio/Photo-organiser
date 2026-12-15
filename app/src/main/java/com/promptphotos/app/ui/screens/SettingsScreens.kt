@@ -373,7 +373,7 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 
 /** The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md). */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "14 December 2026.",
+    "Last updated" to "15 December 2026.",
     "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
         "Text in pictures is read only when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
         "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on.",
@@ -385,6 +385,8 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Read text (OCR)" to "Only when you tap Read text for a photo, a selection or all photos. ML Kit reads the text on the phone. " +
         "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted, left out of search and shown only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
+    "Faces" to "Off until you turn it on. ML Kit finds faces in small thumbnails on the phone; a small model in the app turns each face into numbers (a face embedding) so the same person's photos can be grouped. " +
+        "This is biometric data: it is encrypted with a key kept in the phone's Keystore, never sent anywhere and never used to name anyone. Turning Faces off or Clear scan data deletes it all.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
     "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",
     "Google Drive backup" to "Off until you sign in with Google. Google asks you to allow access only to files this app creates in your Drive; the app can't see anything else there. " +
@@ -393,13 +395,13 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "The app keeps your account email, your choices and a list of uploaded photos on the phone. Category lists are not uploaded.",
     "Storage" to "Everything stays in the app's private storage on your phone; other apps can't read it and it holds no copies of your photos. " +
         "Android backup is off for this app. Data is kept until you clear it or uninstall the app.",
-    "What leaves your phone" to "Never: thumbnails, fingerprints, labels, text, categories or searches. Photos and their file names only with Drive backup, only to your own Drive. " +
+    "What leaves your phone" to "Never: thumbnails, fingerprints, labels, text, face data, categories or searches. Photos and their file names only with Drive backup, only to your own Drive. " +
         "Google AdMob and its consent form may collect device identifiers (such as the advertising ID), IP address and ad interactions to show and measure ads; banners appear only on Albums and Insights. " +
         "Google ML Kit sends diagnostics to Google over HTTPS: device model and OS, app version, a per-installation ID, performance and error data, and input sizes, but not your images or text. " +
         "We use no analytics or crash reporting and receive none of this data.",
     "What we don't do" to "We don't sell or share data, build profiles, or use your photos to train any model. Signing in with Google is only for Drive backup and is optional.",
     "Your controls" to "Photo access: Android Settings → Apps → Gallery Organiser → Permissions. Folders and videos: Settings. " +
-        "Text reading: only on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
+        "Text reading: only on request, with Stop. Faces: off until you turn it on; Faces → ⋮ → Turn off deletes face data. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
         "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
     "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",
     "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, and Drive backup if you turn it on.",

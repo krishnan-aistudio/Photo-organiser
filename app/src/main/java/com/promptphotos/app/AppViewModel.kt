@@ -62,6 +62,8 @@ import com.promptphotos.app.organise.Organizer
 import com.promptphotos.app.organise.Planner
 import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.faces.FaceScheduler
+import com.promptphotos.app.faces.FaceStore
 import com.promptphotos.app.smartcat.SmartCategoryScheduler
 import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.video.VideoScheduler
@@ -132,6 +134,10 @@ sealed interface Route {
     data class SmartCategoryAssign(val uris: Set<String>) : Route
     /** Manage Smart Categories (on/off, your own categories). */
     data object SmartCategoryManage : Route
+    /** Faces: people found in your photos. */
+    data object Faces : Route
+    /** One person's photos. */
+    data class FacePerson(val id: Long) : Route
     // Videos and the unified gallery (v2.3)
     /** Built-in player for [uri]; next/previous move through [playlist]. */
     data class VideoPlayer(val uri: String, val playlist: List<String> = emptyList()) : Route
@@ -659,7 +665,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Privacy control: forgets labels, text, automatic categories and document details. Keeps copy fingerprints and your own edits. */
     fun clearDerived() {
         stopScan()
-        viewModelScope.launch(Dispatchers.IO) { lib.clearDerived(); clearSmartCategories(); refreshDevice() }
+        viewModelScope.launch(Dispatchers.IO) {
+            lib.clearDerived(); clearSmartCategories()
+            // Face data goes too, and Faces is turned off until the user turns it on again.
+            FaceScheduler.stop(getApplication())
+            FaceStore.get(getApplication()).apply { enabled = false; deleteAll() }
+            refreshDevice()
+        }
     }
 
     /** Sorts every photo into categories again with the current rules, then scans. */

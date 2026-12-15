@@ -289,6 +289,8 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
                 )
             }
             if (photosOpen) {
+                // Faces: people found in the photos (on this phone, after the user turns it on).
+                item(key = "faces") { FacesTile(vm) }
                 items(shown, key = { it.key }) { c ->
                     CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
                 }
@@ -345,7 +347,7 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     "Sorted on your phone from on-device labels, the text in each image and the file's own details. Nothing is uploaded. " +
-                        "Faces are not recognised, so leaders and celebrities are found only from text. " +
+                        "Faces groups people only after you turn it on, and never names anyone for you; leaders and celebrities are found only from text. " +
                         "\"AI Generated\" uses the file's provenance data (C2PA, IPTC, generator settings), never how an image looks. " +
                         "Guesses below ${(SmartClassifier.SHOW_AT * 100).toInt()}% confidence are not shown. You can correct any image.",
                     fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),

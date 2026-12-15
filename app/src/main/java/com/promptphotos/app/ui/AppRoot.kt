@@ -78,6 +78,8 @@ import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
 import com.promptphotos.app.ui.screens.AlbumsScreen
+import com.promptphotos.app.ui.screens.FacesScreen
+import com.promptphotos.app.ui.screens.PersonScreen
 import com.promptphotos.app.ui.components.FullscreenPhoto
 import com.promptphotos.app.ui.screens.SettingsPageScreen
 import com.promptphotos.app.ui.screens.BackupPickerScreen
@@ -220,6 +222,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.SmartCategoryDetail -> SmartCategoryDetailScreen(vm, r.key)
         is Route.SmartCategoryAssign -> SmartCategoryAssignScreen(vm, r.uris)
         Route.SmartCategoryManage -> SmartCategoryManageScreen(vm)
+        Route.Faces -> FacesScreen(vm)
+        is Route.FacePerson -> PersonScreen(vm, r.id)
         is Route.VideoPlayer -> VideoPlayerScreen(vm, r.uri, r.playlist)
         Route.VideoReview -> VideoReviewScreen(vm)
         is Route.VideoReviewList -> VideoReviewListScreen(vm, r.kind)

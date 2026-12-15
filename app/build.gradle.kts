@@ -147,6 +147,9 @@ dependencies {
     // On-device photo understanding (free, offline)
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Faces: ML Kit finds faces (bundled model, offline); LiteRT runs the face-embedding model in assets/faces.
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.ai.edge.litert:litert:1.4.0")
     // Camera / software / XMP tags for the Smart Categories provenance check
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Built-in video player
