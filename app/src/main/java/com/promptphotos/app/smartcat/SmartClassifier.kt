@@ -315,10 +315,10 @@ object SmartClassifier {
             t(0.9f, "unique identification authority", "re:\\b\\d{4} \\d{4} \\d{4}\\b"),
         "$PERSONAL.pan" to t(0.9f, "income tax department", "permanent account number", "re:\\b[a-z]{5}\\d{4}[a-z]\\b"),
         "$PERSONAL.driving_licence" to t(0.9f, "driving licence", "driving license", "licence to drive", "transport department"),
-        "$PERSONAL.passport" to t(0.6f, "passport") + t(0.9f, "re:\\bp ind[a-z]{2,}", "republic of india passport"),
-        "$PERSONAL.voter_id" to t(0.6f, "elector", "epic") + t(0.9f, "election commission of india", "elector photo identity card"),
-        "$PERSONAL.id_cards" to t(0.6f, "employee id", "student id", "college id") + t(0.8f, "identity card", "id card"),
-        "$PERSONAL.certificates" to t(0.6f, "certificate", "marksheet", "diploma", "degree") +
+        "$PERSONAL.passport" to t(0.5f, "passport") + t(0.9f, "re:\\bp ind[a-z]{2,}", "republic of india passport"),
+        "$PERSONAL.voter_id" to t(0.5f, "elector", "epic") + t(0.9f, "election commission of india", "elector photo identity card"),
+        "$PERSONAL.id_cards" to t(0.5f, "employee id", "student id", "college id") + t(0.8f, "identity card", "id card"),
+        "$PERSONAL.certificates" to t(0.5f, "certificate", "marksheet", "diploma", "degree") +
             t(0.9f, "this is to certify", "certify that", "mark sheet", "birth certificate", "certificate of"),
 
         // ---- Social
@@ -475,14 +475,13 @@ object SmartClassifier {
         }
 
         // 4. qualifiers that need two kinds of evidence
-        // A subcategory of ID & personal documents implies the top category; certificates count too.
-        listOf("aadhaar", "pan", "driving_licence", "passport", "voter_id", "id_cards", "certificates").forEach { k ->
-            val v = ev["$PERSONAL.$k"]
-            if (v >= SHOW_AT && ev[PERSONAL] < v) ev.add(PERSONAL, v)
-        }
+        // Certificates are personal documents too.
         if (ev["$DOCUMENTS.certificates"] >= SHOW_AT) ev.add("$PERSONAL.certificates", ev["$DOCUMENTS.certificates"])
-        // Sub-types need the top category: a stray "passport" in a travel ad isn't an ID.
-        if (ev[PERSONAL] < SHOW_AT) listOf("aadhaar", "pan", "driving_licence", "passport", "voter_id", "id_cards").forEach { ev.scores.remove("$PERSONAL.$it") }
+        // A weak sub-type word alone (a stray "passport" in a travel ad) isn't an ID; strong phrases stay
+        // and lift the top category in step 8.
+        if (ev[PERSONAL] < SHOW_AT) listOf("aadhaar", "pan", "driving_licence", "passport", "voter_id", "id_cards", "certificates").forEach {
+            if (ev["$PERSONAL.$it"] < LIKELY) ev.scores.remove("$PERSONAL.$it")
+        }
         if (ev[POLITICS] >= SHOW_AT && ev[NEWS] >= 0.45f) ev.add("$POLITICS.news", minOf(ev[POLITICS], ev[NEWS] + 0.2f))
         if (ev[POLITICS] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$POLITICS.ads", minOf(ev[POLITICS], ev[ADS] + 0.15f))
         if (ev[POLITICS] >= SHOW_AT && !isShot && (text.contains('“') || text.contains('”') || text.contains('"'))) ev.add("$POLITICS.quotes", ev[POLITICS] * 0.8f)
