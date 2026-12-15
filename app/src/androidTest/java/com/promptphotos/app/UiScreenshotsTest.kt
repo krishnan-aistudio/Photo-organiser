@@ -162,6 +162,8 @@ class UiScreenshotsTest {
             // The floating bar and Settings stay on the albums list and inside an album.
             rule.onNodeWithTag("bottomBar").assertExists()
             rule.onNodeWithTag("settingsButton").assertExists()
+            // Each album tile has its own Share button.
+            assertTrue("share button on album tiles", rule.onAllNodes(SemanticsMatcher("an album share button") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("share_album_") == true }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
             rule.onAllNodes(SemanticsMatcher("an album tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("album_") == true })[0].performClick()
             rule.onNodeWithTag("bottomBar").assertExists()
             rule.onNodeWithTag("settingsButton").assertExists()
@@ -261,6 +263,7 @@ class UiScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("smartGrid").fetchSemanticsNodes().isNotEmpty() }
             shot("14_smart_categories")
             rule.onNodeWithTag("smartGrid").performScrollToNode(hasTestTag("cat_documents"))
+            rule.onNodeWithTag("share_cat_documents", useUnmergedTree = true).assertExists()
             rule.onNodeWithTag("cat_documents").performClick()
             shot("15_smart_category_documents")
             rule.onNodeWithTag("shareAll").assertExists()

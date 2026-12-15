@@ -361,11 +361,30 @@ const val SHARE_LIMIT = 500
 fun ShareAllButton(items: List<Photo>) {
     val ctx = LocalContext.current
     IconButton(
-        onClick = {
-            if (items.size > SHARE_LIMIT) Toast.makeText(ctx, "Sharing the first $SHARE_LIMIT", Toast.LENGTH_SHORT).show()
-            shareMedia(ctx, items.take(SHARE_LIMIT).map { it.media.uri })
-        },
+        onClick = { shareAll(ctx, items) },
         enabled = items.isNotEmpty(),
         modifier = Modifier.testTag("shareAll"),
     ) { Icon(Icons.Filled.Share, contentDescription = "Share all") }
+}
+
+/** Shares every photo and video in [items], at most [SHARE_LIMIT]. */
+fun shareAll(ctx: Context, items: List<Photo>) {
+    if (items.isEmpty()) return
+    if (items.size > SHARE_LIMIT) Toast.makeText(ctx, "Sharing the first $SHARE_LIMIT", Toast.LENGTH_SHORT).show()
+    shareMedia(ctx, items.take(SHARE_LIMIT).map { it.media.uri })
+}
+
+/** Small round Share button drawn on an album or category cover, so sharing works straight from the list. */
+@Composable
+fun TileShareButton(name: String, items: List<Photo>, tag: String, modifier: Modifier = Modifier) {
+    if (items.isEmpty()) return
+    val ctx = LocalContext.current
+    Box(
+        modifier.padding(6.dp).size(32.dp).clip(CircleShape)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .clickable(onClickLabel = "Share") { shareAll(ctx, items) }
+            .semantics { contentDescription = "Share $name" }
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Share, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp)) }
 }
