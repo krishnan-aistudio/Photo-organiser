@@ -136,6 +136,7 @@ import com.promptphotos.app.smartcat.SmartTag
 import com.promptphotos.app.smartcat.ProvenanceStatus
 import com.promptphotos.app.smartcat.Source
 import com.promptphotos.app.ui.components.ShareAllButton
+import com.promptphotos.app.ui.components.TileShareButton
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
@@ -444,6 +445,7 @@ internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim:
                         contentAlignment = Alignment.Center,
                     ) { Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(14.dp)) }
                 }
+                g?.items?.let { TileShareButton(c.name, it, "share_cat_${c.key}", Modifier.align(Alignment.BottomEnd)) }
                 if (recent > 0) {
                     Text(
                         "New", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,

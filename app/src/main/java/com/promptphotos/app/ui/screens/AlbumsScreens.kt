@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.ShareAllButton
+import com.promptphotos.app.ui.components.TileShareButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.MoreVert
 import com.promptphotos.app.ui.components.SettingsAction
@@ -169,7 +170,7 @@ fun AlbumsScreen(vm: AppViewModel) {
                 Text(if (vm.loading) "Reading your library…" else "No photos or videos in the chosen folders.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(if (allFolders) folders else folders.take(cols * 2), key = { "dev_" + it.key }) { f ->
-                CompactAlbumTile(f.name, countLabel(f.photos, f.videos), f.items.firstOrNull(), "album_${f.key}") {
+                CompactAlbumTile(f.name, countLabel(f.photos, f.videos), f.items.firstOrNull(), "album_${f.key}", share = f.items) {
                     vm.push(Route.AlbumDetail(AlbumRef.Folder(f.key)))
                 }
             }
@@ -188,7 +189,7 @@ fun AlbumsScreen(vm: AppViewModel) {
             items(vm.albums, key = { "user_" + it.id }) { al ->
                 val members = vm.albumLinks[al.id].orEmpty().mapNotNull { byUri[it] }
                 val v = members.count { it.media.isVideo }
-                CompactAlbumTile(al.name, countLabel(members.size - v, v), members.maxByOrNull { it.media.dateTaken }, "user_${al.id}") {
+                CompactAlbumTile(al.name, countLabel(members.size - v, v), members.maxByOrNull { it.media.dateTaken }, "user_${al.id}", share = members) {
                     vm.push(Route.AlbumDetail(AlbumRef.User(al.id)))
                 }
             }
@@ -226,7 +227,7 @@ private fun LazyGridScope.smartGroup(vm: AppViewModel, title: String, group: Alb
     items(albums, key = { "smart_" + it.key }) { sa ->
         val list = vm.smartItems(sa.key)
         val v = list.count { it.media.isVideo }
-        CompactAlbumTile(sa.name, countLabel(list.size - v, v), list.firstOrNull(), "smart_${sa.key}") {
+        CompactAlbumTile(sa.name, countLabel(list.size - v, v), list.firstOrNull(), "smart_${sa.key}", share = list) {
             vm.push(Route.AlbumDetail(AlbumRef.Smart(sa.key)))
         }
     }
@@ -251,7 +252,7 @@ private fun AlbumLink(icon: androidx.compose.ui.graphics.vector.ImageVector, tin
 
 /** Compact album tile: square cover (or icon), name and photo/video counts. */
 @Composable
-fun CompactAlbumTile(name: String, detail: String, cover: Photo?, tag: String, onClick: () -> Unit) {
+fun CompactAlbumTile(name: String, detail: String, cover: Photo?, tag: String, share: List<Photo> = emptyList(), onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -261,6 +262,7 @@ fun CompactAlbumTile(name: String, detail: String, cover: Photo?, tag: String, o
             Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                 if (cover != null) Thumb(cover, Modifier.fillMaxSize(), px = 240)
                 else Icon(Icons.Filled.PhotoLibrary, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(28.dp))
+                TileShareButton(name, share, "share_$tag", Modifier.align(Alignment.BottomEnd))
             }
             Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                 Text(name, fontWeight = FontWeight.Medium, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
