@@ -11,6 +11,7 @@ package com.promptphotos.app.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -279,6 +280,7 @@ private fun DetailsHeader(expanded: Boolean, onToggle: () -> Unit) {
  * The photo on a black screen. Pinch or double-tap to zoom, drag to move when zoomed.
  * Leave with the close button, the back gesture, or a swipe down.
  */
+@OptIn(ExperimentalFoundationApi::class) // transformable(canPan = …)
 @Composable
 private fun FullscreenPhoto(uri: Uri, name: String, onClose: () -> Unit) {
     val ctx = LocalContext.current
