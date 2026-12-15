@@ -305,7 +305,7 @@ object SmartClassifier {
             t(0.9f, "this is to certify", "certificate of", "certify that"),
         "$DOCUMENTS.tickets" to t(0.55f, "pnr", "e ticket", "eticket", "seat", "coach") + t(S, "boarding pass", "e-ticket"),
 
-        // ---- ID & personal documents (matched only; ID numbers are never stored)
+        // ---- ID & personal documents (matched only; text with ID numbers is encrypted, see security/IdText)
         PERSONAL to t(W, "aadhaar", "aadhar", "uidai", "passport", "licence", "license", "elector", "dob", "ആധാർ") +
             t(S, "government of india", "income tax department", "permanent account number", "driving licence", "driving license",
                 "unique identification authority", "election commission", "identity card", "id card", "republic of india",

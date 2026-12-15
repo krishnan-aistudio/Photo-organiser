@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   Build configuration of the app module: plugins, ad ids, Android settings (SDK levels, version,
-  signing, release shrinking, per-CPU APKs), Room schema export, and all library dependencies.
+  release signing from secrets, release shrinking, per-CPU APKs), Room schema export, and all library dependencies.
 */
 
 import java.util.Properties
@@ -43,25 +43,28 @@ android {
         manifestPlaceholders["admobAppId"] = admobAppId
     }
 
-    // A fixed key, kept in the repo, so every new build installs over the old one.
-    // Signing key for every build (kept in the repo so updates install over each other).
+    // Release signing key. It is never committed: it comes from GitHub Actions secrets (environment
+    // variables, see docs/RELEASE_SIGNING.md) or from keystore.properties in the project root on
+    // your own computer. Its SHA-1 is what Google Sign-in / Drive backup recognises.
+    // Debug builds use Android's own per-computer debug key.
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
-        }
-        // Your own release key, read from keystore.properties in the project root when it exists
-        // (never committed). Its SHA-1 is what Google Sign-in / Drive backup recognises.
         val keyProps = rootProject.file("keystore.properties")
-        if (keyProps.exists()) {
-            val props = Properties().apply { keyProps.inputStream().use { load(it) } }
-            create("release") {
-                storeFile = file(props.getProperty("storeFile"))
-                storePassword = props.getProperty("storePassword")
-                keyAlias = props.getProperty("keyAlias")
-                keyPassword = props.getProperty("keyPassword")
+        val env = System.getenv()
+        when {
+            !env["RELEASE_KEYSTORE_FILE"].isNullOrEmpty() -> create("release") {
+                storeFile = file(env.getValue("RELEASE_KEYSTORE_FILE"))
+                storePassword = env["RELEASE_STORE_PASSWORD"]
+                keyAlias = env["RELEASE_KEY_ALIAS"]
+                keyPassword = env["RELEASE_KEY_PASSWORD"]
+            }
+            keyProps.exists() -> {
+                val props = Properties().apply { keyProps.inputStream().use { load(it) } }
+                create("release") {
+                    storeFile = file(props.getProperty("storeFile"))
+                    storePassword = props.getProperty("storePassword")
+                    keyAlias = props.getProperty("keyAlias")
+                    keyPassword = props.getProperty("keyPassword")
+                }
             }
         }
     }
@@ -72,7 +75,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Without a release key the APK is left unsigned (it can't be installed), never signed
+            // with a key other people could also have.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     // One APK per phone chip type keeps the download small; the universal APK works on any phone.
@@ -154,6 +159,10 @@ dependencies {
 
     // Sign in with Google and Drive access for the optional Google Drive backup
     implementation("com.google.android.gms:play-services-auth:22.0.0")
+
+    // Fingerprint / face / screen-lock prompt before ID numbers are shown (needs a FragmentActivity).
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     // Coroutines, including await() for Google Play Services tasks.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")

@@ -42,6 +42,27 @@ jobs:
       - name: Compile instrumented tests
         run: gradle assembleDebugAndroidTest --stacktrace
 
+      # The private release key, from the repository's Actions secrets (docs/RELEASE_SIGNING.md).
+      # Without it the release APKs are built unsigned and nothing is published.
+      - name: Release key
+        env:
+          KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::No release key secrets: release APKs are unsigned and won't be published. See docs/RELEASE_SIGNING.md."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/release.jks"
+            echo "RELEASE_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       # Release APKs (arm64, armv7 and universal).
       - name: Build release APKs
         run: gradle assembleRelease --stacktrace
@@ -78,8 +99,9 @@ jobs:
           path: app/build/reports/tests/
           if-no-files-found: ignore
 
-      # Give the APKs friendly names.
+      # Give the APKs friendly names (only signed APKs are kept and published).
       - name: Rename APKs
+        if: env.RELEASE_KEYSTORE_FILE != ''
         run: |
           ls -la app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk GalleryOrganiser.apk
@@ -87,6 +109,7 @@ jobs:
 
       # APKs as a downloadable artifact.
       - uses: actions/upload-artifact@v4
+        if: env.RELEASE_KEYSTORE_FILE != ''
         with:
           name: GalleryOrganiser-apk
           path: GalleryOrganiser*.apk
@@ -94,7 +117,7 @@ jobs:
       # Only builds from main go to the Releases page you download from on your phone.
       # Only builds from main replace the "latest" release.
       - name: Publish to Releases
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.RELEASE_KEYSTORE_FILE != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -103,3 +126,8 @@ jobs:
             --target "${GITHUB_SHA}" \
             --title "Gallery Organiser (latest build)" \
             --notes "Download GalleryOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use GalleryOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
+
+      # Remove the decoded key from the runner.
+      - name: Remove release key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

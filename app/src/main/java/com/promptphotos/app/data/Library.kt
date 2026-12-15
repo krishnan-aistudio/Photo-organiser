@@ -7,6 +7,8 @@
 
 package com.promptphotos.app.data
 
+import com.promptphotos.app.security.IdText
+import com.promptphotos.app.security.TextVault
 import android.content.Context
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.DocInfoEntity
@@ -80,15 +82,19 @@ class Library private constructor(ctx: Context) {
                     all = imported
                 }
             }
-            // Fill the in-memory maps.
-            all.forEach { e ->
+            // Fill the in-memory maps. Text with ID numbers is stored encrypted and opened here.
+            all.forEach { raw ->
+                val e = opened(raw)
                 rows[e.uri] = e
                 toInfo(e)?.let { infos[e.uri] = it }
+                // Written before encryption existed: seal it on the save below.
+                if (!TextVault.isSealed(raw.ocrText) && IdText.isSensitive(raw.ocrText)) dirty += e.uri
             }
             db.categories().all().groupBy { it.mediaUri }.forEach { (uri, list) -> cats[uri] = list.mapNotNull(::toHit) }
             db.docs().all().forEach { docs[it.mediaUri] = toDoc(it) }
             loaded = true
         }
+        if (dirty.isNotEmpty()) save()
         bump()
     }
 
@@ -254,7 +260,7 @@ class Library private constructor(ctx: Context) {
         if (keys.isEmpty() && smartKeys.isEmpty()) return
         dirty.removeAll(keys.toSet())
         dirtySmart.removeAll(smartKeys.toSet())
-        val list = keys.mapNotNull { rows[it] }
+        val list = keys.mapNotNull { rows[it] }.map(::sealed)
         val now = System.currentTimeMillis()
         db.runInTransaction {
             list.chunked(500).forEach { db.media().upsert(it) }
@@ -353,6 +359,21 @@ class Library private constructor(ctx: Context) {
         ) ?: meta
     }
 
+    /**
+     * The row as written to the database: text holding ID numbers is encrypted with the Keystore
+     * key; if the Keystore fails, only the masked text is kept, never the numbers in plain text.
+     */
+    private fun sealed(e: MediaItemEntity): MediaItemEntity =
+        if (!IdText.isSensitive(e.ocrText)) e
+        else e.copy(ocrText = TextVault.seal(e.ocrText) ?: IdText.mask(e.ocrText))
+
+    /** A database row with its text decrypted. Text that can't be decrypted is dropped, to be read again. */
+    private fun opened(e: MediaItemEntity): MediaItemEntity {
+        if (!TextVault.isSealed(e.ocrText)) return e
+        val plain = TextVault.open(e.ocrText)
+        return if (plain != null) e.copy(ocrText = plain) else e.copy(ocrText = "", deepTextAt = 0L)
+    }
+
     /** Database row -> IndexInfo (null if never analysed). */
     private fun toInfo(e: MediaItemEntity): IndexInfo? =
         if (e.indexedAt == 0L) null
@@ -381,7 +402,7 @@ class Library private constructor(ctx: Context) {
         /** DocInfo -> database row. */
         fun toEntity(uri: String, d: DocInfo) = DocInfoEntity(
             mediaUri = uri, docType = d.type?.key, screenshotType = d.screenshotType?.key, merchant = d.merchant, docDate = d.date,
-            amount = d.amount, currency = d.currency, reference = d.reference, userEdited = d.userEdited, updatedAt = System.currentTimeMillis(),
+            amount = d.amount, currency = d.currency, reference = d.reference?.let(IdText::mask), userEdited = d.userEdited, updatedAt = System.currentTimeMillis(),
         )
     }
 }

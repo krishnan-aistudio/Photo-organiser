@@ -1,6 +1,6 @@
 # Privacy Policy – Gallery Organiser
 
-*Last updated: 14 December 2026. This is a draft written from what the app's code does. Have it
+*Last updated: 15 December 2026. This is a draft written from what the app's code does. Have it
 reviewed by a legal adviser before you publish it. The contact address below is a placeholder (the
 project's issue tracker); replace it with a real support email before release. Keep it in step with
 the in-app copy in `ui/screens/SettingsScreens.kt`.*
@@ -43,7 +43,7 @@ your Google account's email address.
 |---|---|---|
 | **Scan** (you start it, or automatic if you turn that on) | Image labels from Google ML Kit (offline model); a 64-bit look-alike fingerprint; sharpness and brightness estimates; categories worked out from these | Labels, fingerprint, estimates, categories |
 | **Copy check** (part of the scan) | For files that share their exact size with another file, a SHA-256 checksum of the contents, to confirm identical copies | The checksum |
-| **Read text (OCR)**, only when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). No numbers are read from identity documents |
+| **Read text (OCR)**, only when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone, left out of search, and shown in full only after fingerprint, face or screen lock |
 | **Smart Categories** | Reads each image's own metadata blocks, not its pixels: EXIF camera and software tags, XMP, C2PA Content Credentials, PNG text. Works out categories, the script of the text, and whether the file says it was made or edited with AI | Categories, content type, origin label |
 | **Videos** | Length, resolution, bitrate, frame rate, sound, encoder and metadata blocks; a fingerprint from three tiny (64 px) frames to suggest possible duplicates | These details; where you stopped watching |
 | **Search** | Matches your words against the data above | Your last 10 searches |
