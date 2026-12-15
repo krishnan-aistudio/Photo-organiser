@@ -227,6 +227,8 @@ class UiScreenshotsTest {
             shot("15_smart_category_documents")
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            // Smart Categories sit inside the Details section, which starts closed.
+            rule.onNodeWithTag("detailsToggle").performScrollTo().performClick()
             rule.onNodeWithTag("smartSection").performScrollTo()
             shot("16_photo_smart_section")
             rule.onNodeWithTag("editSmart").performClick()
