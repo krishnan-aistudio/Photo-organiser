@@ -284,6 +284,33 @@ class SmartCategoriesTest {
         assertTrue(shownCount > 10_000)
         assertTrue("took $ms ms", ms < 60_000)
     }
+
+    // ------------------------------------------------------------------ ID & personal documents
+
+    // Test: A PAN card's text puts it in ID & Personal Documents and PAN.
+    @Test fun panCardTextIsAPersonalDocument() {
+        val r = shown(SmartClassifier.classify(photo("INCOME TAX DEPARTMENT GOVT. OF INDIA\nPermanent Account Number Card\nABCDE1234F\nDate of Birth 01/01/1990")))
+        assertTrue(SmartCatalog.PERSONAL in r)
+        assertTrue("${SmartCatalog.PERSONAL}.pan" in r)
+    }
+
+    // Test: Aadhaar and driving licence texts get their own subcategories.
+    @Test fun aadhaarAndDrivingLicenceAreFound() {
+        val a = shown(SmartClassifier.classify(photo("Government of India\nUnique Identification Authority of India\n1234 5678 9012\nDOB: 01/01/1990")))
+        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in a)
+        val d = shown(SmartClassifier.classify(photo("Union of India Driving Licence\nTransport Department Kerala\nDate of Birth 01-01-1990")))
+        assertTrue("${SmartCatalog.PERSONAL}.driving_licence" in d)
+    }
+
+    // Test: A certificate is a personal document; a travel ad saying "passport" is not.
+    @Test fun certificatesCountButAStrayWordDoesNot() {
+        val c = shown(SmartClassifier.classify(photo("This is to certify that Anu has completed the course. Certificate of completion")))
+        assertTrue(SmartCatalog.PERSONAL in c)
+        assertTrue("${SmartCatalog.PERSONAL}.certificates" in c)
+        val ad = shown(SmartClassifier.classify(photo("Tour package Dubai 4 nights. Bring your passport. Book now")))
+        assertTrue(SmartCatalog.PERSONAL !in ad)
+        assertTrue("${SmartCatalog.PERSONAL}.passport" !in ad)
+    }
 }
 
 /** Tests for OriginAnalyser: AI is only ever decided from metadata, never from looks. */
@@ -358,32 +385,5 @@ class OriginAnalyserTest {
         assertNull(OriginAnalyser.generatorIn("Mis imagenes"))
         assertNull(OriginAnalyser.generatorIn("fluxus art"))
         assertEquals("imagen", OriginAnalyser.generatorIn("Google Imagen 3"))
-    }
-
-    // ------------------------------------------------------------------ ID & personal documents
-
-    // Test: A PAN card's text puts it in ID & Personal Documents and PAN.
-    @Test fun panCardTextIsAPersonalDocument() {
-        val r = shown(SmartClassifier.classify(photo("INCOME TAX DEPARTMENT GOVT. OF INDIA\nPermanent Account Number Card\nABCDE1234F\nDate of Birth 01/01/1990")))
-        assertTrue(SmartCatalog.PERSONAL in r)
-        assertTrue("${SmartCatalog.PERSONAL}.pan" in r)
-    }
-
-    // Test: Aadhaar and driving licence texts get their own subcategories.
-    @Test fun aadhaarAndDrivingLicenceAreFound() {
-        val a = shown(SmartClassifier.classify(photo("Government of India\nUnique Identification Authority of India\n1234 5678 9012\nDOB: 01/01/1990")))
-        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in a)
-        val d = shown(SmartClassifier.classify(photo("Union of India Driving Licence\nTransport Department Kerala\nDate of Birth 01-01-1990")))
-        assertTrue("${SmartCatalog.PERSONAL}.driving_licence" in d)
-    }
-
-    // Test: A certificate is a personal document; a travel ad saying "passport" is not.
-    @Test fun certificatesCountButAStrayWordDoesNot() {
-        val c = shown(SmartClassifier.classify(photo("This is to certify that Anu has completed the course. Certificate of completion")))
-        assertTrue(SmartCatalog.PERSONAL in c)
-        assertTrue("${SmartCatalog.PERSONAL}.certificates" in c)
-        val ad = shown(SmartClassifier.classify(photo("Tour package Dubai 4 nights. Bring your passport. Book now")))
-        assertTrue(SmartCatalog.PERSONAL !in ad)
-        assertTrue("${SmartCatalog.PERSONAL}.passport" !in ad)
     }
 }
