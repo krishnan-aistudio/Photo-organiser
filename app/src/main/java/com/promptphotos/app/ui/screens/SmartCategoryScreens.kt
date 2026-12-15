@@ -864,7 +864,7 @@ fun SmartCategorySection(vm: AppViewModel, p: Photo) {
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (tops.isEmpty()) {
-            Text("Unclassified: no category fits with enough confidence.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Unclassified", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(
                 "Primary: ${tops.first().name}" + if (tops.size > 1) " · Also: " + tops.drop(1).joinToString(", ") { it.name } else "",

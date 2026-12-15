@@ -179,6 +179,18 @@ class UiScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             shot("08_photo_receipt")
+            // Details start hidden and open on tap.
+            rule.onNodeWithTag("photoDetails").assertDoesNotExist()
+            rule.onNodeWithTag("detailsToggle").performScrollTo().performClick()
+            rule.onNodeWithTag("photoDetails").assertExists()
+            shot("08b_photo_details")
+            // Tapping the photo opens it full screen; the close button leaves.
+            rule.onNodeWithTag("photoPreview").performScrollTo().performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertExists()
+            Thread.sleep(500)
+            deviceShot("08c_photo_fullscreen")
+            rule.onNodeWithTag("fullscreenClose").performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             // The text read from the photo can be selected and copied.
             rule.onNodeWithTag("photoText").performScrollTo()
             shot("09_photo_receipt_text")
