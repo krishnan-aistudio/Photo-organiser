@@ -93,6 +93,9 @@ import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
 
+/** Google Drive backup is hidden from Settings until it is ready to offer. */
+const val SHOW_DRIVE_BACKUP = false
+
 private const val SUPPORT_URL = "https://github.com/krishnan-aistudio/photo-organiser/issues"
 
 // ------------------------------------------------------------------ Settings
@@ -194,7 +197,8 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
         ),
-        listOf(
+        // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
+        if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(
             SettingRow(Icons.Outlined.CloudUpload, "Google Drive backup", "set_backup", "accounts backup sign in google",
                 if (b.account.isEmpty()) "Off" else b.account) { vm.push(Route.SettingsPage(SettingsPages.BACKUP)) },
         ),
