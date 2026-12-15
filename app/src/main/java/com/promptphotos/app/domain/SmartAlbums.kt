@@ -91,7 +91,7 @@ object SmartAlbums {
         },
         SmartAlbum(
             "viewed", "Recently Viewed",
-            "Photos you opened in Photo-Organiser. Views in other gallery apps can't be seen by this app.", false, AlbumGroup.SMART,
+            "Photos you opened in Gallery Organiser. Views in other gallery apps can't be seen by this app.", false, AlbumGroup.SMART,
             naturalOrder = true,
         ) { ps, c ->
             if (c.viewed.isEmpty()) emptyList()

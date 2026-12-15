@@ -204,7 +204,7 @@ fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
 
             // Version.
             SettingsSection("About") {
-                Text("Photo-Organiser – Photo Organiser & Cleaner", fontWeight = FontWeight.SemiBold)
+                Text("Gallery Organiser – Photo & Video Cleaner", fontWeight = FontWeight.SemiBold)
                 Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(TAGLINE, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -283,7 +283,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
     "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",
     "Google Drive backup" to "Off until you sign in with Google. Google asks you to allow access only to files this app creates in your Drive; the app can't see anything else there. " +
-        "The original photos in the categories and albums you choose (with file names, without GPS location) are uploaded over HTTPS straight to a \"Photo Organiser\" folder in your Drive, " +
+        "The original photos in the categories and albums you choose (with file names, without GPS location) are uploaded over HTTPS straight to a \"Gallery Organiser\" folder in your Drive, " +
         "daily and when you tap Back up now, on Wi-Fi only unless you allow mobile data. We never receive your photos or sign-in. " +
         "The app keeps your account email, your choices and a list of uploaded photos on the phone. Category lists are not uploaded.",
     "Storage" to "Everything stays in the app's private storage on your phone; other apps can't read it and it holds no copies of your photos. " +
@@ -293,7 +293,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Google ML Kit sends diagnostics to Google over HTTPS: device model and OS, app version, a per-installation ID, performance and error data, and input sizes, but not your images or text. " +
         "We use no analytics or crash reporting and receive none of this data.",
     "What we don't do" to "We don't sell or share data, build profiles, or use your photos to train any model. Signing in with Google is only for Drive backup and is optional.",
-    "Your controls" to "Photo access: Android Settings → Apps → Photo-Organiser → Permissions. Folders and videos: Settings. " +
+    "Your controls" to "Photo access: Android Settings → Apps → Gallery Organiser → Permissions. Folders and videos: Settings. " +
         "Text reading: only on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
         "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
     "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",

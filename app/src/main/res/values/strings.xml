@@ -3,5 +3,5 @@
   Text resources. Only the app name lives here; screen text is in the Compose code.
 -->
 <resources>
-    <string name="app_name">Photo-Organiser</string>
+    <string name="app_name">Gallery Organiser</string>
 </resources>

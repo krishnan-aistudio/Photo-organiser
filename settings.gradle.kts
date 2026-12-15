@@ -21,6 +21,6 @@ dependencyResolutionManagement {
     }
 }
 // Project name shown in Android Studio.
-rootProject.name = "PromptPhotoOrganiser"
+rootProject.name = "GalleryOrganiser"
 // The app module (folder app/).
 include(":app")

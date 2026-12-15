@@ -2,7 +2,7 @@
 <!--
   Launcher icon foreground (vector), also used as the Android 12+ splash icon.
 -->
-<!-- Two stacked photo frames with a sun and mountains: the Photo-Organiser mark. -->
+<!-- Two stacked photo frames with a sun and mountains: the Gallery Organiser mark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
