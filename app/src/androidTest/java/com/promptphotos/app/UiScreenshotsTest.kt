@@ -159,10 +159,12 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("filterDone").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
             albums(); shot("02_albums")
-            // The floating bar stays on the albums list and inside an album.
+            // The floating bar and Settings stay on the albums list and inside an album.
             rule.onNodeWithTag("bottomBar").assertExists()
+            rule.onNodeWithTag("settingsButton").assertExists()
             rule.onAllNodes(SemanticsMatcher("an album tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("album_") == true })[0].performClick()
             rule.onNodeWithTag("bottomBar").assertExists()
+            rule.onNodeWithTag("settingsButton").assertExists()
             shot("02c_album_floating_bar")
             back()
             back()

@@ -22,6 +22,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
 import com.promptphotos.app.ui.components.FloatingBarSpace
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.MoreVert
+import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
@@ -131,6 +134,8 @@ fun AlbumsScreen(vm: AppViewModel) {
         topBar = {
             BackTopBar("Albums", { vm.pop() }) {
                 IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album") }
+                SettingsAction(vm)
+                Spacer(Modifier.width(8.dp))
             }
         },
     ) { pad ->
@@ -318,6 +323,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
     // null = the album's own order (e.g. most recently viewed first); otherwise the user's choice.
     var sort by remember { mutableStateOf<AlbumSort?>(if (natural) null else AlbumSort.NEWEST) }
     var sortMenu by remember { mutableStateOf(false) }
+    var albumMenu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = "album:" + when (ref) { is AlbumRef.Smart -> "s:${ref.key}"; is AlbumRef.User -> "u:${ref.id}"; is AlbumRef.Folder -> "f:${ref.key}" }
@@ -374,9 +380,17 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                 }
                 if (user != null) {
                     IconButton(onClick = { vm.push(Route.PickPhotos(user.id)) }) { Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "Add photos") }
-                    IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = "Rename") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete album") }
+                    // Rename and delete sit in a menu to leave room for Settings.
+                    Box {
+                        IconButton(onClick = { albumMenu = true }, modifier = Modifier.testTag("albumMenu")) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = albumMenu, onDismissRequest = { albumMenu = false }) {
+                            DropdownMenuItem(text = { Text("Rename") }, leadingIcon = { Icon(Icons.Filled.Edit, null) }, onClick = { albumMenu = false; renaming = true })
+                            DropdownMenuItem(text = { Text("Delete album") }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = { albumMenu = false; confirmDelete = true })
+                        }
+                    }
                 }
+                SettingsAction(vm)
+                Spacer(Modifier.width(8.dp))
             }
         },
     ) { pad ->
