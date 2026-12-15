@@ -37,6 +37,8 @@ class MainActivity : FragmentActivity() {
             override fun onResume(owner: LifecycleOwner) {
                 if (vm.phase != Phase.SPLASH) vm.recheckAccess()
             }
+            // Leaving the app locks ID & Personal Documents again.
+            override fun onStop(owner: LifecycleOwner) { vm.idUnlocked = false }
         })
     }
 }

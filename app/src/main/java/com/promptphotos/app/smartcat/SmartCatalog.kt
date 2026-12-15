@@ -85,7 +85,7 @@ object SmartCatalog {
         top(FOOD, "Food & Recipes", "Food photos, recipes, restaurant menus and food ads.", "Restaurant"),
         top(SPORTS, "Sports", "Cricket, football, sports posters and match information.", "SportsCricket"),
         top(DOCUMENTS, "Documents", "Receipts, invoices, bills, certificates, ID documents, business cards and tickets.", "Description"),
-        top(PERSONAL, "ID & Personal Documents", "Aadhaar, PAN, driving licence, passport, voter ID, other ID cards and certificates. Found best after text is read. ID numbers are encrypted and shown only after unlock.", "Badge"),
+        top(PERSONAL, "ID & Personal Documents", "Aadhaar, PAN, driving licence, passport, voter ID, other ID cards and certificates. Found best after text is read. Locked with fingerprint or pattern.", "Badge"),
         top(SOCIAL, "Social Media", "WhatsApp forwards, Instagram and Facebook posts, social screenshots and status images.", "Forum"),
         top(WALLPAPERS, "Wallpapers", "Phone-shaped images with little or no text: nature, abstract and artistic backgrounds.", "Wallpaper"),
     )

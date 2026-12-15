@@ -47,14 +47,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.runtime.DisposableEffect
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.promptphotos.app.security.IdText
 import com.promptphotos.app.security.IdUnlock
-import com.promptphotos.app.security.SecureWindow
 import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -243,38 +237,14 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 }
             }
             // The text read from the photo: press and hold to select part of it, or copy it all.
-            // ID numbers stay masked until the user unlocks with fingerprint, face or screen lock.
+            // ID & Personal Documents photos only open once unlocked (AppRoot); ID numbers found
+            // elsewhere stay masked unless ID documents are unlocked.
             p.info?.text?.takeIf { it.isNotBlank() }?.let { text ->
                 val sensitive = remember(text) { IdText.isSensitive(text) }
-                var unlocked by remember(p.media.uri) { mutableStateOf(false) }
-                // Lock again when the app goes to the background.
-                val lifecycle = LocalLifecycleOwner.current.lifecycle
-                DisposableEffect(lifecycle) {
-                    val obs = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_STOP) unlocked = false }
-                    lifecycle.addObserver(obs)
-                    onDispose { lifecycle.removeObserver(obs) }
-                }
-                val revealed = sensitive && unlocked
-                if (revealed) SecureWindow()
-                val shown = if (sensitive && !unlocked) IdText.mask(text) else text
+                val shown = if (sensitive && !vm.idUnlocked) IdText.mask(text) else text
                 AppCard(modifier = Modifier.testTag("photoText")) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Text in photo", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        if (sensitive && !unlocked) {
-                            TextButton(
-                                onClick = {
-                                    IdUnlock.unlock(ctx) { ok, msg ->
-                                        if (ok) unlocked = true
-                                        else if (msg != null) Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier.testTag("showIdNumbers"),
-                            ) {
-                                Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Show")
-                            }
-                        }
                         TextButton(
                             onClick = {
                                 IdUnlock.copy(ctx, shown, sensitive)

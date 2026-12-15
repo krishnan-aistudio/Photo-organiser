@@ -37,10 +37,10 @@ object IdUnlock {
      * Shows Android's unlock prompt. [onResult] gets true once the user is verified, or false and
      * a short message when the phone has no screen lock or verification failed.
      */
-    fun unlock(ctx: Context, onResult: (Boolean, String?) -> Unit) {
+    fun unlock(ctx: Context, title: String = "Show ID numbers", onResult: (Boolean, String?) -> Unit) {
         val activity = ctx.findActivity() as? FragmentActivity ?: return onResult(false, "Can't ask for unlock here")
         if (BiometricManager.from(activity).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
-            return onResult(false, "Set a screen lock to see ID numbers")
+            return onResult(false, "Set a screen lock (fingerprint, pattern or PIN) first")
         }
         val prompt = BiometricPrompt(
             activity, ContextCompat.getMainExecutor(activity),
@@ -55,7 +55,7 @@ object IdUnlock {
         )
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Show ID numbers")
+                .setTitle(title)
                 .setAllowedAuthenticators(authenticators)
                 .build(),
         )
