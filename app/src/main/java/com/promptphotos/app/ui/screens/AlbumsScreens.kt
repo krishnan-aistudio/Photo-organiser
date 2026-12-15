@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
 import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.ui.components.ShareAllButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.MoreVert
 import com.promptphotos.app.ui.components.SettingsAction
@@ -375,6 +376,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
                         }
                     }
                 }
+                ShareAllButton(items)
                 IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("albumSelect")) {
                     Icon(Icons.Filled.Checklist, contentDescription = "Select")
                 }

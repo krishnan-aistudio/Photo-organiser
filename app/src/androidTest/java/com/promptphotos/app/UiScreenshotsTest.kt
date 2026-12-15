@@ -165,6 +165,7 @@ class UiScreenshotsTest {
             rule.onAllNodes(SemanticsMatcher("an album tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("album_") == true })[0].performClick()
             rule.onNodeWithTag("bottomBar").assertExists()
             rule.onNodeWithTag("settingsButton").assertExists()
+            rule.onNodeWithTag("shareAll").assertExists()
             shot("02c_album_floating_bar")
             back()
             back()
@@ -249,6 +250,7 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("smartGrid").performScrollToNode(hasTestTag("cat_documents"))
             rule.onNodeWithTag("cat_documents").performClick()
             shot("15_smart_category_documents")
+            rule.onNodeWithTag("shareAll").assertExists()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             // Smart Categories sit inside the Details section, which starts closed.
