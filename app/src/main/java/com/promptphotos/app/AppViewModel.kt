@@ -148,6 +148,8 @@ sealed interface Route {
     data object Albums : Route
     /** Choose categories and albums to back up to Google Drive. */
     data object Backup : Route
+    /** A Settings detail page (see SettingsPages). */
+    data class SettingsPage(val page: String) : Route
 }
 
 /** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */

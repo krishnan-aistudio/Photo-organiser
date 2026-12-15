@@ -226,6 +226,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Search -> SearchTab(vm)
         Route.Albums -> AlbumsScreen(vm)
         Route.Backup -> BackupPickerScreen(vm)
+        is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
     }
         // The floating bar stays on the albums list and inside an album (hidden while selecting).
         val top = vm.stack.last()
