@@ -79,6 +79,7 @@ import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
 import com.promptphotos.app.ui.screens.AlbumsScreen
 import com.promptphotos.app.ui.components.FullscreenPhoto
+import com.promptphotos.app.ui.screens.SettingsPageScreen
 import com.promptphotos.app.ui.screens.BackupPickerScreen
 import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
