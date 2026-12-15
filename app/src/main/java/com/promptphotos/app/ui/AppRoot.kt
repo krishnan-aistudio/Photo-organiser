@@ -78,6 +78,7 @@ import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
 import com.promptphotos.app.ui.screens.AlbumsScreen
+import com.promptphotos.app.ui.screens.SettingsPageScreen
 import com.promptphotos.app.ui.screens.BackupPickerScreen
 import com.promptphotos.app.ui.screens.BlurredScreen
 import com.promptphotos.app.ui.screens.CleanUpTab
@@ -225,6 +226,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Search -> SearchTab(vm)
         Route.Albums -> AlbumsScreen(vm)
         Route.Backup -> BackupPickerScreen(vm)
+        is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
     }
         // Shared by every screen: result messages above the bottom navigation.
         FeedbackSnackbar(

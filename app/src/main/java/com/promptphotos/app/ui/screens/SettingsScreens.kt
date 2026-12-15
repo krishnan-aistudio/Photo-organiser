@@ -17,9 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,18 +29,48 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Autorenew
+import androidx.compose.material.icons.outlined.Campaign
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,7 +82,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,153 +89,231 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
-import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
 
+/** Google Drive backup is hidden from Settings until it is ready to offer. */
+const val SHOW_DRIVE_BACKUP = false
+
 private const val SUPPORT_URL = "https://github.com/krishnan-aistudio/photo-organiser/issues"
 
-/** A titled card grouping settings. */
-@Composable
-private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-    AppCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
-}
+// ------------------------------------------------------------------ Settings
 
-/** A setting with a switch. */
+/** One row of the Settings list. [keywords] make it findable by search. */
+private class SettingRow(
+    val icon: ImageVector,
+    val title: String,
+    val tag: String,
+    val keywords: String = "",
+    val value: String? = null,
+    val checked: Boolean? = null,
+    val onClick: () -> Unit,
+)
+
+/** A rounded white card holding rows, separated by thin dividers that start after the icon. */
 @Composable
-private fun SwitchRow(title: String, sub: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { onChange(!checked) }) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SettingsGroup(rows: List<SettingRow>) {
+    if (rows.isEmpty()) return
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 4.dp)) {
+            rows.forEachIndexed { i, r ->
+                if (i > 0) HorizontalDivider(Modifier.padding(start = 60.dp, end = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                SettingsRowView(r)
+            }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 
-/** A tappable setting row. */
+/** Icon, label, optional value, then a switch or a chevron. */
 @Composable
-private fun LinkRow(title: String, sub: String? = null, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 2.dp)) {
-        Text(title, fontWeight = FontWeight.SemiBold)
-        if (sub != null) Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun SettingsRowView(r: SettingRow) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).clickable(onClick = r.onClick).padding(start = 20.dp, end = 16.dp, top = 10.dp, bottom = 10.dp).testTag(r.tag),
+    ) {
+        Icon(r.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(r.title, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        if (r.value != null) Text(
+            r.value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp),
+        )
+        if (r.checked != null) {
+            Spacer(Modifier.width(8.dp))
+            Switch(checked = r.checked, onCheckedChange = { r.onClick() })
+        } else {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 4.dp))
+        }
     }
 }
 
-/** All settings; shown as a tab or as a full screen ([asTab]). */
+/** A pick-one dialog (theme, large-file size). */
 @Composable
-fun SettingsScreen(vm: AppViewModel, asTab: Boolean = false) {
-    val ctx = LocalContext.current
-
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        // Title bar.
-        topBar = {
-            if (asTab) TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            ) else BackTopBar("Settings", { vm.pop() })
-        },
-    ) { pad ->
-        Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            // Light / dark / follow the phone.
-            SettingsSection("Theme") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1 to "Light", 2 to "Dark", 0 to "Follow phone").forEach { (v, t) ->
-                        FilterChip(vm.theme == v, { vm.setThemeMode(v) }, { Text(t) })
+private fun ChoiceDialog(title: String, options: List<Pair<Int, String>>, selected: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                options.forEach { (v, label) ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(v); onDismiss() }.padding(vertical = 4.dp),
+                    ) {
+                        RadioButton(selected = v == selected, onClick = { onPick(v); onDismiss() })
+                        Text(label)
                     }
                 }
             }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
+}
 
-            // Auto-organise new photos and the organisation status.
-            SettingsSection("Smart organisation") {
-                SwitchRow(
-                    "Organise new photos automatically",
-                    null,
-                    vm.autoOrganise,
-                ) { vm.updateAutoOrganise(it) }
-                LinkRow("Organisation status", null) { vm.push(Route.Organisation) }
-            }
+private val THEMES = listOf(0 to "Follow phone", 1 to "Light", 2 to "Dark")
+private val LARGE_SIZES = listOf(5, 10, 25, 50, 100).map { it to "$it MB" }
 
-            // Text in pictures (OCR) is read only when the user asks.
-            SettingsSection("Text in photos (OCR)") {
-                if (vm.readingText) {
-                    Text(if (vm.readTotal > 0) "Reading text: ${vm.readDone} of ${vm.readTotal}" else "Reading text…", fontWeight = FontWeight.SemiBold)
-                    OutlinedButton(onClick = { vm.stopReadingText() }, modifier = Modifier.testTag("stopReadText")) { Text("Stop") }
-                } else {
-                    Button(onClick = { vm.readAllText() }, modifier = Modifier.testTag("readAllText")) { Text("Read text in all photos") }
+/** Settings: a search bar, then rows grouped into rounded cards. Details open on their own pages. */
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val ctx = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var picking by remember { mutableStateOf<String?>(null) }
+    var confirmClear by remember { mutableStateOf(false) }
+    val b = vm.backup
+
+    val groups: List<List<SettingRow>> = listOf(
+        listOf(
+            SettingRow(Icons.Outlined.Folder, "Folders", "set_folders", "scan library storage",
+                if (vm.allFolders || vm.selectedFolders.isEmpty()) "Whole phone" else "${vm.selectedFolders.size} chosen") { vm.push(Route.Folders) },
+            SettingRow(Icons.Outlined.VideoLibrary, "Videos", "set_videos", "include scan", checked = vm.includeVideos) { vm.setVideos(!vm.includeVideos) },
+            SettingRow(Icons.AutoMirrored.Outlined.InsertDriveFile, "Large file size", "set_large", "clean up big", "${vm.largeThresholdMb} MB") { picking = "large" },
+        ),
+        listOf(
+            SettingRow(Icons.Outlined.Autorenew, "Auto-scan", "set_autoScan", "daily charging new photos", checked = vm.autoScan) { vm.setAuto(!vm.autoScan) },
+            SettingRow(Icons.Outlined.AutoAwesome, "Auto-organise", "set_autoOrganise", "smart categories new photos", checked = vm.autoOrganise) { vm.updateAutoOrganise(!vm.autoOrganise) },
+            SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
+            SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
+                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+        ),
+        // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
+        if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(
+            SettingRow(Icons.Outlined.CloudUpload, "Google Drive backup", "set_backup", "accounts backup sign in google",
+                if (b.account.isEmpty()) "Off" else b.account) { vm.push(Route.SettingsPage(SettingsPages.BACKUP)) },
+        ),
+        buildList {
+            add(SettingRow(Icons.Outlined.Palette, "Theme", "set_theme", "dark light appearance", THEMES.firstOrNull { it.first == vm.theme }?.second) { picking = "theme" })
+            if (Build.VERSION.SDK_INT >= 30) add(
+                SettingRow(Icons.Outlined.Delete, "Recycle bin", "set_recycleBin", "delete restore trash", checked = vm.useRecycleBin) { vm.setRecycleBin(!vm.useRecycleBin) },
+            )
+        },
+        buildList {
+            add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
+            add(SettingRow(Icons.Outlined.Lock, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
+            if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
+                SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },
+            )
+            add(SettingRow(Icons.Outlined.DeleteSweep, "Clear scan data", "set_clear", "reset privacy") { confirmClear = true })
+        },
+        listOf(
+            SettingRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & feedback", "set_help", "support report problem") {
+                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) } catch (_: Exception) { }
+            },
+            SettingRow(Icons.Outlined.Info, "About", "set_about", "version app", BuildConfig.VERSION_NAME) { vm.push(Route.SettingsPage(SettingsPages.ABOUT)) },
+        ),
+    )
+    val q = query.trim().lowercase()
+    val shown = if (q.isEmpty()) groups else groups.map { g -> g.filter { (it.title + " " + it.keywords).lowercase().contains(q) } }
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar("Settings", { vm.pop() }) },
+    ) { pad ->
+        Column(
+            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Search bar.
+            TextField(
+                value = query, onValueChange = { query = it },
+                placeholder = { Text("Search") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = "Clear") } },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("settingsSearch"),
+            )
+            shown.forEach { SettingsGroup(it) }
+            if (shown.all { it.isEmpty() }) Text("No results", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
+        }
+    }
+
+    when (picking) {
+        "theme" -> ChoiceDialog("Theme", THEMES, vm.theme, { vm.setThemeMode(it) }) { picking = null }
+        "large" -> ChoiceDialog("Large file size", LARGE_SIZES, vm.largeThresholdMb, { vm.setLargeThreshold(it) }) { picking = null }
+    }
+    if (confirmClear) AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear scan data?") },
+        text = { Text("Your photos are not touched.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmClear = false
+                vm.clearIndex()
+                Toast.makeText(ctx, "Scan data cleared", Toast.LENGTH_SHORT).show()
+            }) { Text("Clear") }
+        },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+    )
+}
+
+/** Pages opened from Settings rows. */
+object SettingsPages {
+    const val TEXT = "text"
+    const val BACKUP = "backup"
+    const val ABOUT = "about"
+}
+
+/** A Settings detail page: text reading, Drive backup or About. */
+@Composable
+fun SettingsPageScreen(vm: AppViewModel, page: String) {
+    val title = when (page) {
+        SettingsPages.TEXT -> "Read text in photos"
+        SettingsPages.BACKUP -> "Google Drive backup"
+        else -> "About"
+    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { BackTopBar(title, { vm.pop() }) },
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (page) {
+                        SettingsPages.TEXT -> {
+                            if (vm.readingText) {
+                                Text(if (vm.readTotal > 0) "Reading ${vm.readDone} of ${vm.readTotal}" else "Reading…", fontWeight = FontWeight.SemiBold)
+                                if (vm.readTotal > 0) LinearProgressIndicator(progress = { vm.readDone / vm.readTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
+                                OutlinedButton(onClick = { vm.stopReadingText() }, modifier = Modifier.testTag("stopReadText")) { Text("Stop") }
+                            } else {
+                                Text("Runs on your phone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Button(onClick = { vm.readAllText() }, modifier = Modifier.testTag("readAllText")) { Text("Read text in all photos") }
+                            }
+                        }
+                        SettingsPages.BACKUP -> BackupSettings(vm)
+                        else -> {
+                            Text("Photo-Organiser", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                            Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(TAGLINE, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
-
-            // Copies of chosen categories and albums in the user's own Google Drive.
-            SettingsSection("Google Drive backup") { BackupSettings(vm) }
-
-            // Videos, folders, large-file size, auto-scan, scan now, clear scan data.
-            SettingsSection("Scan preferences") {
-                SwitchRow("Include videos", null, vm.includeVideos) { vm.setVideos(it) }
-                LinkRow(
-                    "Folders",
-                    if (vm.allFolders || vm.selectedFolders.isEmpty()) "Whole phone" else "${vm.selectedFolders.size} chosen",
-                ) { vm.push(Route.Folders) }
-                Text("Large files start at", fontWeight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(5, 10, 25, 50, 100).forEach { mb -> FilterChip(vm.largeThresholdMb == mb, { vm.setLargeThreshold(mb) }, { Text("$mb MB") }) }
-                }
-                HorizontalDivider()
-                SwitchRow(
-                    "Auto-scan",
-                    "Daily, while charging",
-                    vm.autoScan,
-                ) { vm.setAuto(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.startScan(); Toast.makeText(ctx, "Scan started", Toast.LENGTH_SHORT).show() }) { Text("Scan now") }
-                    OutlinedButton(onClick = {
-                        vm.clearIndex()
-                        Toast.makeText(ctx, "Scan data cleared", Toast.LENGTH_LONG).show()
-                    }) { Text("Clear scan data") }
-                }
-            }
-
-            if (Build.VERSION.SDK_INT >= 30) {
-                // Recycle bin choice (Android 11+ only).
-                SettingsSection("Deleting") {
-                    SwitchRow(
-                        "Use the recycle bin",
-                        "Keep deleted items for 30 days",
-                        vm.useRecycleBin,
-                    ) { vm.setRecycleBin(it) }
-                }
-            }
-
-            // Privacy policy, ad choices and photo access.
-            SettingsSection("Privacy") {
-                LinkRow("Clear or redo smart data", null) { vm.push(Route.Organisation) }
-                LinkRow("Privacy policy", null) { vm.push(Route.Privacy) }
-                LinkRow("Photo access", null) { ctx.openAppSettings() }
-                if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) {
-                    LinkRow("Ad privacy choices", null) { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } }
-                }
-            }
-
-            // Help and support.
-            SettingsSection("Help & support") {
-                LinkRow("Report a problem") {
-                    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) } catch (_: Exception) { }
-                }
-            }
-
-            // Version.
-            SettingsSection("About") {
-                Text("Photo-Organiser – Photo Organiser & Cleaner", fontWeight = FontWeight.SemiBold)
-                Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(TAGLINE, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(1.dp))
         }
     }
 }

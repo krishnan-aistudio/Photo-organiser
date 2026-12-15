@@ -170,6 +170,14 @@ class UiScreenshotsTest {
 
             tab(Tabs.CLEANUP); deviceShot("06_clean")
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
+            // Settings search narrows the grouped rows.
+            rule.onNodeWithTag("settingsSearch").performTextInput("dark")
+            rule.onNodeWithTag("set_theme").assertExists()
+            rule.onNodeWithTag("set_folders").assertDoesNotExist()
+            shot("07b_settings_search")
+            rule.onNodeWithTag("settingsSearch").performTextClearance()
+            // Google Drive backup is hidden for now.
+            rule.onNodeWithTag("set_backup").assertDoesNotExist()
             back()
 
             tab(Tabs.PHOTOS)
