@@ -51,6 +51,9 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          # A real phone's app heap; the API 29 image otherwise defaults to 16 MB and ML Kit runs out of memory.
+          ram-size: 2048M
+          heap-size: 512M
           # Keep the app installed after the tests so the UI screenshots can be pulled, then fail if tests failed.
           script: |
             gradle connectedDebugAndroidTest --stacktrace -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch /tmp/tests-failed
