@@ -122,8 +122,6 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
     LaunchedEffect(uriString) { vm.recordView(uriString) }
     val fav = vm.isFavourite(p)
     var showDetails by rememberSaveable(uriString) { mutableStateOf(false) }
-    var fullscreen by rememberSaveable(uriString) { mutableStateOf(false) }
-    if (fullscreen) FullscreenPhoto(uri, p.media.name) { fullscreen = false }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar with the favourite button.
@@ -156,7 +154,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 contentDescription = p.media.name,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(16.dp))
-                    .clickable { if (p.media.isVideo) vm.push(Route.VideoPlayer(p.media.uri)) else fullscreen = true }
+                    .clickable { if (p.media.isVideo) vm.push(Route.VideoPlayer(p.media.uri)) else vm.viewing = p.media.uri }
                     .testTag("photoPreview"),
             )
             if (p.media.isVideo) Button(
@@ -272,57 +270,6 @@ private fun DetailsHeader(expanded: Boolean, onToggle: () -> Unit) {
                 contentDescription = if (expanded) "Hide details" else "Show details",
                 modifier = Modifier.rotate(turn),
             )
-        }
-    }
-}
-
-/**
- * The photo on a black screen. Pinch or double-tap to zoom, drag to move when zoomed.
- * Leave with the close button, the back gesture, or a swipe down.
- */
-@OptIn(ExperimentalFoundationApi::class) // transformable(canPan = …)
-@Composable
-private fun FullscreenPhoto(uri: Uri, name: String, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    var scale by remember { mutableFloatStateOf(1f) }
-    var offset by remember { mutableStateOf(Offset.Zero) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val dismissPx = with(LocalDensity.current) { 120.dp.toPx() }
-    val zoom = rememberTransformableState { z, pan, _ ->
-        scale = (scale * z).coerceIn(1f, 5f)
-        offset = if (scale > 1f) offset + pan else Offset.Zero
-    }
-    val swipe = rememberDraggableState { dragY = (dragY + it).coerceAtLeast(0f) }
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        // Fades as it is swiped down.
-        val fade = (1f - dragY / (dismissPx * 3)).coerceIn(0.3f, 1f)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)).testTag("fullscreenPhoto")) {
-            AsyncImage(
-                model = ImageRequest.Builder(ctx).data(uri).size(4096).build(),
-                contentDescription = "$name, full screen",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
-                    }
-                    .transformable(zoom, canPan = { scale > 1f })
-                    .draggable(
-                        swipe, Orientation.Vertical, enabled = scale == 1f,
-                        onDragStopped = { if (dragY > dismissPx) onClose() else dragY = 0f },
-                    )
-                    .graphicsLayer {
-                        scaleX = scale; scaleY = scale
-                        translationX = offset.x; translationY = offset.y + dragY
-                    },
-            )
-            IconButton(
-                onClick = onClose,
-                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)
-                    .background(Color.Black.copy(alpha = 0.45f), CircleShape).testTag("fullscreenClose"),
-            ) { Icon(Icons.Filled.Close, contentDescription = "Close full screen", tint = Color.White) }
         }
     }
 }

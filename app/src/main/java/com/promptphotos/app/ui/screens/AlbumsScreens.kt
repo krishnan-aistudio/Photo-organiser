@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
+import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
@@ -138,7 +139,7 @@ fun AlbumsScreen(vm: AppViewModel) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
             modifier = Modifier.fillMaxSize().testTag("albumsGrid"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = FloatingBarSpace + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -382,7 +383,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(104.dp),
             modifier = Modifier.fillMaxSize().padding(pad).testTag("albumGrid"),
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = FloatingBarSpace + 12.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

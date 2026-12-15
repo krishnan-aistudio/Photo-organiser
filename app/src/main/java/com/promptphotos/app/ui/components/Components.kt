@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -282,7 +283,8 @@ fun BoxScope.VideoBadge(durationMs: Long) {
 }
 
 /**
- * A photo you can select. Tap toggles selection, long-press opens the preview.
+ * A photo you can select. Tap toggles selection, long-press opens its details, and the round
+ * [onView] button views a photo full screen or plays a video.
  * Selected photos show a blue tick, the suggested keeper a green "Keep" badge.
  */
 @Composable
@@ -293,6 +295,7 @@ fun SelectableThumb(
     badge: String? = null,
     onToggle: () -> Unit,
     onOpen: () -> Unit,
+    onView: (() -> Unit)? = null,
 ) {
     /** Used to build the image request. */
     val ctx = LocalContext.current
@@ -326,6 +329,21 @@ fun SelectableThumb(
                 .background(if (selected) Color.White else Color(0x33000000), CircleShape),
         )
         if (p.media.isVideo) VideoBadge(p.media.durationMs)
+        // View (photo) or play (video) without changing the selection.
+        if (onView != null) {
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(4.dp).size(30.dp)
+                    .background(Color(0x8C000000), CircleShape).clickable(onClick = onView)
+                    .testTag("view_${p.media.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (p.media.isVideo) Icons.Filled.PlayArrow else Icons.Outlined.Visibility,
+                    contentDescription = if (p.media.isVideo) "Play ${p.media.name}" else "View ${p.media.name}",
+                    tint = Color.White, modifier = Modifier.size(18.dp),
+                )
+            }
+        }
     }
 }
 
