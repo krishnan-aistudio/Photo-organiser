@@ -2,4 +2,4 @@ FILE: app/src/main/res/values/strings.xml
 =========================================
 
 PURPOSE
-Android string resources; contains the app name "Photo-Organiser". Screen texts are in Compose code.
+Android string resources; contains the app name "Gallery Organiser". Screen texts are in Compose code.

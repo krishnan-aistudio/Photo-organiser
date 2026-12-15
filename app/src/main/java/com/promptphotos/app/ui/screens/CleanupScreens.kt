@@ -289,6 +289,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
                         badge = if (p === g.keep) "Keep" else null,
                         onToggle = { vm.toggle(p.media.uri) },
                         onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                        onView = { vm.viewOrPlay(p, g.items.map { it.media.uri }) },
                     )
                     Text(formatBytes(p.media.size), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Text(shortDate.format(Date(p.media.dateTaken)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -301,7 +302,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
         if (allSelected) {
             Text("Every item in this group is selected — none would be kept.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
         }
-        Text("Tap to select · hold to preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Tap to select · eye to view", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -332,7 +333,8 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
                         model = ImageRequest.Builder(ctx).data(Uri.parse(p.media.uri)).size(1600).build(),
                         contentDescription = p.media.name,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp)),
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp))
+                            .clickable { vm.viewOrPlay(p) },
                     )
                     if (p === g.keep) Text("Suggested keep · ${g.keepReason}", color = Brand.Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("${p.media.width} × ${p.media.height} · ${formatBytes(p.media.size)}", fontWeight = FontWeight.Bold)
@@ -400,6 +402,7 @@ private fun SelectGrid(
                             p, p.media.uri in vm.selection, Modifier.aspectRatio(1f),
                             onToggle = { vm.toggle(p.media.uri) },
                             onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                            onView = { vm.viewOrPlay(p, items.filter { it.media.isVideo }.map { it.media.uri }) },
                         )
                         Text(
                             formatBytes(p.media.size) + if (p.media.isVideo && p.media.durationMs > 0) " · ${formatDuration(p.media.durationMs)}" else "",

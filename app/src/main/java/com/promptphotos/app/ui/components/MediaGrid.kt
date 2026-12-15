@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import android.widget.Toast
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -297,7 +298,7 @@ fun DeleteMediaDialog(vm: AppViewModel) {
                     fontSize = 14.sp,
                 )
                 Text(
-                    "Only the copy on this phone is affected. Backups in Google Photos or other cloud apps are not deleted by Photo Organiser; manage those in that app.",
+                    "Only the copy on this phone is affected. Backups in Google Photos or other cloud apps are not deleted by Gallery Organiser; manage those in that app.",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text("Android will ask you to confirm.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -350,4 +351,21 @@ fun shareMedia(ctx: Context, uris: Collection<String>) {
     val i = if (list.size == 1) Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, list.first())
     else Intent(Intent.ACTION_SEND_MULTIPLE).setType(type).putParcelableArrayListExtra(Intent.EXTRA_STREAM, list)
     ctx.startActivity(Intent.createChooser(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+}
+
+/** Most items handed to the share sheet at once; larger lists would overflow Android's intent limit. */
+const val SHARE_LIMIT = 500
+
+/** Top-bar button that shares every photo and video in [items] (an album or a category). */
+@Composable
+fun ShareAllButton(items: List<Photo>) {
+    val ctx = LocalContext.current
+    IconButton(
+        onClick = {
+            if (items.size > SHARE_LIMIT) Toast.makeText(ctx, "Sharing the first $SHARE_LIMIT", Toast.LENGTH_SHORT).show()
+            shareMedia(ctx, items.take(SHARE_LIMIT).map { it.media.uri })
+        },
+        enabled = items.isNotEmpty(),
+        modifier = Modifier.testTag("shareAll"),
+    ) { Icon(Icons.Filled.Share, contentDescription = "Share all") }
 }

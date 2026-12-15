@@ -1,14 +1,51 @@
 /*
   FILE OVERVIEW
   Full preview of one photo or video with its details: size, date, folder, quality estimate,
-  categories, Smart Categories, document details, labels and text, and actions (open in gallery,
-  share, add to album, delete).
+  categories, Smart Categories and labels (under a collapsed Details section), text, actions (open in
+  gallery, share, add to album, delete), and a full-screen view with zoom.
 */
 
 @file:OptIn(ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.PhotoAlbum
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Handyman
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -90,6 +127,8 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
     // Remember the view for "Recently Viewed".
     LaunchedEffect(uriString) { vm.recordView(uriString) }
     val fav = vm.isFavourite(p)
+    var showDetails by rememberSaveable(uriString) { mutableStateOf(false) }
+    var showTools by rememberSaveable(uriString) { mutableStateOf(false) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar with the favourite button.
@@ -121,7 +160,9 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 model = ImageRequest.Builder(ctx).data(uri).size(2048).build(),
                 contentDescription = p.media.name,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(16.dp))
+                    .clickable { if (p.media.isVideo) vm.push(Route.VideoPlayer(p.media.uri)) else vm.viewing = p.media.uri }
+                    .testTag("photoPreview"),
             )
             if (p.media.isVideo) Button(
                 onClick = { vm.push(Route.VideoPlayer(p.media.uri)) },
@@ -130,34 +171,70 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                 Text("Play video", modifier = Modifier.padding(start = 8.dp))
             }
-            AppCard {
-                Text(formatBytes(p.media.size) + if (p.media.width > 0) " · ${p.media.width} × ${p.media.height}" else "", fontWeight = FontWeight.Bold)
-                if (p.media.isVideo && p.media.durationMs > 0) Text("Length ${formatDuration(p.media.durationMs)}")
-                Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(p.media.dateTaken)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Folder: ${p.media.folderLabel}/", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                // Pages and screenshots are meant to be bright and flat, so a photo-quality score would mislead.
-                val textual = p.inCategory(Category.DOCUMENTS) || p.inCategory(Category.RECEIPTS) || p.inCategory(Category.SCREENSHOTS)
-                p.quality?.takeUnless { textual }?.let { q ->
-                    Text(
-                        "Quality estimate ${q.score}/100 · ${q.sharpness?.label ?: "sharpness not measured"}" + (q.exposure?.let { " · ${it.label.lowercase()}" } ?: ""),
-                        color = if (q.sharpness == Sharpness.CLEAR && q.exposure != Exposure.DARK && q.exposure != Exposure.BRIGHT) Brand.Green else Brand.Amber,
-                        fontSize = 14.sp,
-                    )
-                } ?: ImageQuality.classify(p.info?.sharpness)?.takeUnless { textual }?.let { s ->
-                    Text("Sharpness (estimate): ${s.label}", color = if (s.label == "Clear") Brand.Green else Brand.Amber, fontSize = 14.sp)
+            // Details start hidden; tap the header to show them.
+            CollapsibleHeader(Icons.Outlined.Info, "Details", "detailsToggle", expanded = showDetails) { showDetails = !showDetails }
+            AnimatedVisibility(visible = showDetails) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("photoDetails")) {
+                    AppCard {
+                        Text(formatBytes(p.media.size) + if (p.media.width > 0) " · ${p.media.width} × ${p.media.height}" else "", fontWeight = FontWeight.Bold)
+                        if (p.media.isVideo && p.media.durationMs > 0) Text("Length ${formatDuration(p.media.durationMs)}")
+                        Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(p.media.dateTaken)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Folder: ${p.media.folderLabel}/", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        // Pages and screenshots are meant to be bright and flat, so a photo-quality score would mislead.
+                        val textual = p.inCategory(Category.DOCUMENTS) || p.inCategory(Category.RECEIPTS) || p.inCategory(Category.SCREENSHOTS)
+                        p.quality?.takeUnless { textual }?.let { q ->
+                            Text(
+                                "Quality estimate ${q.score}/100 · ${q.sharpness?.label ?: "sharpness not measured"}" + (q.exposure?.let { " · ${it.label.lowercase()}" } ?: ""),
+                                color = if (q.sharpness == Sharpness.CLEAR && q.exposure != Exposure.DARK && q.exposure != Exposure.BRIGHT) Brand.Green else Brand.Amber,
+                                fontSize = 14.sp,
+                            )
+                        } ?: ImageQuality.classify(p.info?.sharpness)?.takeUnless { textual }?.let { s ->
+                            Text("Sharpness (estimate): ${s.label}", color = if (s.label == "Clear") Brand.Green else Brand.Amber, fontSize = 14.sp)
+                        }
+                        if (p.media.isFavorite) Text("Favourite in your gallery app", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    CategoriesSection(vm, p)
+                    SmartCategorySection(vm, p)
+                    val labels = p.info?.labels.orEmpty()
+                    if (labels.isNotEmpty()) {
+                        Text("Labels", fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            labels.forEach { (l, c) -> SuggestionChip(onClick = {}, label = { Text("$l ${(c * 100).toInt()}%") }) }
+                        }
+                    } else if (p.info == null) {
+                        Text("Not analysed yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
-                if (p.media.isFavorite) Text("Favourite in your gallery app", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            CategoriesSection(vm, p)
-            SmartCategorySection(vm, p)
-            val labels = p.info?.labels.orEmpty()
-            if (labels.isNotEmpty()) {
-                Text("On-device labels (with confidence)", fontWeight = FontWeight.Bold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    labels.forEach { (l, c) -> SuggestionChip(onClick = {}, label = { Text("$l ${(c * 100).toInt()}%") }) }
+            // Tools start hidden too: read text, open, share, add to album, delete.
+            CollapsibleHeader(Icons.Outlined.Handyman, "Tools", "toolsToggle", expanded = showTools) { showTools = !showTools }
+            AnimatedVisibility(visible = showTools) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().testTag("photoTools")) {
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
+                        if (!p.media.isVideo) {
+                            val read = p.info?.text?.isNotBlank() == true
+                            ToolRow(
+                                Icons.Filled.TextFields,
+                                if (vm.readingText) "Reading text…" else if (read) "Read text again" else "Read text",
+                                "readText", enabled = !vm.readingText,
+                            ) { vm.readText(listOf(p.media.uri)) }
+                        }
+                        ToolRow(Icons.AutoMirrored.Filled.OpenInNew, "Open in Gallery", "openGallery") {
+                            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, p.media.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            try { ctx.startActivity(i) } catch (_: ActivityNotFoundException) {
+                                Toast.makeText(ctx, "No gallery app found", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        ToolRow(Icons.Filled.Share, "Share", "sharePhoto") {
+                            val i = Intent(Intent.ACTION_SEND).setType(p.media.mime).putExtra(Intent.EXTRA_STREAM, uri)
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            ctx.startActivity(Intent.createChooser(i, "Share"))
+                        }
+                        ToolRow(Icons.Filled.PhotoAlbum, "Add to album", "addToAlbum") { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }
+                        ToolRow(Icons.Outlined.Delete, "Delete", "deleteTool", danger = true) { vm.askDelete(listOf(p.media.uri)) }
+                    }
                 }
-            } else if (p.info == null) {
-                Text("Not analysed yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             // The text read from the photo: press and hold to select part of it, or copy it all.
             p.info?.text?.takeIf { it.isNotBlank() }?.let { text ->
@@ -180,35 +257,43 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                     SelectionContainer { Text(text, fontSize = 14.sp) }
                 }
             }
-            // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
-            if (!p.media.isVideo) {
-                val read = p.info?.text?.isNotBlank() == true
-                OutlinedButton(
-                    onClick = { vm.readText(listOf(p.media.uri)) },
-                    enabled = !vm.readingText,
-                    modifier = Modifier.testTag("readText"),
-                ) {
-                    Icon(Icons.Filled.TextFields, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (vm.readingText) "Reading text…" else if (read) "Read text again" else "Read text in this photo")
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, p.media.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    try { ctx.startActivity(i) } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(ctx, "No gallery app found", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("Open in Gallery") }
-                OutlinedButton(onClick = {
-                    val i = Intent(Intent.ACTION_SEND).setType(p.media.mime).putExtra(Intent.EXTRA_STREAM, uri)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    ctx.startActivity(Intent.createChooser(i, "Share"))
-                }) { Text("Share") }
-                OutlinedButton(onClick = { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }) { Text("Add to album") }
-                OutlinedButton(onClick = { vm.askDelete(listOf(p.media.uri)) }) { Text("Delete…", color = MaterialTheme.colorScheme.error) }
-            }
             vm.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         }
+    }
+}
+
+/** A tappable section header (Details, Tools) with an arrow that turns when it opens. */
+@Composable
+private fun CollapsibleHeader(icon: ImageVector, title: String, tag: String, expanded: Boolean, onToggle: () -> Unit) {
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "${tag}Arrow")
+    Surface(
+        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onToggle).testTag(tag),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(12.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) "Hide ${title.lowercase()}" else "Show ${title.lowercase()}",
+                modifier = Modifier.rotate(turn),
+            )
+        }
+    }
+}
+
+/** One action in the Tools group: plain icon and label; Delete in red. */
+@Composable
+private fun ToolRow(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    val colour = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp).testTag(tag),
+    ) {
+        Icon(icon, contentDescription = null, tint = if (danger) colour else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(label, color = if (enabled) colour else colour.copy(alpha = 0.5f), fontSize = 16.sp)
     }
 }

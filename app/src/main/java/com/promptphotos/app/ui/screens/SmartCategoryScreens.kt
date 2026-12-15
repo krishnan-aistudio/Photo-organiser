@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -134,6 +135,7 @@ import com.promptphotos.app.smartcat.SmartClassifier
 import com.promptphotos.app.smartcat.SmartTag
 import com.promptphotos.app.smartcat.ProvenanceStatus
 import com.promptphotos.app.smartcat.Source
+import com.promptphotos.app.ui.components.ShareAllButton
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
@@ -184,6 +186,7 @@ fun smartIcon(name: String): ImageVector = when (name) {
     "Restaurant" -> Icons.Filled.Restaurant
     "SportsCricket" -> Icons.Filled.SportsCricket
     "Description" -> Icons.Filled.Description
+    "Badge" -> Icons.Filled.Badge
     "Forum" -> Icons.Filled.Forum
     "Wallpaper" -> Icons.Filled.Wallpaper
     "HelpOutline" -> Icons.AutoMirrored.Filled.HelpOutline
@@ -516,6 +519,7 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
                         DropdownMenuItem(text = { Text("Oldest first" + if (!newestFirst) " ✓" else "") }, onClick = { newestFirst = false; sortMenu = false })
                     }
                 }
+                ShareAllButton(items)
                 IconButton(onClick = { vm.startSelection(scope) }, enabled = items.isNotEmpty(), modifier = Modifier.testTag("smartSelect")) {
                     Icon(Icons.Filled.Checklist, contentDescription = "Select")
                 }
@@ -864,7 +868,7 @@ fun SmartCategorySection(vm: AppViewModel, p: Photo) {
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (tops.isEmpty()) {
-            Text("Unclassified: no category fits with enough confidence.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Unclassified", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Text(
                 "Primary: ${tops.first().name}" + if (tops.size > 1) " · Also: " + tops.drop(1).joinToString(", ") { it.name } else "",

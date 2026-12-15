@@ -13,12 +13,16 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
@@ -155,6 +159,15 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("filterDone").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
             albums(); shot("02_albums")
+            // The floating bar and Settings stay on the albums list and inside an album.
+            rule.onNodeWithTag("bottomBar").assertExists()
+            rule.onNodeWithTag("settingsButton").assertExists()
+            rule.onAllNodes(SemanticsMatcher("an album tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("album_") == true })[0].performClick()
+            rule.onNodeWithTag("bottomBar").assertExists()
+            rule.onNodeWithTag("settingsButton").assertExists()
+            rule.onNodeWithTag("shareAll").assertExists()
+            shot("02c_album_floating_bar")
+            back()
             back()
 
             rule.onNodeWithTag("photosSearch").performClick()
@@ -169,6 +182,18 @@ class UiScreenshotsTest {
             back()
 
             tab(Tabs.CLEANUP); deviceShot("06_clean")
+            // Clean up lists: the eye button views a photo full screen without selecting it.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Screenshots") and hasClickAction())
+            rule.onAllNodes(hasText("Screenshots") and hasClickAction())[0].performClick()
+            rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
+            shot("06b_clean_screenshots")
+            rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png")[0].performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertExists()
+            Thread.sleep(500)
+            deviceShot("06c_clean_view")
+            rule.onNodeWithTag("fullscreenClose").performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
+            back()
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             // Settings search narrows the grouped rows.
             rule.onNodeWithTag("settingsSearch").performTextInput("dark")
@@ -187,12 +212,29 @@ class UiScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
             shot("08_photo_receipt")
+            // Details start hidden and open on tap.
+            rule.onNodeWithTag("photoDetails").assertDoesNotExist()
+            rule.onNodeWithTag("detailsToggle").performScrollTo().performClick()
+            rule.onNodeWithTag("photoDetails").assertExists()
+            shot("08b_photo_details")
+            // Tapping the photo opens it full screen; the close button leaves.
+            rule.onNodeWithTag("photoPreview").performScrollTo().performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertExists()
+            Thread.sleep(500)
+            deviceShot("08c_photo_fullscreen")
+            rule.onNodeWithTag("fullscreenClose").performClick()
+            rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             // The text read from the photo can be selected and copied.
             rule.onNodeWithTag("photoText").performScrollTo()
             shot("09_photo_receipt_text")
             rule.onNodeWithTag("copyText").performClick()
             // Text is read on request: the photo offers a "Read text" button.
+            rule.onNodeWithTag("readText").assertDoesNotExist()
+            rule.onNodeWithTag("toolsToggle").performScrollTo().performClick()
             rule.onNodeWithTag("readText").assertExists()
+            rule.onNodeWithTag("openGallery").assertExists()
+            rule.onNodeWithTag("photoTools").performScrollTo()
+            shot("09b_photo_tools")
             back()
             back()
 
@@ -221,8 +263,11 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("smartGrid").performScrollToNode(hasTestTag("cat_documents"))
             rule.onNodeWithTag("cat_documents").performClick()
             shot("15_smart_category_documents")
+            rule.onNodeWithTag("shareAll").assertExists()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            // Smart Categories sit inside the Details section, which starts closed.
+            rule.onNodeWithTag("detailsToggle").performScrollTo().performClick()
             rule.onNodeWithTag("smartSection").performScrollTo()
             shot("16_photo_smart_section")
             rule.onNodeWithTag("editSmart").performClick()

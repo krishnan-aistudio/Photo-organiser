@@ -244,6 +244,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
+
+    /** The photo shown full screen over any screen (null = none). */
+    var viewing by mutableStateOf<String?>(null)
+
+    /** View a photo full screen, or play a video ([playlist] lets the player move to the next one). */
+    fun viewOrPlay(p: Photo, playlist: List<String> = emptyList()) {
+        if (p.media.isVideo) push(Route.VideoPlayer(p.media.uri, playlist)) else viewing = p.media.uri
+    }
     /** Goes back one screen (never below the main tabs). */
     fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
     /** Replaces the top screen (e.g. review -> receipt). */
