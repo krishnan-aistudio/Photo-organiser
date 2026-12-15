@@ -6,17 +6,20 @@
 package com.promptphotos.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.promptphotos.app.ui.AppRoot
 import com.promptphotos.app.ui.theme.AppTheme
 
-/** The only Activity. It hosts the Compose UI and owns the shared AppViewModel. */
-class MainActivity : ComponentActivity() {
+/**
+ * The only Activity. It hosts the Compose UI and owns the shared AppViewModel. A FragmentActivity
+ * (a ComponentActivity) so the fingerprint / screen-lock prompt can be shown.
+ */
+class MainActivity : FragmentActivity() {
     /** The main view model; `by viewModels()` keeps the same instance across rotations. */
     private val vm: AppViewModel by viewModels()
 

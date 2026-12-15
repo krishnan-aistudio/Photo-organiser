@@ -48,8 +48,7 @@ steps need your own Google account, so only you can do them.
    - *Data access*: add the scope `.../auth/drive.file`. It is a non-sensitive scope, so no
      restricted-scope security assessment is needed. Google still verifies the app's branding
      (name, logo, domain) when you publish it to production.
-4. **Your own signing key.** Release builds currently use the debug key committed in the repo.
-   Make your own and keep it out of Git:
+4. **Your own signing key** (see also [RELEASE_SIGNING.md](RELEASE_SIGNING.md)). Make it and keep it out of Git:
    ```sh
    keytool -genkeypair -v -keystore release.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
    ```
@@ -60,10 +59,8 @@ steps need your own Google account, so only you can do them.
    keyAlias=upload
    keyPassword=...
    ```
-   When this file exists, release builds are signed with that key; otherwise they fall back to the
-   debug key. On GitHub Actions, store these as repository secrets instead of committing them.
-   Note: a build signed with a new key can't install over one signed with the debug key; uninstall
-   the old one first.
+   When this file exists, release builds are signed with that key; otherwise they are unsigned.
+   On GitHub Actions the key comes from repository secrets (RELEASE_SIGNING.md).
 5. **Android OAuth clients.** Google Auth Platform → Clients → Create client → *Android*, with
    package name `com.promptphotos.app` and the SHA-1 of each certificate that signs builds people
    install. Get a SHA-1 with
@@ -72,7 +69,7 @@ steps need your own Google account, so only you can do them.
    - your release (upload) key;
    - the **Play App Signing** key, if you publish on Google Play (Play Console → Test and release →
      App integrity → App signing key certificate → SHA-1);
-   - optionally the debug key (`keytool -list -v -keystore app/debug.keystore -alias androiddebugkey -storepass android`)
+   - optionally your own computer's debug key (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`)
      for testing debug builds.
    No Web client ID is needed: the app doesn't sign users into a server.
 6. **Publish** the consent screen (Audience → Publish app) when you release, so any Google user can

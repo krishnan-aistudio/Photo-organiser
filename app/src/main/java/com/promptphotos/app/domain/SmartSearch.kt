@@ -7,6 +7,7 @@
 
 package com.promptphotos.app.domain
 
+import com.promptphotos.app.security.IdText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -281,7 +282,8 @@ object KeywordSearcher : PhotoSearcher {
     fun wordsOf(p: Photo): Set<String> {
         val sb = StringBuilder()
         p.info?.labels?.forEach { (l, c) -> if (c >= 0.6f) sb.append(l).append(' ') }
-        sb.append(p.info?.text.orEmpty()).append(' ')
+        // ID numbers are left out of search, so they can't be found without unlocking.
+        sb.append(IdText.mask(p.info?.text.orEmpty())).append(' ')
         sb.append(p.media.name.substringBeforeLast('.')).append(' ').append(p.media.relPath).append(' ')
         p.doc?.merchant?.let { sb.append(it).append(' ') }
         return tokenize(sb.toString())

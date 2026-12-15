@@ -147,15 +147,11 @@ gradle assembleRelease
 # app/build/outputs/apk/release/app-universal-release.apk    any phone
 ```
 
-Release builds are shrunk with R8. They are signed with the throwaway `app/debug.keystore`
-kept in the repo, so each build installs over the previous one. **Before publishing to Google
-Play:**
-
-1. Create your own upload key (*Build → Generate Signed Bundle / APK* in Android Studio) and
-   keep it out of the repo.
-2. Point `signingConfigs` in `app/build.gradle.kts` at it, for example through
-   `local.properties` or CI secrets.
-3. Build an App Bundle: `gradle bundleRelease`.
+Release builds are shrunk with R8 and signed with your private release key, which is never
+committed: GitHub Actions reads it from repository secrets, and your computer from
+`keystore.properties`. Without a key the release APKs are unsigned. Setup steps are in
+[docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md). For Google Play, build an App Bundle with
+`gradle bundleRelease` and use Play App Signing.
 
 ## Ads configuration
 
