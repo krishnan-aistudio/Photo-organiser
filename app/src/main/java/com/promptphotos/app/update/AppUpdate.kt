@@ -44,8 +44,11 @@ object UpdateRules {
     fun isNewer(available: Int, installed: Int) = available > installed
 
     /** The smaller arm64 APK where the phone supports it, otherwise the universal one. */
-    fun pickApk(abis: List<String>, arm64: String?, universal: String?): String? =
-        if ("arm64-v8a" in abis && !arm64.isNullOrEmpty()) arm64 else universal?.takeIf { it.isNotEmpty() } ?: arm64
+    fun pickApk(abis: List<String>, arm64: String?, universal: String?): String? {
+        val a = arm64?.takeIf { it.isNotEmpty() }
+        val u = universal?.takeIf { it.isNotEmpty() }
+        return if ("arm64-v8a" in abis && a != null) a else u ?: a
+    }
 }
 
 /** Reads version.json from the GitHub "latest" release (a fixed download link, no API limits). */
