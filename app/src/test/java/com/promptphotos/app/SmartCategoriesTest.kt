@@ -603,4 +603,18 @@ class ScanTextCategoriesTest {
         assertTrue("${SmartCatalog.TICKETS}.flights" in cats(photo("IndiGo\nBoarding Pass\nFrom COK To DEL\nFlight 6E 2345\nGate 4 Seat 12A")))
         assertTrue(SmartCatalog.NEWS in cats(photo("THE HINDU\nKOCHI, MONDAY, DECEMBER 14, 2026\nState to roll out new metro line\nSTAFF REPORTER", labels = listOf("Newspaper" to .85f))))
     }
+
+    // Test: A photo in ID & Personal Documents is shown in no other Smart Category, unless added there by hand.
+    @Test fun idDocumentsAreShownOnlyInIdAndPersonalDocuments() {
+        val pan = cats(photo("INCOME TAX DEPARTMENT\nGOVT. OF INDIA\nPermanent Account Number\nABCPK1234F\nDate of Birth 12/05/1990"))
+        assertTrue(SmartCatalog.PERSONAL in pan)
+        assertTrue(pan.all { it == SmartCatalog.PERSONAL || it.startsWith(SmartCatalog.PERSONAL + ".") })
+        val stored = listOf(
+            StoredHit(SmartCatalog.PERSONAL, 0.9f, Source.RULES), StoredHit(SmartCatalog.DOCUMENTS, 0.9f, Source.RULES),
+            StoredHit(SmartCatalog.FINANCE, 0.8f, Source.RULES), StoredHit(SmartCatalog.TRAVEL, 1f, Source.MANUAL),
+        )
+        assertEquals(setOf(SmartCatalog.PERSONAL, SmartCatalog.TRAVEL), SmartMembership.effective(stored))
+        // With ID & Personal Documents turned off, the photo shows in its other categories again.
+        assertTrue(SmartCatalog.DOCUMENTS in SmartMembership.effective(stored) { it != SmartCatalog.PERSONAL })
+    }
 }
