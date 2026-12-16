@@ -724,6 +724,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.recentSearches = recentSearches
     }
 
+    /** Removes one recent search. */
+    fun removeRecentSearch(text: String) {
+        recentSearches = recentSearches.filter { it != text }
+        prefs.recentSearches = recentSearches
+    }
+
     /** Clears recent searches. */
     fun clearRecentSearches() { recentSearches = emptyList(); prefs.recentSearches = emptyList() }
 
