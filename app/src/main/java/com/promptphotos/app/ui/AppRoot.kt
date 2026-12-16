@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.update.UpdatePopup
 import com.promptphotos.app.security.SecureWindow
 import com.promptphotos.app.ui.screens.IdLock
 import com.promptphotos.app.ui.screens.IdLockedScreen
@@ -268,6 +269,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
     // The one delete confirmation dialog (any screen).
     DeleteMediaDialog(vm)
+    // "Update available" popup when a newer build is published.
+    UpdatePopup()
 }
 
 /**

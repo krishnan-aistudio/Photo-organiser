@@ -34,13 +34,17 @@ android {
         applicationId = "com.promptphotos.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.5"
+        // CI sets these from the build number so every published build is newer than the last
+        // (the in-app update popup compares versionCode). Local builds keep 8 / "2.5".
+        versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: 8
+        versionName = System.getenv("APP_VERSION_NAME") ?: "2.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
         manifestPlaceholders["admobAppId"] = admobAppId
+        // In-app update check: release builds only (debug and test builds never show the popup).
+        buildConfigField("boolean", "UPDATE_CHECK", "false")
     }
 
     // Release signing key. It is never committed: it comes from GitHub Actions secrets (environment
@@ -78,6 +82,7 @@ android {
             // Without a release key the APK is left unsigned (it can't be installed), never signed
             // with a key other people could also have.
             signingConfig = signingConfigs.findByName("release")
+            buildConfigField("boolean", "UPDATE_CHECK", "true")
         }
     }
     // One APK per phone chip type keeps the download small; the universal APK works on any phone.

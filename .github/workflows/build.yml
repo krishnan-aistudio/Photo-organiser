@@ -19,9 +19,15 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Every build gets a higher version than the last; the in-app update popup compares versionCode.
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      APP_VERSION_NAME: 2.6.${{ github.run_number }}
     steps:
-      # Get the code.
+      # Get the code (full history, for the "What's new" list).
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Java 17 for Gradle and the Android build.
       - uses: actions/setup-java@v5
@@ -114,18 +120,40 @@ jobs:
           name: GalleryOrganiser-apk
           path: GalleryOrganiser*.apk
 
-      # Only builds from main go to the Releases page you download from on your phone.
-      # Only builds from main replace the "latest" release.
+      # Only builds from main replace the "latest" release. version.json next to the APKs tells
+      # installed apps that a newer build exists and what changed (PR titles since the last release).
       - name: Publish to Releases
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && env.RELEASE_KEYSTORE_FILE != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
+          prev=$(gh release view latest --json targetCommitish -q .targetCommitish 2>/dev/null || true)
+          if [ -n "$prev" ] && git merge-base --is-ancestor "$prev" HEAD 2>/dev/null; then range="$prev..HEAD"; else range="HEAD~1..HEAD"; fi
+          git log --first-parent --format='%s%x1f%b%x1e' "$range" | python3 -c '
+          import json, os, sys
+          notes = []
+          for rec in sys.stdin.read().split("\x1e"):
+              if not rec.strip(): continue
+              subj, _, body = rec.strip().partition("\x1f")
+              line = (body.strip().splitlines() or [subj])[0] if subj.startswith("Merge pull request") else subj
+              if line and line not in notes: notes.append(line.strip())
+          base = "https://github.com/" + os.environ["REPO"] + "/releases/download/latest/"
+          json.dump({"versionCode": int(os.environ["APP_VERSION_CODE"]), "versionName": os.environ["APP_VERSION_NAME"],
+                     "notes": notes[:10], "apk_arm64": base + "GalleryOrganiser.apk",
+                     "apk_universal": base + "GalleryOrganiser-universal.apk"}, open("version.json", "w"), indent=1)
+          open("notes.md", "w").write("".join("- " + n + "\n" for n in notes[:10]))
+          '
+          cat version.json
+          {
+            echo "Version ${APP_VERSION_NAME}. Download GalleryOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use GalleryOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
+            echo; echo "What's new:"; cat notes.md
+          } > body.md
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest GalleryOrganiser.apk GalleryOrganiser-universal.apk \
+          gh release create latest GalleryOrganiser.apk GalleryOrganiser-universal.apk version.json \
             --target "${GITHUB_SHA}" \
-            --title "Gallery Organiser (latest build)" \
-            --notes "Download GalleryOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use GalleryOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
+            --title "Gallery Organiser ${APP_VERSION_NAME}" \
+            --notes-file body.md
 
       # Remove the decoded key from the runner.
       - name: Remove release key
