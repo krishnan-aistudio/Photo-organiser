@@ -2,7 +2,8 @@ FILE: app/src/main/java/com/promptphotos/app/work/TextReadWorker.kt
 =====================================================================
 
 PURPOSE
-Reads text in pictures (OCR) only when the user asks. The scan no longer reads text.
+Reads text in pictures (OCR) when the user asks. The scan itself reads text only in text-like
+pictures (ScanWorker stage 2b, IndexPolicy.needsScanText).
 
 CONTENTS
 - TextReadWorker: reads each queued photo (or every photo not read yet, KEY_ALL) at ~1600 px with

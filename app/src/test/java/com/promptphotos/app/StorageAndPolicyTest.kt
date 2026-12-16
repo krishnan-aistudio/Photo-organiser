@@ -116,6 +116,23 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsDeepText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), ""))
     }
 
+    // Test: The scan reads text only in pictures likely to carry it, once per file version.
+    @Test fun scanReadsTextOnlyInTextLikePicturesOnce() {
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1), listOf("Receipt")))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1), listOf("Newspaper")))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/"), emptyList()))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Download/", name = "Aadhaar_front.jpg"), emptyList()))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, name = "eticket-PNR.jpg"), emptyList()))
+        // A camera photo of people or places is skipped.
+        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1), listOf("Smile", "Sky")))
+        assertFalse(IndexPolicy.needsScanText(state(modified = 1), Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        // Already read, changed since analysis (above), not analysed yet, or a video: no.
+        assertFalse(IndexPolicy.needsScanText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        assertFalse(IndexPolicy.needsScanText(null, Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
+    }
+
     // ---------------------------------------------------------------- quality
 
     // Test: Brightness and exposure.

@@ -296,6 +296,11 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                 Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (page) {
                         SettingsPages.TEXT -> {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text("Read text while scanning", fontSize = 17.sp, modifier = Modifier.weight(1f))
+                                Switch(checked = vm.scanReadsText, onCheckedChange = { vm.updateScanReadsText(it) }, modifier = Modifier.testTag("scanReadsText"))
+                            }
+                            Text("Screenshots, bills, tickets, IDs and saved images.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (vm.readingText) {
                                 Text(if (vm.readTotal > 0) "Reading ${vm.readDone} of ${vm.readTotal}" else "Reading…", fontWeight = FontWeight.SemiBold)
                                 if (vm.readTotal > 0) LinearProgressIndicator(progress = { vm.readDone / vm.readTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
@@ -373,16 +378,17 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 
 /** The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md). */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "14 December 2026.",
+    "Last updated" to "16 December 2026.",
     "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
-        "Text in pictures is read only when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
+        "Text is read on the phone in screenshots and pictures likely to carry it (you can turn this off), and in any other photo when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
         "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
-        "Android's small thumbnails, a larger copy (about 1600 px) when you ask to read text, and file bytes for duplicate checks (never kept). " +
+        "Android's small thumbnails, a larger copy (about 1600 px) to read text, and file bytes for duplicate checks (never kept). " +
         "Not read: location, contacts, accounts on the phone, microphone or camera.",
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
-    "Read text (OCR)" to "Only when you tap Read text for a photo, a selection or all photos. ML Kit reads the text on the phone. " +
+    "Read text (OCR)" to "During scans, in screenshots and in pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders); " +
+        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads the text on the phone. " +
         "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
@@ -399,7 +405,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "We use no analytics or crash reporting and receive none of this data.",
     "What we don't do" to "We don't sell or share data, build profiles, or use your photos to train any model. Signing in with Google is only for Drive backup and is optional.",
     "Your controls" to "Photo access: Android Settings → Apps → Gallery Organiser → Permissions. Folders and videos: Settings. " +
-        "Text reading: only on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
+        "Text reading: during scans for text-like pictures (can be turned off), otherwise on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
         "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
     "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",
     "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, and Drive backup if you turn it on.",
