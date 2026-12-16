@@ -110,7 +110,6 @@ fun ScanCard(vm: AppViewModel) {
                 1 -> "Checking for identical copies"
                 2 -> "Analysing photos"
                 3 -> "Organising: categories, screenshots and documents"
-                4 -> "Reading text"
                 else -> "Getting ready"
             }
             Text(stage, fontWeight = FontWeight.Bold)
