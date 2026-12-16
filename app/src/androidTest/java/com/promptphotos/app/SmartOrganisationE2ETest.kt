@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 
 /**
  * The whole pipeline on a real Android system: files in MediaStore → background scan
- * (ML Kit labels and OCR on the device) → categories, screenshot type and document
+ * (ML Kit labels, and OCR of text-like pictures, on the device) → categories, screenshot type and document
  * details in Room → smart albums and search. No mock data.
  */
 @RunWith(AndroidJUnit4::class)
@@ -56,11 +56,14 @@ class SmartOrganisationE2ETest {
         val items = MediaRepo.query(ctx, includeVideos = true).filter { it.uri in set.values }
         assertEquals("all four test files are visible in MediaStore", 4, items.size)
 
-        // The scan itself doesn't read text (OCR): that happens only when the user asks.
+        // The scan reads text (OCR) in text-like pictures: the receipt and ticket (named so) and the payment screenshot.
         val receiptUri = set.getValue("receipt")
-        assertTrue("no text before Read text", lib[receiptUri]!!.text.isBlank())
-        assertFalse(lib.textRead(receiptUri))
-        // "Read text in all photos".
+        assertTrue("receipt text read by the scan", lib.textRead(receiptUri))
+        assertTrue("receipt text found by the scan", lib[receiptUri]!!.text.isNotBlank())
+        assertTrue("screenshot text read by the scan", lib.textRead(set.getValue("payment")))
+        assertTrue("ticket text read by the scan", lib.textRead(set.getValue("ticket")))
+        assertFalse("ordinary photo left for Read text", lib.textRead(set.getValue("photo")))
+        // "Read text in all photos" reads the rest.
         assertTrue(TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork() is ListenableWorker.Result.Success)
         assertTrue(lib.textRead(receiptUri))
         val photos = items.associate { m -> set.entries.first { it.value == m.uri }.key to lib.photo(m) }

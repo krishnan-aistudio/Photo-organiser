@@ -38,12 +38,12 @@ object IndexPolicy {
     const val DEEP_TEXT_MIN_CHARS = 4
 
     /**
-     * ML Kit labels that suggest paper or printed text. The first eleven are in ML Kit's base label map
+     * ML Kit labels that suggest paper or printed text. The first fourteen are in ML Kit's base label map
      * (checked 2026-12-16); the rest are kept for other label models.
      */
     val TEXT_LABELS = setOf(
         "paper", "receipt", "menu", "poster", "newspaper", "news", "passport", "screenshot", "web page", "whiteboard", "blackboard",
-        "presentation", "comics", "money", "monochrome",
+        "presentation", "comics", "money",
         "document", "font", "handwriting", "text", "envelope", "book", "publication",
     )
 

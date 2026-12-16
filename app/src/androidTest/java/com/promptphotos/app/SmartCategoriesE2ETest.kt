@@ -53,7 +53,7 @@ class SmartCategoriesE2ETest {
 
     private fun scanAndSort() = runBlocking {
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())
-        // Text is read only on request; read it for every test image, as "Read text in all photos" does.
+        // The scan reads text only in text-like pictures; read it for every test image, as "Read text in all photos" does.
         TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork()
         // A finished scan queues the real background job; stop it so only this test's run writes.
         quiesce()
