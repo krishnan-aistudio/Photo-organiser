@@ -41,6 +41,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.ui.components.FloatingBarSpace
+import com.promptphotos.app.security.SecureWindow
+import com.promptphotos.app.ui.screens.IdLock
+import com.promptphotos.app.ui.screens.IdLockedScreen
+import com.promptphotos.app.ui.screens.smartModel
 import com.promptphotos.app.ui.components.RoundButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -192,9 +196,18 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     BackHandler(enabled = vm.stack.size > 1) { vm.pop() }
     BackHandler(enabled = vm.stack.size == 1 && vm.tab != Tabs.PHOTOS) { vm.selectTab(Tabs.PHOTOS) }
 
+    // ID & Personal Documents and Medical: keep the list of their photos current, for the lock.
+    val smart = smartModel(vm)
+    LaunchedEffect(smart.groups) { vm.privateUris = IdLock.privateUris(smart) }
+
     Box(Modifier.fillMaxSize()) {
-    // The screen for the route on top of the stack.
-    when (val r = vm.stack.last()) {
+    // The screen for the route on top of the stack. ID document screens ask for unlock first.
+    val r = vm.stack.last()
+    val privateRoute = IdLock.isPrivateRoute(vm, r)
+    if (privateRoute && !vm.idUnlocked) IdLockedScreen(vm, IdLock.titleFor(r)) { vm.pop() }
+    else {
+    if (privateRoute) SecureWindow()
+    when (r) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
         Route.Similar -> SimilarScreen(vm)
@@ -229,6 +242,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Backup -> BackupPickerScreen(vm)
         is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
     }
+    }
         // The floating bar stays on the albums list and inside an album (hidden while selecting).
         val top = vm.stack.last()
         if ((top == Route.Albums || top is Route.AlbumDetail) && vm.selectionScope == null) {
@@ -236,6 +250,13 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         }
         // A photo opened full screen from any screen.
         vm.viewing?.let { u ->
+            val privatePhoto = IdLock.isPrivatePhoto(vm, u)
+            if (privatePhoto && !vm.idUnlocked) {
+                BackHandler { vm.viewing = null }
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { IdLockedScreen(vm) { vm.viewing = null } }
+                return@let
+            }
+            if (privatePhoto) SecureWindow()
             FullscreenPhoto(android.net.Uri.parse(u), vm.photoByUri(u)?.media?.name ?: "Photo") { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.

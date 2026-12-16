@@ -245,6 +245,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
 
+    /** True once the user unlocked ID & Personal Documents and Medical; reset when the app goes to the background. */
+    var idUnlocked by mutableStateOf(false)
+    /** Photos in ID & Personal Documents and Medical (kept up to date from Smart Categories by AppRoot). */
+    var privateUris by mutableStateOf<Set<String>>(emptySet())
+
     /** The photo shown full screen over any screen (null = none). */
     var viewing by mutableStateOf<String?>(null)
 
@@ -719,6 +724,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.recentSearches = recentSearches
     }
 
+    /** Removes one recent search. */
+    fun removeRecentSearch(text: String) {
+        recentSearches = recentSearches.filter { it != text }
+        prefs.recentSearches = recentSearches
+    }
+
     /** Clears recent searches. */
     fun clearRecentSearches() { recentSearches = emptyList(); prefs.recentSearches = emptyList() }
 
@@ -726,7 +737,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @OptIn(FlowPreview::class)
     private suspend fun searchLoop() {
         searchTrigger.debounce(200).collectLatest {
-            val text = searchText; val f = searchFilters; val ps = photos
+            val text = searchText; val f = searchFilters
+            // While locked, the text and document details of ID photos aren't searched.
+            val hidden = if (idUnlocked) emptySet() else privateUris
+            val ps = if (hidden.isEmpty()) photos
+            else photos.map { if (it.media.uri in hidden) it.copy(info = it.info?.copy(text = ""), doc = null) else it }
             val threshold = largeThresholdMb * ScanWorker.MB
             searching = true
             val (q, res) = withContext(Dispatchers.Default) {

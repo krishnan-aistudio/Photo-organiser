@@ -383,7 +383,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
     "Read text (OCR)" to "Only when you tap Read text for a photo, a selection or all photos. ML Kit reads the text on the phone. " +
-        "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted, left out of search and shown only after fingerprint, face or screen lock.",
+        "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
     "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",

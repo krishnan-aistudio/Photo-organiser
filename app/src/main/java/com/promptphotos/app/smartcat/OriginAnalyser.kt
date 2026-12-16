@@ -22,9 +22,13 @@ data class ExifFacts(
     val userComment: String? = null,
     /** EXIF Artist. */
     val artist: String? = null,
+    /** EXIF LensModel, e.g. "Pixel 8 front camera 2.74mm f/2.2". */
+    val lensModel: String? = null,
 ) {
     /** True if the camera make and model are both present. */
     val hasCamera: Boolean get() = !make.isNullOrBlank() && !model.isNullOrBlank()
+    /** True if the lens is named as the front (selfie) camera. */
+    val isFrontCamera: Boolean get() = lensModel?.let { it.contains("front", true) || it.contains("selfie", true) } == true
 }
 
 /** What kind of origin the evidence points to. */
@@ -82,7 +86,9 @@ data class OriginResult(
  */
 object OriginAnalyser {
     /** Bump when the rules change, so origins are worked out again. */
-    const val VERSION = 1
+    const val VERSION = 2
+    /** Evidence line added for front camera photos; the Selfies category looks for it. */
+    const val FRONT_CAMERA = "Taken with the front camera"
 
     /** Names of AI image tools (matched as whole words). */
     private val GENERATORS = listOf(
@@ -128,8 +134,15 @@ object OriginAnalyser {
     /** The first AI tool named in a piece of text, or null. */
     fun generatorIn(s: String?): String? = s?.lowercase()?.let { GENERATOR_RX.find(it)?.value }
 
-    /** Applies the rules in order of trust and returns the first that fits. */
+    /** Applies the rules in order of trust and returns the first that fits; notes a front camera lens too. */
     fun analyse(p: ProvenanceSignals, exif: ExifFacts, fileName: String, folder: String): OriginResult {
+        /** The decision from the rules below. */
+        val r = decide(p, exif, fileName, folder)
+        return if (exif.isFrontCamera) r.copy(evidence = r.evidence + FRONT_CAMERA) else r
+    }
+
+    /** The rules, in order of trust. */
+    private fun decide(p: ProvenanceSignals, exif: ExifFacts, fileName: String, folder: String): OriginResult {
         /** Reasons collected along the way. */
         val ev = ArrayList<String>()
         /** Source types with a lower-case first letter, for matching. */

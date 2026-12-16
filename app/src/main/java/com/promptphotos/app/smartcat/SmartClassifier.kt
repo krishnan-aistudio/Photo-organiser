@@ -12,6 +12,16 @@ import com.promptphotos.app.domain.DocType
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.smartcat.SmartCatalog.ADS
+import com.promptphotos.app.smartcat.SmartCatalog.BILLS
+import com.promptphotos.app.smartcat.SmartCatalog.EVENTS
+import com.promptphotos.app.smartcat.SmartCatalog.FORWARDS
+import com.promptphotos.app.smartcat.SmartCatalog.MEDICAL
+import com.promptphotos.app.smartcat.SmartCatalog.NATURE
+import com.promptphotos.app.smartcat.SmartCatalog.NOTES
+import com.promptphotos.app.smartcat.SmartCatalog.QR
+import com.promptphotos.app.smartcat.SmartCatalog.SELFIES
+import com.promptphotos.app.smartcat.SmartCatalog.TICKETS
+import com.promptphotos.app.smartcat.SmartCatalog.WARRANTY
 import com.promptphotos.app.smartcat.SmartCatalog.AI
 import com.promptphotos.app.smartcat.SmartCatalog.DOCUMENTS
 import com.promptphotos.app.smartcat.SmartCatalog.PERSONAL
@@ -91,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 1
+    const val VERSION = 2
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -106,6 +116,8 @@ object SmartClassifier {
     private const val W = 0.45f // one ordinary word
     /** Weight of a strong phrase. */
     private const val S = 0.8f // a strong phrase
+    /** Weight of a Medical word: three are needed, since Medical photos get locked. */
+    private const val M = 0.35f
 
     // ------------------------------------------------------------------ term tables
 
@@ -121,6 +133,8 @@ object SmartClassifier {
         val ascii = !isRegex && norm.all { it.code < 128 }
         /** Single ASCII words are looked up in a set (fast). */
         val single = ascii && ' ' !in norm
+        /** The phrase with a space on each side, built once (phrase checks run for every image). */
+        val spaced = " $norm "
     }
 
     /** Builds terms with one weight. */
@@ -321,6 +335,97 @@ object SmartClassifier {
         "$PERSONAL.certificates" to t(0.5f, "certificate", "marksheet", "diploma", "degree") +
             t(0.9f, "this is to certify", "certify that", "mark sheet", "birth certificate", "certificate of"),
 
+        // ---- Bills & invoices
+        BILLS to t(W, "bill", "bills", "billing", "invoice", "payable", "consumer", "tariff", "postpaid", "ബിൽ") +
+            t(S, "due date", "amount due", "total due", "bill date", "bill no", "bill number", "billing period", "pay by",
+                "amount payable", "bill amount", "net payable", "previous balance", "last date for payment", "tax invoice"),
+        "$BILLS.electricity" to t(0.3f, "electricity", "kwh", "units", "meter", "kseb", "tneb", "bescom", "msedcl", "tangedco", "വൈദ്യുതി") +
+            t(S, "electricity bill", "energy charges", "units consumed", "kerala state electricity board", "consumer no", "consumer number",
+                "meter reading", "fixed charges", "tata power", "adani electricity"),
+        "$BILLS.phone" to t(0.3f, "airtel", "jio", "vodafone", "bsnl", "broadband", "fibre", "fiber", "mobile", "data") +
+            t(S, "postpaid bill", "broadband bill", "monthly rental", "plan charges", "data usage", "airtel bill", "jio bill"),
+        "$BILLS.gas" to t(0.3f, "lpg", "cylinder", "refill", "indane", "bharatgas", "distributor") +
+            t(S, "bharat gas", "hp gas", "gas booking", "lpg booking", "cash memo", "refill booking"),
+        "$BILLS.water" to t(0.3f, "water", "kwa") + t(S, "water bill", "kerala water authority", "water charges"),
+        "$BILLS.invoices" to t(0.55f, "invoice", "gstin", "hsn", "cgst", "sgst", "igst") +
+            t(S, "tax invoice", "invoice no", "invoice number", "invoice date", "bill to", "ship to"),
+
+        // ---- Medical (locked like ID documents, see IdLock)
+        MEDICAL to t(M, "hospital", "clinic", "doctor", "dr", "patient", "diagnosis", "mbbs", "pharmacy", "chemist", "medical",
+            "medicine", "medicines", "tablet", "tablets", "capsule", "syrup", "mg", "opd", "uhid", "physician", "consultant",
+            "pathology", "laboratory", "health", "ആശുപത്രി", "ഡോക്ടർ", "മരുന്ന്") +
+            t(S, "patient name", "patient id", "medical college", "medical centre", "medical center", "health centre", "reg no",
+                "consultation fee", "discharge summary"),
+        "$MEDICAL.prescriptions" to t(M, "rx", "tab", "cap", "syp", "dosage", "dose", "prescription", "prescribed", "od", "bd", "tds", "sos") +
+            t(S, "after food", "before food", "after meals", "before meals", "twice a day", "once a day", "thrice a day",
+                "twice daily", "once daily", "re:\\b[01] [01] [01]\\b", "x 5 days", "for 5 days", "for 3 days"),
+        "$MEDICAL.lab_reports" to t(M, "haemoglobin", "hemoglobin", "glucose", "cholesterol", "platelet", "platelets", "creatinine",
+            "rbc", "wbc", "tsh", "hba1c", "triglycerides", "bilirubin", "specimen", "serum", "urine", "lab", "report") +
+            t(S, "reference range", "biological reference interval", "reference interval", "sample collected", "sample type",
+                "complete blood count", "lipid profile", "liver function test", "thyroid profile", "test name"),
+        "$MEDICAL.hospital_bills" to t(S, "room rent", "consultation charges", "ip bill", "hospital bill", "pharmacy bill", "medical bill"),
+        "$MEDICAL.vaccination" to t(0.55f, "vaccine", "vaccination", "vaccinated", "immunization", "immunisation", "covishield", "covaxin", "cowin") +
+            t(S, "vaccination certificate", "dose 1", "dose 2", "booster dose"),
+
+        // ---- Tickets & bookings
+        TICKETS to t(W, "ticket", "tickets", "booking", "booked", "pnr", "seat", "seats", "passenger", "passengers", "journey",
+            "departure", "arrival", "boarding", "fare", "ടിക്കറ്റ്") +
+            t(S, "boarding pass", "e ticket", "booking id", "booking confirmed", "booking reference", "pnr no", "pnr number",
+                "happy journey", "ticket id", "ticket no", "your ticket"),
+        "$TICKETS.flights" to t(0.3f, "flight", "airline", "airlines", "gate", "terminal", "indigo", "spicejet", "akasa", "vistara", "airport") +
+            t(S, "boarding pass", "flight no", "air india", "air india express", "gate closes", "baggage allowance") +
+            t(0.5f, "re:\\b(?:6e|ai|ix|sg|qp|uk|ek|ey|qr) ?\\d{3,4}\\b"),
+        "$TICKETS.trains" to t(0.3f, "train", "coach", "berth", "sleeper", "railway", "railways", "3a", "2a", "1a", "cc") +
+            t(S, "irctc", "train no", "train number", "electronic reservation slip", "booking status", "current status", "chart prepared",
+                "indian railways"),
+        "$TICKETS.buses" to t(0.3f, "bus", "ksrtc", "redbus", "abhibus", "volvo", "operator") +
+            t(S, "boarding point", "dropping point", "bus ticket", "redbus", "ksrtc swift"),
+        "$TICKETS.movies" to t(0.3f, "pvr", "inox", "cinepolis", "audi", "cinema", "cinemas", "theatre", "theater") +
+            t(S, "bookmyshow", "book my show", "pvr cinemas", "show time", "showtime", "movie ticket") + t(W, "screen 1", "screen 2"),
+        "$TICKETS.events" to t(0.3f, "concert", "venue", "entry", "pass", "gates") +
+            t(S, "admit one", "entry pass", "event ticket", "gates open", "paytm insider", "district app"),
+
+        // ---- QR codes & barcodes (from the text around the code; the code itself isn't read)
+        QR to t(W, "qr", "barcode", "scan") +
+            t(S, "qr code", "scan to pay", "scan & pay", "scan and pay", "scan qr", "scan the qr", "scan me", "scan here",
+                "scan any upi app", "accepted here", "bhim upi", "upi id"),
+        "$QR.upi" to t(0.3f, "upi", "bhim", "phonepe", "gpay", "paytm") +
+            t(S, "scan to pay", "scan & pay", "scan and pay", "bhim upi", "upi id", "scan any upi app", "google pay"),
+        "$QR.wifi" to t(0.3f, "wifi", "ssid", "wpa", "wpa2", "router") +
+            t(S, "wi fi", "wifi password", "wi fi password", "network name", "scan to connect", "connect to wifi"),
+        "$QR.coupons" to t(0.3f, "coupon", "voucher", "redeem", "promo") +
+            t(S, "coupon code", "promo code", "voucher code", "gift card", "redeem now", "valid till", "use code"),
+        "$QR.barcodes" to t(0.55f, "barcode", "ean", "upc"),
+
+        // ---- Notes & whiteboards
+        NOTES to t(W, "notes", "note", "todo", "lecture", "agenda") +
+            t(S, "to do list", "meeting notes", "action items", "class notes", "lecture notes", "key points"),
+
+        // ---- Warranty & product info
+        WARRANTY to t(W, "warranty", "guarantee", "dealer", "manufacturer", "manufactured", "mfg", "imei", "manual") +
+            t(S, "warranty card", "guarantee card", "warranty period", "extended warranty", "date of purchase", "model no",
+                "model number", "serial no", "serial number", "customer care number", "user manual", "instruction manual"),
+        "$WARRANTY.cards" to t(0.55f, "warranty", "guarantee") +
+            t(S, "warranty card", "guarantee card", "warranty period", "extended warranty", "date of purchase", "warranty void"),
+        "$WARRANTY.serial_numbers" to t(W, "imei", "sn", "s n") +
+            t(S, "serial no", "serial number", "imei 1", "imei1", "imei no", "model no", "model number", "mac address", "product id"),
+        "$WARRANTY.manuals" to t(0.3f, "manual", "instructions", "troubleshooting", "installation") +
+            t(S, "user manual", "instruction manual", "operating instructions", "quick start guide", "safety instructions",
+                "user guide", "how to use"),
+
+        // ---- Memes & forwards (memes themselves come from the Memes rules, below)
+        "$FORWARDS.wishes" to t(W, "gm", "gn", "suprabhatham", "സുപ്രഭാതം", "ശുഭരാത്രി", "ശുഭദിനം") +
+            t(S, "good morning", "good night", "good evening", "good afternoon", "have a nice day", "have a great day",
+                "shubh prabhat", "happy sunday", "happy monday", "sweet dreams", "സുപ്രഭാതം നേരുന്നു"),
+        "$FORWARDS.whatsapp" to t(0.7f, "forwarded") + t(0.9f, "forwarded many times"),
+
+        // ---- Events (invitations from text; the photos themselves from labels, below)
+        "$EVENTS.invitations" to t(W, "invitation", "invite", "invites", "rsvp", "venue", "muhurtham", "ക്ഷണം", "മുഹൂർത്തം") +
+            t(S, "cordially invite", "cordially invites", "save the date", "request the pleasure", "wedding invitation",
+                "you are invited", "with best compliments", "സാദരം ക്ഷണിക്കുന്നു"),
+        "$EVENTS.weddings" to t(0.35f, "wedding", "marriage", "reception", "kalyanam", "vivaham", "nikah", "engagement", "വിവാഹം", "കല്യാണം") +
+            t(S, "wedding invitation", "save the date", "wedding reception", "marriage reception", "betrothal"),
+
         // ---- Social
         SOCIAL to t(W, "followers", "following", "likes", "comments", "reels", "reel", "tagged", "repost") +
             t(S, "forwarded many times", "liked by", "view all comments", "seen by"),
@@ -331,6 +436,11 @@ object SmartClassifier {
 
     // Labels from ML Kit's general model that point to a category, with a weight.
     private val LABELS: Map<String, Map<String, Float>> = mapOf(
+        "$NOTES.handwritten" to mapOf("handwriting" to .7f, "notebook" to .45f),
+        "$NOTES.whiteboards" to mapOf("whiteboard" to .8f, "blackboard" to .8f, "chalkboard" to .8f),
+        "$NOTES.slides" to mapOf("presentation" to .55f, "projector" to .55f, "projection screen" to .6f),
+        "$QR.barcodes" to mapOf("barcode" to .8f, "qr code" to .8f),
+        "$TICKETS.flights" to mapOf("boarding pass" to .8f),
         "$MEMES.funny" to mapOf("comics" to .45f, "cartoon" to .4f, "meme" to .7f),
         "$FESTIVALS.christmas" to mapOf("christmas" to .75f),
         "$FESTIVALS.birthday" to mapOf("birthday" to .6f),
@@ -362,6 +472,30 @@ object SmartClassifier {
     private val ABSTRACT_LABELS = setOf("pattern", "space", "galaxy", "star", "fractal", "symmetry", "modern art")
     /** Labels that suggest people. */
     private val PEOPLE_LABELS = setOf("selfie", "smile", "face", "hair", "beard", "moustache", "eyelash", "skin", "person", "bride", "baby", "child")
+    /** Labels of scenery (Nature & Scenery photos) with a weight, and the subcategory they point to. */
+    private val SCENERY: Map<String, Pair<Float, String>> = mapOf(
+        "sky" to (.5f to "sky"), "cloud" to (.45f to "sky"), "sunset" to (.8f to "sky"), "sunrise" to (.8f to "sky"),
+        "dusk" to (.6f to "sky"), "rainbow" to (.7f to "sky"),
+        "mountain" to (.75f to "mountains"), "hill" to (.6f to "mountains"), "glacier" to (.7f to "mountains"),
+        "volcano" to (.7f to "mountains"), "canyon" to (.7f to "mountains"), "snow" to (.45f to "mountains"),
+        "beach" to (.75f to "beaches"), "sea" to (.65f to "beaches"), "ocean" to (.65f to "beaches"), "coast" to (.6f to "beaches"),
+        "river" to (.7f to "water"), "lake" to (.7f to "water"), "waterfall" to (.8f to "water"), "pond" to (.5f to "water"),
+        "forest" to (.75f to "greenery"), "jungle" to (.75f to "greenery"), "tree" to (.45f to "greenery"), "flower" to (.55f to "greenery"),
+        "garden" to (.55f to "greenery"), "field" to (.4f to "greenery"), "plant" to (.35f to "greenery"), "leaf" to (.35f to "greenery"),
+        "grass" to (.3f to "greenery"), "petal" to (.45f to "greenery"), "flora" to (.5f to "greenery"), "desert" to (.6f to "mountains"),
+    )
+    /** Labels of events (Events photos) with a weight, and the subcategory they point to (null: just Events). */
+    private val EVENT_LABELS: Map<String, Pair<Float, String?>> = mapOf(
+        "bride" to (.8f to "weddings"), "wedding" to (.85f to "weddings"), "groom" to (.75f to "weddings"), "veil" to (.5f to "weddings"),
+        "cake" to (.45f to "birthdays"), "balloon" to (.55f to "birthdays"), "birthday" to (.8f to "birthdays"), "candle" to (.3f to "birthdays"),
+        "fireworks" to (.75f to "festivals"), "christmas" to (.7f to "festivals"), "bonfire" to (.5f to "festivals"),
+        "party" to (.6f to "parties"), "concert" to (.75f to "parties"), "dance" to (.45f to "parties"), "stage" to (.4f to "parties"),
+        "event" to (.55f to null), "crowd" to (.35f to null), "ceremony" to (.6f to null),
+    )
+    /** Labels of a screen or projection (photos of slides). */
+    private val SCREEN_LABELS = setOf("presentation", "projector", "projection screen", "screen", "display device", "monitor", "television")
+    /** UPI ids in the raw text (normalising drops the "@"). */
+    private val UPI_ID_RX = Regex("""\b[\w.-]{2,}@(?:ok)?(?:axis|hdfcbank|icici|sbi|ybl|paytm|ibl|upi|apl|axl|okhdfcbank|oksbi|okicici|okaxis|kotak|barodampay|pnb)\b""", RegexOption.IGNORE_CASE)
     /** Indian mobile numbers. */
     private val PHONE_RX = Regex("""(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}\b""")
     /** E-mail addresses. */
@@ -428,7 +562,7 @@ object SmartClassifier {
                     val hit = when {
                         term.regex != null -> term.regex.containsMatchIn(norm)
                         term.single -> term.norm in tokens
-                        term.ascii -> padded.contains(" ${term.norm} ")
+                        term.ascii -> padded.contains(term.spaced)
                         else -> norm.contains(term.norm)
                     }
                     if (hit) { seen += term.norm; ev.add(key, term.weight, reason = "“${term.raw.removePrefix("re:")}”") }
@@ -449,9 +583,9 @@ object SmartClassifier {
         existing[Category.RECEIPTS]?.let { ev.add("$DOCUMENTS.receipts", it, reason = "receipt") }
         when (p.docType) {
             DocType.RECEIPT -> ev.add("$DOCUMENTS.receipts", 0.85f)
-            DocType.INVOICE -> ev.add("$DOCUMENTS.invoices", 0.85f)
-            DocType.BILL -> ev.add("$DOCUMENTS.bills", 0.85f)
-            DocType.TICKET -> ev.add("$DOCUMENTS.tickets", 0.85f)
+            DocType.INVOICE -> { ev.add("$DOCUMENTS.invoices", 0.85f); ev.add("$BILLS.invoices", 0.85f, reason = "invoice") }
+            DocType.BILL -> { ev.add("$DOCUMENTS.bills", 0.85f); ev.add(BILLS, 0.85f, reason = "bill") }
+            DocType.TICKET -> { ev.add("$DOCUMENTS.tickets", 0.85f); ev.add(TICKETS, 0.85f, reason = "ticket") }
             DocType.IDENTITY -> { ev.add("$DOCUMENTS.identity", 0.8f); ev.add(PERSONAL, 0.8f, reason = "identity document") }
             DocType.GENERAL, null -> {}
         }
@@ -459,7 +593,7 @@ object SmartClassifier {
             ScreenshotType.PAYMENT -> ev.add("$FINANCE.banking", 0.65f, reason = "payment screenshot")
             ScreenshotType.SHOPPING -> ev.add("$ADS.shopping", 0.6f, reason = "shopping screenshot")
             ScreenshotType.SOCIAL -> ev.add("$SOCIAL.screenshots", 0.75f, reason = "social media screenshot")
-            ScreenshotType.TRAVEL -> ev.add("$TRAVEL.hotels", 0.5f)
+            ScreenshotType.TRAVEL -> { ev.add("$TRAVEL.hotels", 0.5f); ev.add(TICKETS, 0.5f, reason = "booking screenshot") }
             else -> {}
         }
         if (path.contains("whatsapp")) {
@@ -482,6 +616,7 @@ object SmartClassifier {
         if (ev[PERSONAL] < SHOW_AT) listOf("aadhaar", "pan", "driving_licence", "passport", "voter_id", "id_cards", "certificates").forEach {
             if (ev["$PERSONAL.$it"] < LIKELY) ev.scores.remove("$PERSONAL.$it")
         }
+        documentAndForwardRules(ev, text, tokens, path, letters, origin, existing)
         if (ev[POLITICS] >= SHOW_AT && ev[NEWS] >= 0.45f) ev.add("$POLITICS.news", minOf(ev[POLITICS], ev[NEWS] + 0.2f))
         if (ev[POLITICS] >= SHOW_AT && ev[ADS] >= 0.45f) ev.add("$POLITICS.ads", minOf(ev[POLITICS], ev[ADS] + 0.15f))
         if (ev[POLITICS] >= SHOW_AT && !isShot && (text.contains('“') || text.contains('”') || text.contains('"'))) ev.add("$POLITICS.quotes", ev[POLITICS] * 0.8f)
@@ -528,6 +663,8 @@ object SmartClassifier {
             else if (art > 0) ev.add("$WALLPAPERS.artistic", minOf(0.85f, base + 0.2f * art))
         }
 
+        // 5b. Nature & Scenery, Selfies, Events and Notes from labels (own function: keeps classify small enough to be compiled)
+        photoRules(ev, labels, m, path, origin, isShot, !isShot && !docLike && letters < 40, letters)
         // 6. AI generated: from provenance only, never from looks
         if (origin.isAi) {
             val c = origin.confidence
@@ -590,6 +727,56 @@ object SmartClassifier {
         return SmartResult(hits, tags, language, contentType)
     }
 
+    /** Step 4 for Bills, Medical, Tickets, QR, Warranty and Memes & Forwards. */
+    private fun documentAndForwardRules(
+        ev: Evidence, text: String, tokens: Set<String>, path: String, letters: Int, origin: OriginResult, existing: Map<Category, Float>,
+    ) {
+        // Bills, Medical, Tickets, QR, Warranty: a sub-type word alone ("airtel", "train", "upi") needs a word
+        // of the category itself; strong phrases stay.
+        for (parent in listOf(BILLS, MEDICAL, TICKETS, QR, WARRANTY)) {
+            val need = if (parent == MEDICAL) 0.35f else 0.45f
+            if (ev[parent] < need) SmartCatalog.subsOf(parent).forEach { if (ev[it.key] < LIKELY) ev.scores.remove(it.key) }
+        }
+        if (ev[MEDICAL] >= SHOW_AT && ev[BILLS] >= 0.45f) ev.add("$MEDICAL.hospital_bills", minOf(ev[MEDICAL], ev[BILLS] + 0.15f))
+        // A UPI id next to "scan" or "QR" is a UPI QR code (a payment screenshot only shows the id).
+        if (UPI_ID_RX.containsMatchIn(text) && (tokens.contains("scan") || tokens.contains("qr"))) ev.add("$QR.upi", 0.8f, reason = "UPI id + scan")
+        // Memes & Forwards: memes, WhatsApp images with text, forwarded messages, good-morning wishes, festival greetings.
+        val meme = maxOf(ev["$MEMES.funny"], ev["$MEMES.jokes"], ev["$MEMES.viral"], ev["$MEMES.comedy_posters"], existing[Category.MEMES] ?: 0f)
+        if (meme >= SHOW_AT) ev.add("$FORWARDS.memes", meme)
+        if (path.contains("whatsapp") && !path.contains("status") && letters >= 15 && origin.type != OriginType.CAMERA) ev.add("$FORWARDS.whatsapp", 0.65f, reason = "WhatsApp image with text")
+        val festival = SmartCatalog.subsOf(FESTIVALS).maxOfOrNull { ev[it.key] } ?: 0f
+        if (festival >= SHOW_AT && letters >= 5 && origin.type != OriginType.CAMERA) ev.add("$FORWARDS.wishes", festival * 0.85f)
+    }
+
+    /** Nature & Scenery, Selfies and Events from labels on photos with little text; Notes from labels. */
+    private fun photoRules(
+        ev: Evidence, labels: Map<String, Float>, m: com.promptphotos.app.domain.MediaItem, path: String, origin: OriginResult,
+        isShot: Boolean, photoLike: Boolean, letters: Int,
+    ) {
+        if (photoLike) {
+            for ((label, conf) in labels) SCENERY[label]?.let { (w, sub) ->
+                ev.add(NATURE, conf * w, reason = "label: $label"); ev.add("$NATURE.$sub", conf * w)
+            }
+            // A sub-type needs the category first.
+            if (ev[NATURE] < SHOW_AT) SmartCatalog.subsOf(NATURE).forEach { ev.scores.remove(it.key) }
+
+            labels["selfie"]?.let { ev.add(SELFIES, it * 0.9f, reason = "label: selfie") }
+            if (origin.evidence.contains(OriginAnalyser.FRONT_CAMERA)) ev.add(SELFIES, 0.9f, reason = "front camera")
+            if (m.name.contains("selfie", true) || path.contains("selfie")) ev.add(SELFIES, 0.8f, reason = "named selfie")
+
+            for ((label, conf) in labels) EVENT_LABELS[label]?.let { (w, sub) ->
+                ev.add(EVENTS, conf * w, reason = "label: $label"); if (sub != null) ev.add("$EVENTS.$sub", conf * w)
+            }
+            if (ev[EVENTS] < SHOW_AT) listOf("birthdays", "festivals", "parties").forEach { ev.scores.remove("$EVENTS.$it") }
+        } else listOf("birthdays", "festivals", "parties").forEach { ev.scores.remove("$EVENTS.$it") }
+
+        // 5c. Notes & Whiteboards: handwriting and boards from labels; slides are camera photos of a wide screen with text
+        if (!isShot) {
+            val wide = m.width > 0 && m.width >= m.height * 1.25f
+            if (origin.type == OriginType.CAMERA && wide && letters >= 40 && labels.keys.any { it in SCREEN_LABELS }) ev.add("$NOTES.slides", 0.65f, reason = "photo of a screen")
+        } else listOf("handwritten", "whiteboards", "slides").forEach { ev.scores.remove("$NOTES.$it") }
+    }
+
     /** A short "what is this" label, e.g. "Political poster". */
     fun contentTypeOf(subKey: String, screenshot: Boolean): String {
         /** Content types with a better wording than the subcategory name. */
@@ -598,6 +785,15 @@ object SmartClassifier {
             "$POLITICS.news" to "Political news graphic", "$POLITICS.quotes" to "Political quotation",
             "$NEWS.posters" to "News poster", "$MEMES.movie_posters" to "Movie poster", "$FOOD.recipes" to "Recipe poster",
             "$TRAVEL.posters" to "Travel poster", "$RELIGIOUS.posters" to "Religious poster",
+            "$BILLS.electricity" to "Electricity bill", "$BILLS.phone" to "Phone bill", "$BILLS.gas" to "Gas bill",
+            "$BILLS.water" to "Water bill", "$BILLS.invoices" to "Invoice", "$MEDICAL.prescriptions" to "Prescription",
+            "$MEDICAL.lab_reports" to "Lab report", "$MEDICAL.hospital_bills" to "Hospital bill",
+            "$TICKETS.flights" to "Flight ticket", "$TICKETS.trains" to "Train ticket", "$TICKETS.buses" to "Bus ticket",
+            "$TICKETS.movies" to "Movie ticket", "$TICKETS.events" to "Event ticket", "$QR.upi" to "UPI QR code",
+            "$QR.wifi" to "Wi-Fi QR code", "$QR.coupons" to "Coupon", "$QR.barcodes" to "Barcode",
+            "$NOTES.handwritten" to "Handwritten note", "$NOTES.whiteboards" to "Whiteboard", "$NOTES.slides" to "Slide",
+            "$WARRANTY.cards" to "Warranty card", "$WARRANTY.manuals" to "Manual", "$EVENTS.invitations" to "Invitation",
+            "$FORWARDS.wishes" to "Wishes forward", "$FORWARDS.whatsapp" to "WhatsApp forward", "$FORWARDS.memes" to "Meme",
         )
         special[subKey]?.let { return it }
         /** Default: the subcategory's name. */

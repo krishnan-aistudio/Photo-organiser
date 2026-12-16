@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Smart Categories: the built-in categories (17 + Unclassified) and their subcategories, with stable
+  Smart Categories: the built-in categories (27 + Unclassified) and their subcategories, with stable
   keys, names, descriptions and icons. Seeded into the image_category table; add new ones here.
 */
 
@@ -60,6 +60,26 @@ object SmartCatalog {
     const val SOCIAL = "social"
     /** Key: Wallpapers. */
     const val WALLPAPERS = "wallpapers"
+    /** Key: Bills & Invoices (electricity, phone, gas, water bills and invoices). */
+    const val BILLS = "bills"
+    /** Key: Medical (prescriptions, lab reports, hospital bills). Locked like ID documents. */
+    const val MEDICAL = "medical"
+    /** Key: Tickets & Bookings (flight, train, bus, movie and event tickets). */
+    const val TICKETS = "tickets"
+    /** Key: QR codes & Barcodes (UPI and Wi-Fi codes, coupons). */
+    const val QR = "qr_codes"
+    /** Key: Notes & Whiteboards (handwritten notes, boards, slides). */
+    const val NOTES = "notes"
+    /** Key: Warranty & Product info (warranty cards, serial numbers, manuals). */
+    const val WARRANTY = "warranty"
+    /** Key: Memes & Forwards (memes, WhatsApp forwards, good-morning wishes). */
+    const val FORWARDS = "forwards"
+    /** Key: Nature & Scenery (sky, mountains, beaches, greenery). */
+    const val NATURE = "nature"
+    /** Key: Selfies (front camera photos). */
+    const val SELFIES = "selfies"
+    /** Key: Events (weddings, birthdays, festivals, parties). */
+    const val EVENTS = "events"
     /** Analysed images that fit none of the categories with enough confidence. Worked out, never stored. */
     const val UNCLASSIFIED = "unclassified"
 
@@ -69,7 +89,7 @@ object SmartCatalog {
     private fun sub(parent: String, key: String, name: String, description: String = "") =
         CategoryDef("$parent.$key", name, description, "", parent)
 
-    /** The 17 top-level categories, in display order. */
+    /** The 27 top-level categories, in display order. */
     val TOP: List<CategoryDef> = listOf(
         top(POLITICS, "Politics", "Election posters, party graphics, rallies, political quotes, government schemes and political news. Found from text and context; leaders' faces are not recognised.", "HowToVote"),
         top(AI, "AI Generated", "Only images whose file says it was made by an AI tool (C2PA, IPTC or generator settings) or that come from a known AI app. Never decided from looks alone; AI-edited photos are shown as possibly edited on the photo instead.", "AutoAwesome"),
@@ -85,9 +105,19 @@ object SmartCatalog {
         top(FOOD, "Food & Recipes", "Food photos, recipes, restaurant menus and food ads.", "Restaurant"),
         top(SPORTS, "Sports", "Cricket, football, sports posters and match information.", "SportsCricket"),
         top(DOCUMENTS, "Documents", "Receipts, invoices, bills, certificates, ID documents, business cards and tickets.", "Description"),
-        top(PERSONAL, "ID & Personal Documents", "Aadhaar, PAN, driving licence, passport, voter ID, other ID cards and certificates. Found best after text is read. ID numbers are encrypted and shown only after unlock.", "Badge"),
+        top(PERSONAL, "ID & Personal Documents", "Aadhaar, PAN, driving licence, passport, voter ID, other ID cards and certificates. Found best after text is read. Locked with fingerprint or pattern.", "Badge"),
+        top(BILLS, "Bills & Invoices", "Electricity, phone, gas and water bills, and invoices.", "Receipt"),
+        top(MEDICAL, "Medical", "Prescriptions, lab reports, hospital bills and vaccination records. Locked with fingerprint or pattern.", "MedicalServices"),
+        top(TICKETS, "Tickets & Bookings", "Flight, train, bus, movie and event tickets, and boarding passes.", "ConfirmationNumber"),
+        top(QR, "QR codes & Barcodes", "UPI and Wi-Fi QR codes, coupons and barcodes, found from the text around them.", "QrCode2"),
+        top(NOTES, "Notes & Whiteboards", "Handwritten notes, class boards and photos of slides.", "Draw"),
+        top(WARRANTY, "Warranty & Product info", "Warranty cards, serial numbers and manuals.", "VerifiedUser"),
         top(SOCIAL, "Social Media", "WhatsApp forwards, Instagram and Facebook posts, social screenshots and status images.", "Forum"),
         top(WALLPAPERS, "Wallpapers", "Phone-shaped images with little or no text: nature, abstract and artistic backgrounds.", "Wallpaper"),
+        top(NATURE, "Nature & Scenery", "Sky, sunsets, mountains, beaches, rivers, trees and flowers.", "Landscape"),
+        top(SELFIES, "Selfies", "Photos taken with the front camera.", "Face"),
+        top(EVENTS, "Events", "Photos of weddings, birthdays, festivals and parties, and invitations.", "Event"),
+        top(FORWARDS, "Memes & Forwards", "Memes, WhatsApp forwards and good-morning wishes. Handy to clean up.", "Forward"),
     )
 
     /** Subcategories, grouped by parent. */
@@ -213,6 +243,52 @@ object SmartCatalog {
         sub(WALLPAPERS, "nature", "Nature wallpapers"),
         sub(WALLPAPERS, "abstract", "Abstract wallpapers"),
         sub(WALLPAPERS, "artistic", "Artistic backgrounds"),
+
+        sub(BILLS, "electricity", "Electricity"),
+        sub(BILLS, "phone", "Phone & internet"),
+        sub(BILLS, "gas", "Gas"),
+        sub(BILLS, "water", "Water"),
+        sub(BILLS, "invoices", "Invoices"),
+
+        sub(MEDICAL, "prescriptions", "Prescriptions"),
+        sub(MEDICAL, "lab_reports", "Lab reports"),
+        sub(MEDICAL, "hospital_bills", "Hospital bills"),
+        sub(MEDICAL, "vaccination", "Vaccination"),
+
+        sub(TICKETS, "flights", "Flights"),
+        sub(TICKETS, "trains", "Trains"),
+        sub(TICKETS, "buses", "Buses"),
+        sub(TICKETS, "movies", "Movies"),
+        sub(TICKETS, "events", "Shows & events"),
+
+        sub(QR, "upi", "UPI QR"),
+        sub(QR, "wifi", "Wi-Fi"),
+        sub(QR, "coupons", "Coupons"),
+        sub(QR, "barcodes", "Barcodes"),
+
+        sub(NOTES, "handwritten", "Handwritten"),
+        sub(NOTES, "whiteboards", "Whiteboards"),
+        sub(NOTES, "slides", "Slides"),
+
+        sub(WARRANTY, "cards", "Warranty cards"),
+        sub(WARRANTY, "serial_numbers", "Serial numbers"),
+        sub(WARRANTY, "manuals", "Manuals"),
+
+        sub(NATURE, "sky", "Sky & sunsets"),
+        sub(NATURE, "mountains", "Mountains"),
+        sub(NATURE, "beaches", "Beaches & sea"),
+        sub(NATURE, "water", "Rivers & waterfalls"),
+        sub(NATURE, "greenery", "Trees & flowers"),
+
+        sub(EVENTS, "weddings", "Weddings"),
+        sub(EVENTS, "birthdays", "Birthdays"),
+        sub(EVENTS, "festivals", "Festivals"),
+        sub(EVENTS, "parties", "Parties & concerts"),
+        sub(EVENTS, "invitations", "Invitations"),
+
+        sub(FORWARDS, "memes", "Memes"),
+        sub(FORWARDS, "whatsapp", "WhatsApp forwards"),
+        sub(FORWARDS, "wishes", "Good morning & wishes"),
     )
 
     /** The Unclassified category (membership is worked out, never stored). */

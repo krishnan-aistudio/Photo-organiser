@@ -1,22 +1,41 @@
 /*
   FILE OVERVIEW
-  Search (opened from the Photos top bar): search box, filter chips (media, date, category), suggestions and recent searches,
-  an explanation of what is being matched, and the result grid.
+  Search (opened from the Photos top bar): search box, three dropdown filter chips (media, date, category), recent searches,
+  category tiles and quick searches before typing, then a result count and the result grid.
 */
 
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.promptphotos.app.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Pets
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,7 +45,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -44,7 +62,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -80,10 +97,27 @@ import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.components.Thumb
 import com.promptphotos.app.ui.theme.Brand
 
-/** Ready-made searches shown before the user types. */
-private val SUGGESTIONS = listOf(
-    "Screenshots", "Receipts", "Documents", "Food", "Travel", "Family", "Cars", "Pets",
-    "Payment screenshots", "Train ticket", "Large videos", "Photos from last month",
+/** A ready-made search: short label, the text it searches for, and its icon. */
+private data class Shortcut(val label: String, val query: String, val icon: ImageVector)
+
+/** Category tiles under "Browse", shown before the user types. */
+private val BROWSE = listOf(
+    Shortcut("Screenshots", "Screenshots", Icons.Outlined.Smartphone),
+    Shortcut("Receipts", "Receipts", Icons.Outlined.ReceiptLong),
+    Shortcut("Documents", "Documents", Icons.Outlined.Description),
+    Shortcut("Food", "Food", Icons.Outlined.Restaurant),
+    Shortcut("Travel", "Travel", Icons.Outlined.Place),
+    Shortcut("People", "Family", Icons.Outlined.People),
+    Shortcut("Vehicles", "Cars", Icons.Outlined.DirectionsCar),
+    Shortcut("Pets", "Pets", Icons.Outlined.Pets),
+)
+
+/** Cards under "Quick searches". */
+private val QUICK = listOf(
+    Shortcut("Payments", "Payment screenshots", Icons.Outlined.CreditCard),
+    Shortcut("Train tickets", "Train ticket", Icons.Outlined.ConfirmationNumber),
+    Shortcut("Large videos", "Large videos", Icons.Outlined.Videocam),
+    Shortcut("Last month", "Photos from last month", Icons.Outlined.CalendarMonth),
 )
 
 /** Selection scope of the search results. */
@@ -117,14 +151,19 @@ fun SearchTab(vm: AppViewModel) {
                 OutlinedTextField(
                     value = vm.searchText,
                     onValueChange = { vm.setSearch(it.take(120)) },
-                    modifier = Modifier.fillMaxWidth().testTag("searchField"),
-                    placeholder = { Text("Try \"car photos\" or \"payment screenshots\"") },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("searchField"),
+                    placeholder = { Text("Search photos, text, dates", maxLines = 1) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (vm.searchText.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") }
                     },
                     singleLine = true,
-                    shape = MaterialTheme.shapes.large,
+                    shape = RoundedCornerShape(26.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { vm.commitSearch(); focus.clearFocus() }),
                 )
@@ -138,49 +177,64 @@ fun SearchTab(vm: AppViewModel) {
             }
 
             if (!active) {
-                // Example searches when the box is empty.
-                item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Suggested") }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        SUGGESTIONS.forEach { s -> SuggestionChip(onClick = { vm.setSearch(s); vm.commitSearch(s) }, label = { Text(s) }) }
-                    }
-                }
                 if (vm.recentSearches.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        // Recent searches with a "Clear" action.
-                        SectionTitle("Recent searches") { TextButton(onClick = { vm.clearRecentSearches() }) { Text("Clear") } }
+                        SectionTitle("Recent", Modifier.padding(top = 12.dp)) { TextButton(onClick = { vm.clearRecentSearches() }) { Text("Clear") } }
                     }
                     vm.recentSearches.forEach { r ->
                         item(span = { GridItemSpan(maxLineSpan) }) {
                             Row(
-                                Modifier.fillMaxWidth().clickable { vm.setSearch(r) }.padding(vertical = 10.dp),
+                                Modifier.fillMaxWidth().clickable { vm.setSearch(r) }.padding(start = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(Icons.Filled.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                                Text(r, modifier = Modifier.padding(start = 12.dp))
+                                Text(r, modifier = Modifier.weight(1f).padding(start = 14.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                IconButton(onClick = { vm.removeRecentSearch(r) }) {
+                                    Icon(Icons.Filled.Close, contentDescription = "Remove $r", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { SearchNote(vm) }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionTitle("Browse")
+                        BROWSE.chunked(4).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { s -> BrowseTile(s, Modifier.weight(1f)) { vm.setSearch(s.query); vm.commitSearch(s.query) } }
+                            }
+                        }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionTitle("Quick searches", Modifier.padding(bottom = 4.dp))
+                        QUICK.chunked(2).forEach { row ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { s -> QuickCard(s, Modifier.weight(1f)) { vm.setSearch(s.query); vm.commitSearch(s.query) } }
+                            }
+                        }
+                    }
+                }
                 return@LazyVerticalGrid
             }
 
-            // What the query was understood as, in plain words.
+            // Result count, with what the query was understood as in a few words.
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.padding(top = 4.dp)) {
-                    val parts = vm.searchQuery.explain()
-                    if (parts.isNotEmpty()) {
-                        Text("Searching for", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            parts.forEach { SuggestionChip(onClick = {}, label = { Text(it, fontSize = 12.sp) }) }
-                        }
+                Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                    if (vm.searching) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            plural(vm.searchResults.size, "result"),
+                            fontWeight = FontWeight.Bold, modifier = Modifier.testTag("resultCount"),
+                        )
+                        Text(
+                            vm.searchQuery.explain().joinToString(" · "),
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f).padding(start = 12.dp),
+                        )
                     }
-                    if (vm.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(
-                        plural(vm.searchResults.size, "result"),
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp).testTag("resultCount"),
-                    )
                 }
             }
             if (vm.searchResults.isEmpty() && !vm.searching) {
@@ -190,7 +244,6 @@ fun SearchTab(vm: AppViewModel) {
                         "Try fewer words, a category such as \"food\", or a word that appears in the picture.",
                     )
                 }
-                item(span = { GridItemSpan(maxLineSpan) }) { SearchNote(vm) }
             }
             mediaItems(vm, SEARCH_SCOPE, vm.searchResults) { p ->
                 vm.commitSearch()
@@ -200,45 +253,77 @@ fun SearchTab(vm: AppViewModel) {
     }
 }
 
-/** Filter chips: photos/videos, date range and category. */
+/** Three dropdown filter chips: media type, date range and category. A chip is highlighted while its filter is on. */
 @Composable
 private fun Filters(vm: AppViewModel, f: SearchFilters) {
-    var dateOpen by remember { mutableStateOf(false) }
-    var catOpen by remember { mutableStateOf(false) }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-        items(MediaFilter.entries) { m ->
-            FilterChip(f.media == m, { vm.setFilters(f.copy(media = m)) }, { Text(m.label) })
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+        item {
+            DropdownChip(
+                label = if (f.media == MediaFilter.ALL) "All media" else f.media.label,
+                on = f.media != MediaFilter.ALL,
+                options = MediaFilter.entries.map { m -> (if (m == MediaFilter.ALL) "All media" else m.label) to { vm.setFilters(f.copy(media = m)) } },
+            )
         }
         item {
-            Box {
-                FilterChip(f.date != DateFilter.ANY, { dateOpen = true }, { Text(f.date.label) })
-                DropdownMenu(expanded = dateOpen, onDismissRequest = { dateOpen = false }) {
-                    DateFilter.entries.forEach { d ->
-                        DropdownMenuItem(text = { Text(d.label) }, onClick = { vm.setFilters(f.copy(date = d)); dateOpen = false })
-                    }
-                }
-            }
+            DropdownChip(
+                label = f.date.label, on = f.date != DateFilter.ANY,
+                options = DateFilter.entries.map { d -> d.label to { vm.setFilters(f.copy(date = d)) } },
+            )
         }
         item {
-            Box {
-                FilterChip(f.category != null, { catOpen = true }, { Text(f.category?.title ?: "Any category") })
-                DropdownMenu(expanded = catOpen, onDismissRequest = { catOpen = false }) {
-                    DropdownMenuItem(text = { Text("Any category") }, onClick = { vm.setFilters(f.copy(category = null)); catOpen = false })
-                    Category.entries.forEach { c ->
-                        DropdownMenuItem(text = { Text(c.title) }, onClick = { vm.setFilters(f.copy(category = c)); catOpen = false })
-                    }
-                }
-            }
+            DropdownChip(
+                label = f.category?.title ?: "Category", on = f.category != null,
+                options = listOf("Any category" to { vm.setFilters(f.copy(category = null)) }) +
+                    Category.entries.map { c -> c.title to { vm.setFilters(f.copy(category = c)) } },
+            )
         }
     }
 }
 
-/** Says plainly how search works, so it never seems to understand more than it does. */
+/** A filter chip with a down arrow that opens a menu of [options] (label to action). */
 @Composable
-private fun SearchNote(vm: AppViewModel) {
-    Text(
-        if (vm.searchUnderstandsImages) "Search compares picture content on your phone."
-        else "Searches labels, text, dates and file names.",
-        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
-    )
+private fun DropdownChip(label: String, on: Boolean, options: List<Pair<String, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = on, onClick = { open = true },
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            shape = RoundedCornerShape(18.dp),
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (text, pick) -> DropdownMenuItem(text = { Text(text) }, onClick = { pick(); open = false }) }
+        }
+    }
+}
+
+/** A category tile under "Browse": a monochrome icon in a rounded square, with a short label under it. */
+@Composable
+private fun BrowseTile(s: Shortcut, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.size(56.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) { Icon(s.icon, contentDescription = null, modifier = Modifier.size(26.dp)) }
+        }
+        Text(s.label, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+/** A card under "Quick searches": monochrome icon and a short label. */
+@Composable
+private fun QuickCard(s: Shortcut, modifier: Modifier, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = modifier.height(48.dp),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(s.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(s.label, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+        }
+    }
 }

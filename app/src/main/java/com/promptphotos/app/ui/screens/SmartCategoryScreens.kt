@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Forward
 import androidx.compose.material.icons.automirrored.filled.ScreenShare
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Movie
@@ -68,6 +69,15 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Receipt
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Landscape
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
@@ -188,6 +198,16 @@ fun smartIcon(name: String): ImageVector = when (name) {
     "SportsCricket" -> Icons.Filled.SportsCricket
     "Description" -> Icons.Filled.Description
     "Badge" -> Icons.Filled.Badge
+    "Receipt" -> Icons.Filled.Receipt
+    "MedicalServices" -> Icons.Filled.MedicalServices
+    "ConfirmationNumber" -> Icons.Filled.ConfirmationNumber
+    "QrCode2" -> Icons.Filled.QrCode2
+    "Draw" -> Icons.Filled.Draw
+    "VerifiedUser" -> Icons.Filled.VerifiedUser
+    "Landscape" -> Icons.Filled.Landscape
+    "Face" -> Icons.Filled.Face
+    "Event" -> Icons.Filled.Event
+    "Forward" -> Icons.AutoMirrored.Filled.Forward
     "Forum" -> Icons.Filled.Forum
     "Wallpaper" -> Icons.Filled.Wallpaper
     "HelpOutline" -> Icons.AutoMirrored.Filled.HelpOutline
