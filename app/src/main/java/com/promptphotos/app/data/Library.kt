@@ -154,6 +154,11 @@ class Library private constructor(ctx: Context) {
         state(rows[m.uri]), m, infos[m.uri]?.text.orEmpty(), infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first },
     )
 
+    /** True if the scan should read this item's text (see IndexPolicy.needsScanText). */
+    fun needsScanText(m: MediaItem): Boolean = IndexPolicy.needsScanText(
+        state(rows[m.uri]), m, infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first },
+    )
+
     /** Saves fresh scan results for one item (in memory; written on the next save()). */
     fun putIndex(m: MediaItem, info: IndexInfo) {
         val old = rows[m.uri]

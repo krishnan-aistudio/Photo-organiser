@@ -37,8 +37,22 @@ object IndexPolicy {
      */
     const val DEEP_TEXT_MIN_CHARS = 4
 
-    /** ML Kit labels that suggest paper or printed text even when the quick pass read nothing. */
-    val TEXT_LABELS = setOf("paper", "receipt", "document", "menu", "poster", "font", "handwriting", "text", "envelope", "book", "publication")
+    /**
+     * ML Kit labels that suggest paper or printed text. The first fourteen are in ML Kit's base label map
+     * (checked 2026-12-16); the rest are kept for other label models.
+     */
+    val TEXT_LABELS = setOf(
+        "paper", "receipt", "menu", "poster", "newspaper", "news", "passport", "screenshot", "web page", "whiteboard", "blackboard",
+        "presentation", "comics", "money",
+        "document", "font", "handwriting", "text", "envelope", "book", "publication",
+    )
+
+    /** Folder and file-name words of pictures that usually carry text: saved, shared, downloaded or scanned. */
+    val TEXT_PLACES = listOf(
+        "screenshot", "whatsapp", "telegram", "download", "document", "scan", "camscanner", "adobe scan", "digilocker",
+        "bill", "invoice", "receipt", "ticket", "boarding", "aadhaar", "aadhar", "pan card", "pancard", "passport", "licence", "license",
+        "voter", "id card", "certificate", "report", "prescription", "newspaper", "epaper", "news", "kseb", "irctc",
+    )
 
     /** True if the file was modified since it was analysed. */
     fun changed(s: StoredState, m: MediaItem) = s.dateModified > 0 && s.dateModified != m.dateModified
@@ -66,5 +80,19 @@ object IndexPolicy {
         return ScreenshotIntel.confidence(m, quickText) >= 0.5f ||
             quickText.count { it.isLetterOrDigit() } >= DEEP_TEXT_MIN_CHARS ||
             labels.any { it.lowercase() in TEXT_LABELS }
+    }
+
+    /**
+     * The scan reads text (at about 1600 px) for photos likely to carry it, so bills, tickets, ID cards
+     * and news screenshots are sorted without asking: screenshots, pictures ML Kit labels as paper,
+     * receipt, poster, newspaper and so on, and pictures saved in chat, download or scan folders or
+     * named like a document. Camera photos of people and places are skipped. Once per file version.
+     */
+    fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>): Boolean {
+        if (m.isVideo || s == null || s.indexedAt == 0L || s.deepTextAt > 0 || changed(s, m)) return false
+        if (ScreenshotIntel.confidence(m, "") >= 0.5f) return true
+        if (labels.any { it.lowercase() in TEXT_LABELS }) return true
+        val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
+        return TEXT_PLACES.any { where.contains(it) }
     }
 }

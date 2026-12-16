@@ -1,6 +1,6 @@
 # Privacy Policy – Gallery Organiser
 
-*Last updated: 15 December 2026. This is a draft written from what the app's code does. Have it
+*Last updated: 16 December 2026. This is a draft written from what the app's code does. Have it
 reviewed by a legal adviser before you publish it. The contact address below is a placeholder (the
 project's issue tracker); replace it with a real support email before release. Keep it in step with
 the in-app copy in `ui/screens/SettingsScreens.kt`.*
@@ -13,7 +13,8 @@ the in-app copy in `ui/screens/SettingsScreens.kt`.*
   (section 6.3).
 - **The app only reads what you allow.** You can give access to all photos, to selected photos
   only (Android 14+), or none.
-- **Text in pictures is read only when you ask.** Scans do not read text.
+- **Text in pictures is read on the phone.** Scans read it only in screenshots and pictures likely
+  to carry text (you can turn this off); any other photo only when you ask.
 - **Nothing is deleted without you.** Every deletion is reviewed by you and confirmed in Android's
   own dialog.
 - **Google services talk to the internet:** AdMob for ads (after consent where required), ML Kit
@@ -43,7 +44,7 @@ your Google account's email address.
 |---|---|---|
 | **Scan** (you start it, or automatic if you turn that on) | Image labels from Google ML Kit (offline model); a 64-bit look-alike fingerprint; sharpness and brightness estimates; categories worked out from these | Labels, fingerprint, estimates, categories |
 | **Copy check** (part of the scan) | For files that share their exact size with another file, a SHA-256 checksum of the contents, to confirm identical copies | The checksum |
-| **Read text (OCR)**, only when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone. The ID & Personal Documents and Medical categories and their photos open only after fingerprint, face or screen lock; until then their text is not shown or searched |
+| **Read text (OCR)**, during scans for screenshots and pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders; Settings → Read text in photos → Read text while scanning turns it off), and when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone. The ID & Personal Documents and Medical categories and their photos open only after fingerprint, face or screen lock; until then their text is not shown or searched |
 | **Smart Categories** | Reads each image's own metadata blocks, not its pixels: EXIF camera and software tags, XMP, C2PA Content Credentials, PNG text. Works out categories, the script of the text, and whether the file says it was made or edited with AI | Categories, content type, origin label |
 | **Videos** | Length, resolution, bitrate, frame rate, sound, encoder and metadata blocks; a fingerprint from three tiny (64 px) frames to suggest possible duplicates | These details; where you stopped watching |
 | **Search** | Matches your words against the data above | Your last 10 searches |

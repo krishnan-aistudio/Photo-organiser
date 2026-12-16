@@ -101,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 2
+    const val VERSION = 3
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -163,11 +163,15 @@ object SmartClassifier {
         // ---- News
         NEWS to t(W, "news", "breaking", "reporter", "headline", "headlines", "exclusive", "editorial", "correspondent", "bulletin",
             "വാർത്ത", "വാർത്തകൾ", "ബ്രേക്കിംഗ്", "തത്സമയം", "റിപ്പോർട്ട്") +
-            t(0.6f, "ndtv", "asianet news", "manorama news", "mathrubhumi", "malayala manorama", "24 news", "reporter tv", "kairali news",
+            t(0.25f, "announced", "published", "updated", "ist", "district", "districts", "alert", "police", "officials",
+                "അലർട്ട്", "ജില്ല", "ജില്ലകളിൽ", "പോലീസ്", "hours ago", "mins ago", "minutes ago", "read more") +
+            t(0.6f, "onmanorama", "manorama online", "mathrubhumi news", "inshorts", "dailyhunt", "google news", "the print",
+                "scroll in", "the wire", "news minute", "ndtv", "asianet news", "manorama news", "mathrubhumi", "malayala manorama", "24 news", "reporter tv", "kairali news",
                 "mediaone", "media one", "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani",
                 "madhyamam", "bbc", "cnn", "reuters", "al jazeera", "aaj tak", "republic tv", "india today", "news18", "zee news",
                 "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി") +
-            t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking"),
+            t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking", "staff reporter",
+                "special correspondent", "short by", "read more at", "news desk", "press release", "orange alert", "red alert", "yellow alert"),
         "$NEWS.breaking" to t(S, "breaking", "ബ്രേക്കിംഗ്", "big breaking", "just in"),
         "$NEWS.newspaper" to t(0.55f, "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam",
             "malayala manorama", "mathrubhumi", "edition", "e paper", "epaper", "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി"),
@@ -337,7 +341,8 @@ object SmartClassifier {
 
         // ---- Bills & invoices
         BILLS to t(W, "bill", "bills", "billing", "invoice", "payable", "consumer", "tariff", "postpaid", "ബിൽ") +
-            t(S, "due date", "amount due", "total due", "bill date", "bill no", "bill number", "billing period", "pay by",
+            t(S, "your bill", "due by", "due on", "total amount due", "bill payment", "pay bill", "bill summary", "bill details",
+                "current bill", "monthly bill", "bill generated", "statement date", "due date", "amount due", "total due", "bill date", "bill no", "bill number", "billing period", "pay by",
                 "amount payable", "bill amount", "net payable", "previous balance", "last date for payment", "tax invoice"),
         "$BILLS.electricity" to t(0.3f, "electricity", "kwh", "units", "meter", "kseb", "tneb", "bescom", "msedcl", "tangedco", "വൈദ്യുതി") +
             t(S, "electricity bill", "energy charges", "units consumed", "kerala state electricity board", "consumer no", "consumer number",
@@ -394,7 +399,7 @@ object SmartClassifier {
         "$QR.wifi" to t(0.3f, "wifi", "ssid", "wpa", "wpa2", "router") +
             t(S, "wi fi", "wifi password", "wi fi password", "network name", "scan to connect", "connect to wifi"),
         "$QR.coupons" to t(0.3f, "coupon", "voucher", "redeem", "promo") +
-            t(S, "coupon code", "promo code", "voucher code", "gift card", "redeem now", "valid till", "use code"),
+            t(S, "coupon code", "promo code", "voucher code", "gift card", "redeem now", "use code") + t(0.3f, "valid till"),
         "$QR.barcodes" to t(0.55f, "barcode", "ean", "upc"),
 
         // ---- Notes & whiteboards
@@ -461,7 +466,12 @@ object SmartClassifier {
         "$SPORTS.football" to mapOf("football" to .65f, "soccer" to .65f),
         SPORTS to mapOf("sports" to .5f, "stadium" to .55f, "racket" to .5f, "jersey" to .35f),
         "$EDUCATION.notes" to mapOf("handwriting" to .45f, "notebook" to .45f),
-        NEWS to mapOf("newspaper" to .6f, "publication" to .3f),
+        NEWS to mapOf("newspaper" to .7f, "news" to .6f, "publication" to .3f),
+        "$NEWS.newspaper" to mapOf("newspaper" to .5f),
+        "$DOCUMENTS.receipts" to mapOf("receipt" to .7f),
+        BILLS to mapOf("receipt" to .5f),
+        "$PERSONAL.passport" to mapOf("passport" to .65f),
+        PERSONAL to mapOf("passport" to .45f),
     )
 
     /** ML Kit labels that suggest nature. */
@@ -608,6 +618,9 @@ object SmartClassifier {
             ev.add("$DOCUMENTS.business_cards", if (labels.containsKey("business card")) 0.85f else 0.65f, reason = "phone + e-mail/web")
         }
 
+        // 3b. file and folder names, and the app named in a screenshot's file name (works before any text is read)
+        nameRules(ev, m.name, path, isShot)
+
         // 4. qualifiers that need two kinds of evidence
         // Certificates are personal documents too.
         if (ev["$DOCUMENTS.certificates"] >= SHOW_AT) ev.add("$PERSONAL.certificates", ev["$DOCUMENTS.certificates"])
@@ -725,6 +738,56 @@ object SmartClassifier {
             ev.reasons.forEach { (r, w) -> add(SmartTag(SmartTag.EVIDENCE, r.take(60), w)) }
         }
         return SmartResult(hits, tags, language, contentType)
+    }
+
+    /** Words in a file or folder name, with the category they point to and a weight. Matched as whole words. */
+    private val NAME_HINTS: List<Triple<List<String>, String, Float>> = listOf(
+        Triple(listOf("aadhaar", "aadhar", "adhar", "maadhaar", "e aadhaar", "eaadhaar"), "$PERSONAL.aadhaar", 0.8f),
+        Triple(listOf("pan card", "pancard", "e pan", "epan"), "$PERSONAL.pan", 0.8f),
+        Triple(listOf("driving licence", "driving license", "drivinglicence", "drivinglicense", "dl front", "dl back"), "$PERSONAL.driving_licence", 0.8f),
+        Triple(listOf("voter id", "voterid", "election id", "epic card"), "$PERSONAL.voter_id", 0.8f),
+        Triple(listOf("id card", "idcard", "identity card"), "$PERSONAL.id_cards", 0.8f),
+        Triple(listOf("digilocker"), PERSONAL, 0.7f),
+        Triple(listOf("ticket", "tickets", "eticket", "e ticket", "boarding pass", "boardingpass", "pnr", "ers"), TICKETS, 0.7f),
+        Triple(listOf("bill", "bills", "invoice", "invoices", "ebill", "e bill"), BILLS, 0.7f),
+        Triple(listOf("receipt", "receipts"), "$DOCUMENTS.receipts", 0.7f),
+        Triple(listOf("newspaper", "epaper", "e paper"), NEWS, 0.7f),
+    )
+
+    /** Apps often named in screenshot file names ("Screenshot_…_IRCTC.jpg"), with the category they point to. */
+    private val APP_HINTS: List<Triple<List<String>, String, Float>> = listOf(
+        Triple(listOf("irctc", "irctc rail connect", "ixigo trains", "confirmtkt", "uts", "railyatri", "where is my train"), "$TICKETS.trains", 0.7f),
+        Triple(listOf("redbus", "abhibus", "ksrtc", "ente ksrtc", "ksrtc swift", "zingbus", "intrcity"), "$TICKETS.buses", 0.7f),
+        Triple(listOf("bookmyshow", "pvr", "pvr inox", "inox", "cinepolis", "paytm insider", "district"), "$TICKETS.movies", 0.65f),
+        Triple(listOf("indigo", "air india", "akasa", "akasa air", "spicejet", "vistara", "makemytrip", "goibibo", "cleartrip", "easemytrip", "ixigo"), TICKETS, 0.6f),
+        Triple(listOf("kseb", "kseb ltd", "tneb", "bescom", "tata power", "adani electricity", "msedcl"), "$BILLS.electricity", 0.65f),
+        Triple(listOf("airtel", "airtel thanks", "myjio", "jio", "vi", "bsnl", "my bsnl", "kerala vision", "asianet broadband", "act fibernet"), "$BILLS.phone", 0.3f),
+        Triple(listOf("digilocker", "maadhaar", "mparivahan", "umang", "parivahan", "aadhaar"), PERSONAL, 0.7f),
+        Triple(listOf("manorama", "manorama online", "onmanorama", "mathrubhumi", "inshorts", "dailyhunt", "google news", "news", "ndtv",
+            "toi", "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam", "asianet news",
+            "news18", "24 news", "reporter", "mediaone", "kairali news", "zee news", "india today", "bbc news", "cnn", "reuters"), "$NEWS.channel", 0.65f),
+    )
+
+    /** Anything but letters and digits. */
+    private val NOT_WORD_RX = Regex("[^\\p{L}\\p{N}]+")
+    /** Anything but letters (drops the date and time in a screenshot's name). */
+    private val NOT_LETTER_RX = Regex("[^\\p{L}]+")
+
+    /** Step 3b: categories from a file's name and folder, and from the app named in a screenshot's file name. */
+    private fun nameRules(ev: Evidence, name: String, path: String, isShot: Boolean) {
+        /** Name and folder as words: "Aadhaar_Card-front.jpg" → " aadhaar card front jpg ". */
+        val words = " " + "$path/$name".lowercase().replace(NOT_WORD_RX, " ").trim() + " "
+        for ((hints, key, w) in NAME_HINTS) if (hints.any { words.contains(" $it ") }) addWithParent(ev, key, w, "file name")
+        if (!isShot) return
+        /** The words after "screenshot" and the date in the file name are usually the app: "Screenshot_20261201-101010_IRCTC.jpg". */
+        val app = " " + name.substringBeforeLast('.').lowercase().replace(NOT_LETTER_RX, " ").replace("screenshot", " ").trim() + " "
+        for ((hints, key, w) in APP_HINTS) if (hints.any { app.contains(" $it ") }) addWithParent(ev, key, w, "screenshot of an app")
+    }
+
+    /** Adds evidence to [key] and to its parent category, so the sub-type rules of step 4 keep it. */
+    private fun addWithParent(ev: Evidence, key: String, w: Float, reason: String) {
+        ev.add(key, w, reason = reason)
+        SmartCatalog.def(key)?.parentKey?.let { ev.add(it, w) }
     }
 
     /** Step 4 for Bills, Medical, Tickets, QR, Warranty and Memes & Forwards. */

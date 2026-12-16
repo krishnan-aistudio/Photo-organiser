@@ -81,7 +81,7 @@ class UiScreenshotsTest {
         Prefs(ctx).onboarded = true
         media.createSet()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
-        // Text is read only on request; read it as "Read text in all photos" does.
+        // The scan reads text only in text-like pictures; read the rest as "Read text in all photos" does.
         TestListenableWorkerBuilder<TextReadWorker>(ctx).setInputData(workDataOf(TextReadWorker.KEY_ALL to true)).build().doWork()
         TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         Unit

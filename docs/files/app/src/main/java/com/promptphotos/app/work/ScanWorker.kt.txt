@@ -7,8 +7,10 @@ The background scanning engine and its scheduling.
 CONTENTS
 - ScanWorker (WorkManager job with a progress notification):
   1. Copies: only files sharing a byte size are hashed with SHA-256.
-  2. Analysis: new/changed items get labels, text, fingerprint and quality measurements.
-  3. Organise: categories, screenshot type and document details (with a larger text read first).
+  2. Analysis: new/changed items get labels, fingerprint and quality measurements.
+  2b. Text: screenshots and text-like pictures (IndexPolicy.needsScanText) get one ~1600 px text
+      read, unless Settings → Read text while scanning is off.
+  3. Organise: categories, screenshot type and document details.
   Results are saved in batches, so a stopped or killed scan resumes; a history row records each scan.
   When it completes it queues SmartCategoryWorker.
 - AutoScanWorker: daily scan while charging (if the user turned it on).

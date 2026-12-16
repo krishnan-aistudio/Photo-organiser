@@ -75,6 +75,11 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("autoOrganise", true)
         set(v) = p.edit().putBoolean("autoOrganise", v).apply()
 
+    /** The scan reads text in screenshots and pictures likely to carry it (bills, tickets, IDs, news). */
+    var scanReadsText: Boolean
+        get() = p.getBoolean("scanReadsText", true)
+        set(v) = p.edit().putBoolean("scanReadsText", v).apply()
+
     /** Last searches, newest first. Kept only on this phone. */
     var recentSearches: List<String>
         get() = try {

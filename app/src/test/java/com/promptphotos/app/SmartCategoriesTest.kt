@@ -9,9 +9,11 @@
 
 package com.promptphotos.app
 
+import com.promptphotos.app.domain.DocumentIntel
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.ScreenshotIntel
 import com.promptphotos.app.smartcat.CustomRule
 import com.promptphotos.app.smartcat.ExifFacts
 import com.promptphotos.app.smartcat.OriginAnalyser
@@ -517,5 +519,88 @@ class OriginAnalyserTest {
         assertNull(OriginAnalyser.generatorIn("Mis imagenes"))
         assertNull(OriginAnalyser.generatorIn("fluxus art"))
         assertEquals("imagen", OriginAnalyser.generatorIn("Google Imagen 3"))
+    }
+}
+
+/**
+ * Bills, tickets, ID cards and news as the scan now sees them: text read at about 1600 px for
+ * text-like pictures, plus labels, file names and the app named in a screenshot's file name.
+ */
+class ScanTextCategoriesTest {
+    /** A photo as the scan leaves it: document and screenshot details worked out from its text, as organiseItem does. */
+    private fun photo(
+        text: String = "", labels: List<Pair<String, Float>> = emptyList(), path: String = "DCIM/Camera/", name: String = "IMG_1.jpg",
+        w: Int = 1080, h: Int = 1350,
+    ): Photo {
+        val m = MediaItem(1, "content://media/external/images/media/1", name, path, path.trimEnd('/').substringAfterLast('/'), 1L, "image/jpeg", w, h, 1000)
+        val dt = DocumentIntel.classify(text)
+        val shot = if (ScreenshotIntel.confidence(m, text) >= 0.5f) ScreenshotIntel.classify(m, text) else null
+        val doc = if (dt != null || shot != null) DocumentIntel.extract(text, dt).copy(screenshotType = shot) else null
+        return Photo(m, IndexInfo(labels, text, 1L, 0L, 500.0), doc = doc)
+    }
+
+    /** Shown categories. */
+    private fun cats(p: Photo) = SmartMembership.effective(SmartClassifier.classify(p).hits.map { StoredHit(it.key, it.confidence, it.source) })
+
+    private fun shot(text: String, app: String) = photo(text, path = "Pictures/Screenshots/", name = "Screenshot_20261201-101010_$app.jpg", w = 1080, h = 2400)
+
+    // Test: A phone bill screenshot with "your bill" and "due by" is a bill.
+    @Test fun phoneBillScreenshotIsABill() {
+        assertTrue(SmartCatalog.BILLS in cats(shot("airtel\nYour bill for Nov 2026\nTotal amount ₹ 599.00\nDue by 05 Dec 2026\nPay now", "Airtel Thanks")))
+    }
+
+    // Test: A driving licence's "valid till" is not a coupon.
+    @Test fun drivingLicenceValidTillIsNotACoupon() {
+        val c = cats(photo("Indian Union Driving Licence\nIssued by Government of Kerala\nName: RAHUL KUMAR\nValid Till 11-05-2040\nBlood Group O+"))
+        assertTrue("${SmartCatalog.PERSONAL}.driving_licence" in c)
+        assertFalse(SmartCatalog.QR in c)
+    }
+
+    // Test: A news app screenshot and an Inshorts card are news.
+    @Test fun newsAppScreenshotsAreNews() {
+        assertTrue(SmartCatalog.NEWS in cats(shot("Manorama Online\nKerala\nHeavy rain: orange alert in 5 districts\nThe IMD has issued an orange alert.\n2 hours ago", "Manorama")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("Govt announces new pension scheme\nshort by Rahul / 10:30 am on 14 Dec 2026\nread more at The Hindu", "Inshorts")))
+    }
+
+    // Test: Generic words alone (an app saying "Updated 10:30 IST") are not news.
+    @Test fun genericWordsAloneAreNotNews() {
+        assertFalse(SmartCatalog.NEWS in cats(shot("Settings\nApp updated 10:30 IST\nVersion 2.1", "Settings")))
+    }
+
+    // Test: Labels alone sort newspapers and receipts; a passport label alone does not lock a photo away.
+    @Test fun labelsAloneSortNewspapersAndReceipts() {
+        assertTrue(SmartCatalog.NEWS in cats(photo(labels = listOf("Newspaper" to .9f, "Paper" to .6f))))
+        assertTrue("${SmartCatalog.DOCUMENTS}.receipts" in cats(photo(labels = listOf("Receipt" to .9f))))
+        assertFalse(SmartCatalog.PERSONAL in cats(photo(labels = listOf("Passport" to .9f))))
+    }
+
+    // Test: File and folder names sort IDs, tickets and bills before any text is read.
+    @Test fun fileNamesSortIdsTicketsAndBills() {
+        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in cats(photo(path = "Download/", name = "Aadhaar_card-front.jpg")))
+        assertTrue(SmartCatalog.TICKETS in cats(photo(path = "Download/", name = "eticket_PNR4512345678.jpg")))
+        assertTrue(SmartCatalog.BILLS in cats(photo(path = "Pictures/Bills/", name = "IMG_2.jpg")))
+        // Only whole words: "billgates" is not a bill.
+        assertFalse(SmartCatalog.BILLS in cats(photo(path = "Download/", name = "billgates_quote.jpg")))
+    }
+
+    // Test: The app named in a screenshot's file name sorts it; other apps' screenshots stay out.
+    @Test fun appInScreenshotNameSortsIt() {
+        assertTrue("${SmartCatalog.TICKETS}.trains" in cats(shot("", "IRCTC Rail Connect")))
+        assertTrue("${SmartCatalog.TICKETS}.movies" in cats(shot("", "BookMyShow")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("", "Manorama")))
+        val chat = cats(shot("hi\nok see you", "WhatsApp"))
+        assertFalse(SmartCatalog.NEWS in chat || SmartCatalog.TICKETS in chat || SmartCatalog.BILLS in chat || SmartCatalog.PERSONAL in chat)
+        // The app name only counts in a screenshot's name.
+        assertFalse(SmartCatalog.TICKETS in cats(photo(name = "IMG_irctc.jpg")))
+    }
+
+    // Test: Read text of real-looking documents lands in the right category.
+    @Test fun readTextOfDocumentsLandsInTheRightCategory() {
+        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in cats(photo("Government of India\nRahul Kumar\nDOB: 12/05/1990\nMALE\n1234 5678 9012")))
+        assertTrue("${SmartCatalog.PERSONAL}.pan" in cats(photo("INCOME TAX DEPARTMENT\nGOVT. OF INDIA\nPermanent Account Number\nABCPK1234F")))
+        assertTrue("${SmartCatalog.BILLS}.electricity" in cats(photo("KERALA STATE ELECTRICITY BOARD LTD\nConsumer No: 1156789012345\nBill Date 01/12/2026 Due Date 11/12/2026\nUnits 245")))
+        assertTrue("${SmartCatalog.TICKETS}.trains" in cats(photo("IRCTC\nElectronic Reservation Slip (ERS)\nPNR 4512345678\nTrain No./Name 16302 VENAD EXP")))
+        assertTrue("${SmartCatalog.TICKETS}.flights" in cats(photo("IndiGo\nBoarding Pass\nFrom COK To DEL\nFlight 6E 2345\nGate 4 Seat 12A")))
+        assertTrue(SmartCatalog.NEWS in cats(photo("THE HINDU\nKOCHI, MONDAY, DECEMBER 14, 2026\nState to roll out new metro line\nSTAFF REPORTER", labels = listOf("Newspaper" to .85f))))
     }
 }

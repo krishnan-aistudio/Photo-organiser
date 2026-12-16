@@ -655,6 +655,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ScanScheduler.setAuto(getApplication(), v)
     }
 
+    /** Read text during scans on/off. */
+    var scanReadsText by mutableStateOf(prefs.scanReadsText)
+        private set
+
+    /** Read text during scans on/off; turning it on scans so photos not read yet get read. */
+    fun updateScanReadsText(v: Boolean) {
+        scanReadsText = v; prefs.scanReadsText = v
+        if (v) ScanScheduler.runNow(getApplication())
+    }
+
     /** Auto-organise new photos on/off (arms or cancels the watcher). */
     fun updateAutoOrganise(v: Boolean) {
         autoOrganise = v; prefs.autoOrganise = v
