@@ -41,6 +41,7 @@ object MetadataReader {
                     make = tag(ExifInterface.TAG_MAKE), model = tag(ExifInterface.TAG_MODEL), software = tag(ExifInterface.TAG_SOFTWARE),
                     dateTimeOriginal = tag(ExifInterface.TAG_DATETIME_ORIGINAL), description = tag(ExifInterface.TAG_IMAGE_DESCRIPTION),
                     userComment = tag(ExifInterface.TAG_USER_COMMENT), artist = tag(ExifInterface.TAG_ARTIST),
+                    lensModel = tag(ExifInterface.TAG_LENS_MODEL),
                 )
                 // HEIF and other formats the parser doesn't walk: ExifInterface hands over their XMP.
                 if (signals.sourceTypes.isEmpty() && signals.creatorTool == null) {

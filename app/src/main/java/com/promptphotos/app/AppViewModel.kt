@@ -245,9 +245,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
 
-    /** True once the user unlocked ID & Personal Documents; reset when the app goes to the background. */
+    /** True once the user unlocked ID & Personal Documents and Medical; reset when the app goes to the background. */
     var idUnlocked by mutableStateOf(false)
-    /** Photos in ID & Personal Documents (kept up to date from Smart Categories by AppRoot). */
+    /** Photos in ID & Personal Documents and Medical (kept up to date from Smart Categories by AppRoot). */
     var privateUris by mutableStateOf<Set<String>>(emptySet())
 
     /** The photo shown full screen over any screen (null = none). */

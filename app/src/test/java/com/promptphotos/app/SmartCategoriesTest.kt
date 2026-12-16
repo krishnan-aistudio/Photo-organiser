@@ -3,8 +3,8 @@
   JVM unit tests for Smart Categories: catalog integrity, the classifier (including the Malayalam
   AI-generated political poster example), uncertainty, multi-label results, festivals, Malayalam
   encodings, news/politics, religion, finance, sports, social folders, business cards, wallpapers,
-  custom keywords, videos, manual-choice rules, script detection, 50,000-image timing, and the origin
-  analyser (OriginAnalyserTest).
+  custom keywords, videos, manual-choice rules, script detection, 50,000-image timing, the ten newer
+  categories (NewSmartCategoriesTest) and the origin analyser (OriginAnalyserTest).
 */
 
 package com.promptphotos.app
@@ -51,9 +51,9 @@ class SmartCategoriesTest {
 
     // ------------------------------------------------------------------ catalog
 
-    // Test: Catalog has seventeen categories with unique keys and real parents.
-    @Test fun catalogHasSeventeenCategoriesWithUniqueKeysAndRealParents() {
-        assertEquals(17, SmartCatalog.TOP.size)
+    // Test: Catalog has twenty-seven categories with unique keys and real parents.
+    @Test fun catalogHasTwentySevenCategoriesWithUniqueKeysAndRealParents() {
+        assertEquals(27, SmartCatalog.TOP.size)
         val keys = SmartCatalog.ALL.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
         SmartCatalog.SUBS.forEach { s ->
@@ -79,6 +79,15 @@ class SmartCategoriesTest {
             photo("Forwarded many times liked by instagram facebook"),
             photo("INCOME TAX DEPARTMENT GOVT. OF INDIA Permanent Account Number ABCDE1234F Date of Birth Aadhaar 1234 5678 9012 Driving Licence"),
             photo("", listOf("Sky" to 0.9f, "Pattern" to 0.9f), path = "Pictures/Wallpapers/", w = 1080, h = 2400),
+            photo("KSEB electricity bill consumer no due date airtel postpaid bill LPG cylinder refill water bill tax invoice GSTIN"),
+            photo("Patient name Rx Tab Dolo 650 1-0-1 after food haemoglobin reference range room rent covishield dose 1"),
+            photo("Boarding pass IndiGo 6E 123 IRCTC train no PNR redbus boarding point BookMyShow PVR admit one"),
+            photo("Scan & Pay BHIM UPI shop@okaxis wifi password coupon code barcode"),
+            photo("Warranty card serial no IMEI 1 user manual meeting notes to do list"),
+            photo("Good morning! Have a nice day forwarded many times", path = "WhatsApp/Media/WhatsApp Images/"),
+            photo("You are cordially invited wedding reception save the date"),
+            photo("", listOf("Sunset" to 0.9f, "Sky" to 0.9f, "Mountain" to 0.9f, "Beach" to 0.9f, "Waterfall" to 0.9f, "Flower" to 0.9f)),
+            photo("", listOf("Selfie" to 0.9f, "Bride" to 0.9f, "Cake" to 0.9f, "Balloon" to 0.9f, "Fireworks" to 0.9f, "Concert" to 0.9f, "Handwriting" to 0.9f, "Whiteboard" to 0.9f)),
         )
         val known = SmartCatalog.ALL.map { it.key }.toSet()
         for (p in inputs) {
@@ -310,6 +319,129 @@ class SmartCategoriesTest {
         val ad = shown(SmartClassifier.classify(photo("Tour package Dubai 4 nights. Bring your passport. Book now")))
         assertTrue(SmartCatalog.PERSONAL !in ad)
         assertTrue("${SmartCatalog.PERSONAL}.passport" !in ad)
+    }
+}
+
+/** Tests for the ten categories added in December 2026. */
+class NewSmartCategoriesTest {
+    private fun photo(
+        text: String = "", labels: List<Pair<String, Float>> = emptyList(), path: String = "DCIM/Camera/", name: String = "IMG_1.jpg",
+        w: Int = 1080, h: Int = 1350,
+    ): Photo {
+        val m = MediaItem(1, "content://media/external/images/media/1", name, path, path.trimEnd('/').substringAfterLast('/'), 1L, "image/jpeg", w, h, 1000)
+        return Photo(m, IndexInfo(labels, text, 1L, 0L, 500.0))
+    }
+
+    private fun cats(text: String = "", labels: List<Pair<String, Float>> = emptyList(), origin: OriginResult = OriginResult.UNKNOWN, path: String = "DCIM/Camera/", w: Int = 1080, h: Int = 1350) =
+        SmartMembership.effective(SmartClassifier.classify(photo(text, labels, path, w = w, h = h), origin).hits.map { StoredHit(it.key, it.confidence, it.source) })
+
+    private val camera = OriginResult(OriginType.CAMERA, ProvenanceStatus.UNKNOWN, 0f, emptyList())
+
+    // Test: Electricity and phone bills, and invoices.
+    @Test fun billsAndInvoices() {
+        val e = cats("Kerala State Electricity Board\nConsumer No 1234567\nUnits consumed 210\nAmount due Rs 1,450\nDue date 12/01/2027")
+        assertTrue(SmartCatalog.BILLS in e)
+        assertTrue("${SmartCatalog.BILLS}.electricity" in e)
+        val p = cats("Airtel postpaid bill\nBill date 01 Dec\nAmount payable 599")
+        assertTrue("${SmartCatalog.BILLS}.phone" in p)
+        assertTrue("${SmartCatalog.BILLS}.invoices" in cats("TAX INVOICE\nInvoice No 123\nGSTIN 32ABCDE1234F1Z5\nCGST SGST"))
+        // A phone plan ad with no bill words is not a bill.
+        assertTrue(SmartCatalog.BILLS !in cats("Jio unlimited data mobile plan"))
+    }
+
+    // Test: Prescriptions and lab reports are Medical, which is locked.
+    @Test fun medicalIsFoundAndLocked() {
+        val rx = cats("Dr. Anil Kumar MBBS\nPatient name: Anu\nRx\nTab Dolo 650 1-0-1 after food x 5 days")
+        assertTrue(SmartCatalog.MEDICAL in rx)
+        assertTrue("${SmartCatalog.MEDICAL}.prescriptions" in rx)
+        val lab = cats("Complete Blood Count\nHaemoglobin 13.2 g/dL\nBiological reference interval 12-16\nSample collected 10:00")
+        assertTrue("${SmartCatalog.MEDICAL}.lab_reports" in lab)
+        // One health word in a news poster is not enough.
+        assertTrue(SmartCatalog.MEDICAL !in cats("New hospital opens in Kochi"))
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.MEDICAL))
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey("${SmartCatalog.MEDICAL}.lab_reports"))
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.PERSONAL))
+        assertFalse(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.BILLS))
+    }
+
+    // Test: Flight, train, bus and movie tickets.
+    @Test fun ticketsAndBookings() {
+        val f = cats("IndiGo\nBoarding pass\n6E 534 COK - BLR\nGate 4 Seat 12A")
+        assertTrue(SmartCatalog.TICKETS in f)
+        assertTrue("${SmartCatalog.TICKETS}.flights" in f)
+        assertTrue("${SmartCatalog.TICKETS}.trains" in cats("IRCTC Electronic Reservation Slip\nPNR 4512345678\nTrain No 16302 Coach S4 Berth 32"))
+        assertTrue("${SmartCatalog.TICKETS}.buses" in cats("redBus ticket\nBoarding point: Vyttila\nDropping point: Majestic"))
+        assertTrue("${SmartCatalog.TICKETS}.movies" in cats("BookMyShow\nPVR Lulu Audi 3\nShow time 7:30 PM\nSeats F12, F13"))
+        // "train" alone is not a ticket.
+        assertTrue(SmartCatalog.TICKETS !in cats("Train your brain every day"))
+    }
+
+    // Test: UPI and Wi-Fi QR codes; a payment screenshot is not a QR code.
+    @Test fun qrCodes() {
+        val upi = cats("Scan & Pay\nBHIM UPI\nanu.store@okaxis")
+        assertTrue(SmartCatalog.QR in upi)
+        assertTrue("${SmartCatalog.QR}.upi" in upi)
+        assertTrue("${SmartCatalog.QR}.wifi" in cats("Wi-Fi password: guest123\nScan to connect"))
+        assertTrue(SmartCatalog.QR !in cats("Paid Rs 200 to anu.store@okaxis via UPI. Paytm"))
+    }
+
+    // Test: Handwritten notes and whiteboards come from labels; screenshots are not notes.
+    @Test fun notesAndWhiteboards() {
+        assertTrue("${SmartCatalog.NOTES}.handwritten" in cats("", listOf("Handwriting" to 0.95f)))
+        assertTrue("${SmartCatalog.NOTES}.whiteboards" in cats("", listOf("Whiteboard" to 0.9f)))
+        assertTrue(SmartCatalog.NOTES in cats("Meeting notes\nAction items: send report"))
+    }
+
+    // Test: Warranty cards, serial numbers and manuals.
+    @Test fun warrantyAndProductInfo() {
+        val w = cats("Warranty card\nDate of purchase 10/10/2026\nSerial No X12345\nDealer: ABC Electronics")
+        assertTrue(SmartCatalog.WARRANTY in w)
+        assertTrue("${SmartCatalog.WARRANTY}.cards" in w)
+        assertTrue("${SmartCatalog.WARRANTY}.serial_numbers" in w)
+        assertTrue("${SmartCatalog.WARRANTY}.manuals" in cats("User manual\nSafety instructions\nRead before use"))
+    }
+
+    // Test: Memes, WhatsApp forwards and good-morning wishes are Memes & Forwards.
+    @Test fun memesAndForwards() {
+        assertTrue("${SmartCatalog.FORWARDS}.wishes" in cats("Good morning! Have a nice day"))
+        assertTrue("${SmartCatalog.FORWARDS}.whatsapp" in cats("Forwarded many times"))
+        assertTrue("${SmartCatalog.FORWARDS}.memes" in cats("When you see the exam results lol"))
+        assertTrue(SmartCatalog.FORWARDS in cats("Happy Onam to all"))
+        // A family photo in WhatsApp's folder is not a forward.
+        assertTrue(SmartCatalog.FORWARDS !in cats("", listOf("Smile" to 0.9f), camera, path = "WhatsApp/Media/WhatsApp Images/"))
+    }
+
+    // Test: Scenery photos need two signs of nature and little text.
+    @Test fun natureAndScenery() {
+        val s = cats("", listOf("Sunset" to 0.9f, "Sky" to 0.9f, "Sea" to 0.8f), camera)
+        assertTrue(SmartCatalog.NATURE in s)
+        assertTrue("${SmartCatalog.NATURE}.sky" in s)
+        assertTrue("${SmartCatalog.NATURE}.mountains" in cats("", listOf("Mountain" to 0.95f, "Cloud" to 0.8f), camera))
+        // One plant label is not scenery; nor is a text poster with a sky.
+        assertTrue(SmartCatalog.NATURE !in cats("", listOf("Plant" to 0.9f), camera))
+        assertTrue(SmartCatalog.NATURE !in cats("Mega sale 50% off on all sarees buy now at our showroom today", listOf("Sky" to 0.9f, "Sunset" to 0.9f)))
+    }
+
+    // Test: Selfies from the front camera, the selfie label or the file name.
+    @Test fun selfies() {
+        val front = OriginAnalyser.analyse(ProvenanceSignals(), ExifFacts(make = "Google", model = "Pixel 8", lensModel = "Pixel 8 front camera 2.2mm f/2.2"), "PXL_1.jpg", "DCIM/Camera/")
+        assertTrue(OriginAnalyser.FRONT_CAMERA in front.evidence)
+        assertEquals(OriginType.CAMERA, front.type)
+        assertTrue(SmartCatalog.SELFIES in cats("", origin = front))
+        assertTrue(SmartCatalog.SELFIES in cats("", listOf("Selfie" to 0.9f)))
+        val back = OriginAnalyser.analyse(ProvenanceSignals(), ExifFacts(make = "Google", model = "Pixel 8", lensModel = "Pixel 8 back camera 6.9mm f/1.7"), "PXL_2.jpg", "DCIM/Camera/")
+        assertTrue(SmartCatalog.SELFIES !in cats("", listOf("Smile" to 0.9f), back))
+    }
+
+    // Test: Weddings, birthdays and invitations are Events; one word is not enough.
+    @Test fun events() {
+        val w = cats("", listOf("Bride" to 0.9f, "Event" to 0.8f), camera)
+        assertTrue(SmartCatalog.EVENTS in w)
+        assertTrue("${SmartCatalog.EVENTS}.weddings" in w)
+        assertTrue("${SmartCatalog.EVENTS}.birthdays" in cats("", listOf("Cake" to 0.9f, "Balloon" to 0.9f), camera))
+        assertTrue("${SmartCatalog.EVENTS}.invitations" in cats("We cordially invite you to the wedding of Anu and Arun. Venue: Town Hall"))
+        assertTrue(SmartCatalog.EVENTS !in cats("party tonight at 8"))
+        assertTrue(SmartCatalog.EVENTS !in cats("", listOf("Cake" to 0.9f), camera))
     }
 }
 

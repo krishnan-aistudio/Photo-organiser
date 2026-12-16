@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The lock on ID & Personal Documents. Opening the category, one of its subcategories, or one of
+  The lock on ID & Personal Documents and Medical. Opening either category, one of its subcategories, or one of
   its photos (from any screen: Photos, search, albums, the full-screen viewer) asks for the
   fingerprint, face or the phone's pattern / PIN first. Until then the screen shows only a lock;
   no photo and no extracted text. Once unlocked, everything stays open until the app goes to the
@@ -37,10 +37,20 @@ import com.promptphotos.app.ui.components.EmptyState
 
 /** Which categories, screens and photos are locked. */
 object IdLock {
-    /** ID & Personal Documents or one of its subcategories. */
-    fun isPrivateKey(key: String): Boolean = key == SmartCatalog.PERSONAL || key.startsWith(SmartCatalog.PERSONAL + ".")
+    /** Categories behind the lock. */
+    private val LOCKED = listOf(SmartCatalog.PERSONAL, SmartCatalog.MEDICAL)
 
-    /** Uris of every photo in ID & Personal Documents (any subcategory). */
+    /** ID & Personal Documents, Medical, or one of their subcategories. */
+    fun isPrivateKey(key: String): Boolean = LOCKED.any { key == it || key.startsWith("$it.") }
+
+    /** Title of the lock screen for [r]. */
+    fun titleFor(r: Route?): String = when {
+        r is Route.SmartCategoryDetail && (r.key == SmartCatalog.MEDICAL || r.key.startsWith(SmartCatalog.MEDICAL + ".")) -> "Medical"
+        r is Route.SmartCategoryDetail -> "ID & Personal Documents"
+        else -> "Private photo"
+    }
+
+    /** Uris of every photo in ID & Personal Documents or Medical (any subcategory). */
     fun privateUris(m: SmartCategoriesModel): Set<String> =
         m.groups.filterKeys(::isPrivateKey).values.flatMapTo(HashSet()) { g -> g.items.map { it.media.uri } }
 
@@ -57,7 +67,7 @@ object IdLock {
 
     /** Asks for fingerprint, face or pattern; unlocks the category for this visit to the app. */
     fun unlock(vm: AppViewModel, ctx: android.content.Context) {
-        IdUnlock.unlock(ctx, "Unlock ID documents") { ok, msg ->
+        IdUnlock.unlock(ctx, "Unlock private documents") { ok, msg ->
             if (ok) vm.idUnlocked = true
             else if (msg != null) Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
         }
@@ -66,12 +76,12 @@ object IdLock {
 
 /** Shown in place of a locked screen. Asks once on arrival; the button asks again. */
 @Composable
-fun IdLockedScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun IdLockedScreen(vm: AppViewModel, title: String = "Private photo", onBack: () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { IdLock.unlock(vm, ctx) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar("ID & Personal Documents", onBack) },
+        topBar = { BackTopBar(title, onBack) },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).testTag("idLocked"),
