@@ -219,7 +219,6 @@ fun OrganisationScreen(vm: AppViewModel) {
                             1 -> "checking for copies (${vm.scanDone} of ${vm.scanTotal})"
                             2 -> "analysing photos (${vm.scanDone} of ${vm.scanTotal})"
                             3 -> "organising (${vm.scanDone} of ${vm.scanTotal})"
-                            4 -> "reading text (${vm.scanDone} of ${vm.scanTotal})"
                             else -> "starting"
                         }
                         s.pending > 0 -> "waiting to scan"

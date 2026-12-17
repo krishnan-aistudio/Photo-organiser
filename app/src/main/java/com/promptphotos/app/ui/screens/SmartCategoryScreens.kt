@@ -419,7 +419,14 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
                 if (m.progressTotal > 0) LinearProgressIndicator(progress = { m.progressDone / m.progressTotal.toFloat() }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            vm.scanning -> Text("Photo scan running — Smart Categories update when it finishes.", fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+            vm.scanning -> {
+                Text(
+                    if (vm.scanTotal > 0) "Scanning ${"%,d".format(vm.scanDone)} of ${"%,d".format(vm.scanTotal)}…" else "Scanning…",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
+                )
+                if (vm.scanTotal > 0) LinearProgressIndicator(progress = { vm.scanDone / vm.scanTotal.toFloat() }, modifier = Modifier.fillMaxWidth().testTag("smartScanProgress"))
+                else LinearProgressIndicator(Modifier.fillMaxWidth().testTag("smartScanProgress"))
+            }
             m.analysed > m.processed -> Banner("${"%,d".format(m.analysed - m.processed)} analysed images still to sort.", Brand.Amber) {
                 TextButton(onClick = { m.start() }) { Text("Sort now") }
             }

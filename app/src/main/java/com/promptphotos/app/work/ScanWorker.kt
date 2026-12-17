@@ -59,10 +59,10 @@ import java.util.concurrent.TimeUnit
  * Stage 1 – copies: only files that share a byte size with another file are read and
  *           fingerprinted (SHA-256), so most files are never read at all.
  * Stage 2 – analysis: each new or changed item gets labels, a look-alike fingerprint and
- *           sharpness/brightness estimates from a small thumbnail.
- * Stage 2b – text: pictures likely to carry text (screenshots, paper, saved or downloaded images;
- *           IndexPolicy.needsScanText) get one text read at about 1600 px, unless turned off in
- *           Settings. Any other photo is read when the user taps "Read text" (TextReadWorker).
+ *           sharpness/brightness estimates from a small thumbnail. Pictures likely to carry text
+ *           (screenshots, paper, saved or downloaded images; IndexPolicy.needsScanText) also get one
+ *           text read at about 1600 px, unless turned off in Settings. Any other photo is read when
+ *           the user taps "Read text" (TextReadWorker).
  * Stage 3 – organise: categories with confidence, screenshot type and document details
  *           are worked out from what stage 2 found (and any text already read). Nothing
  *           leaves the phone.
@@ -125,50 +125,33 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             }
             lib.save()
 
-            // ---- stage 2: analysis
-            val todo = scoped.filter { lib.needsIndex(it) }
+            // ---- stage 2: analysis, and text in pictures likely to carry it (screenshots, paper, saved or
+            // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
+            val readText = prefs.scanReadsText
+            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
                 val analyzer = Analyzer(ctx)
                 try {
                     for ((i, m) in todo.withIndex()) {
                         if (isStopped) throw CancellationException()
-                        /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
-                        val old = lib[m.uri]
-                        val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
-                        if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
+                        if (lib.needsIndex(m)) {
+                            /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
+                            val old = lib[m.uri]
+                            val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
+                            if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
+                        }
+                        if (readText && lib.needsScanText(m)) {
+                            // If the read fails, keep what was there and don't try again for this file version.
+                            val text = analyzer.deepText(m)
+                            lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
+                            organiseItem(lib, m)
+                        }
                         val done = i + 1
                         if (done % 10 == 0 || done == todo.size) report(STAGE_ANALYSE, done, todo.size)
                         if (done % 25 == 0) {
                             lib.save()
                             tryForeground("Analysing photos", done, todo.size)
-                        }
-                    }
-                } finally {
-                    analyzer.close()
-                }
-            }
-            lib.save()
-
-            // ---- stage 2b: text, only in pictures likely to carry it (screenshots, paper, saved or
-            // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
-            val toRead = if (prefs.scanReadsText) scoped.filter { lib.needsScanText(it) } else emptyList()
-            if (toRead.isNotEmpty()) {
-                tryForeground("Reading text", 0, toRead.size)
-                val analyzer = Analyzer(ctx)
-                try {
-                    for ((i, m) in toRead.withIndex()) {
-                        if (isStopped) throw CancellationException()
-                        // If the read fails, keep what was there and don't try again for this file version.
-                        val text = analyzer.deepText(m)
-                        lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
-                        organiseItem(lib, m)
-                        organised++
-                        val done = i + 1
-                        if (done % 10 == 0 || done == toRead.size) report(STAGE_TEXT, done, toRead.size)
-                        if (done % 25 == 0) {
-                            lib.save()
-                            tryForeground("Reading text", done, toRead.size)
                         }
                     }
                 } finally {
@@ -275,8 +258,6 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         const val STAGE_ANALYSE = 2
         /** Stage number: organise. */
         const val STAGE_ORGANISE = 3
-        /** Stage number: reading text in pictures likely to carry it. */
-        const val STAGE_TEXT = 4
         /** Input key: scan type (manual, auto, new-media). */
         const val KEY_TYPE = "type"
         /** Bytes in a megabyte. */

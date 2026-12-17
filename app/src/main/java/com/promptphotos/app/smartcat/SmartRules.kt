@@ -17,6 +17,8 @@ data class StoredHit(val key: String, val confidence: Float, val source: String,
  * - Automatic results are shown only at or above [SmartClassifier.SHOW_AT].
  * - An image in a subcategory is also in its parent. Removing the parent removes its subcategories.
  * - Disabled categories (and subcategories of a disabled parent) are hidden, not deleted.
+ * - An image in ID & Personal Documents is shown only there (it is locked away); only categories
+ *   the user added by hand are shown with it.
  */
 object SmartMembership {
     /** Effective categories of one image. */
@@ -38,7 +40,14 @@ object SmartMembership {
             out += h.key
             if (parent != null && parent !in removed) out += parent
         }
-        return out.filterTo(HashSet()) { k -> enabled(k) && (SmartCatalog.parentOf(k)?.let(enabled) ?: true) }
+        val shown = out.filterTo(HashSet()) { k -> enabled(k) && (SmartCatalog.parentOf(k)?.let(enabled) ?: true) }
+        return if (SmartCatalog.PERSONAL in shown) idOnly(shown, stored) else shown
+    }
+
+    /** ID & Personal Documents and its subcategories, plus anything the user added by hand. */
+    private fun idOnly(shown: Set<String>, stored: List<StoredHit>): Set<String> {
+        val manual = stored.filter { it.source == Source.MANUAL }.mapTo(HashSet()) { it.key }
+        return shown.filterTo(HashSet()) { it == SmartCatalog.PERSONAL || SmartCatalog.parentOf(it) == SmartCatalog.PERSONAL || it in manual }
     }
 
     /**
