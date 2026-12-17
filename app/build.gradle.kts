@@ -147,6 +147,10 @@ dependencies {
     // On-device photo understanding (free, offline)
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Hindi and Marathi text (Devanagari), bundled like the Latin model.
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
+    // Other Indian languages: Tesseract, with language packs downloaded only when turned on in Settings.
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // Camera / software / XMP tags for the Smart Categories provenance check
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Built-in video player

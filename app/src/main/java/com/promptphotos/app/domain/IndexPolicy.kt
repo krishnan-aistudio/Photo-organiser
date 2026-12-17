@@ -86,10 +86,12 @@ object IndexPolicy {
      * The scan reads text (at about 1600 px) for photos likely to carry it, so bills, tickets, ID cards
      * and news screenshots are sorted without asking: screenshots, pictures ML Kit labels as paper,
      * receipt, poster, newspaper and so on, and pictures saved in chat, download or scan folders or
-     * named like a document. Camera photos of people and places are skipped. Once per file version.
+     * named like a document. Camera photos of people and places are skipped. Once per file version,
+     * and once more after the user adds a text language ([readAgainBefore], the time it was added).
      */
-    fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>): Boolean {
-        if (m.isVideo || s == null || s.indexedAt == 0L || s.deepTextAt > 0 || changed(s, m)) return false
+    fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L): Boolean {
+        // Read already, unless a language pack was added since (then it is read again with it).
+        if (m.isVideo || s == null || s.indexedAt == 0L || (s.deepTextAt > 0 && s.deepTextAt >= readAgainBefore) || changed(s, m)) return false
         if (ScreenshotIntel.confidence(m, "") >= 0.5f) return true
         if (labels.any { it.lowercase() in TEXT_LABELS }) return true
         val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')

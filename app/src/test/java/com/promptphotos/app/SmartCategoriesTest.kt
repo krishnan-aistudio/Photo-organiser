@@ -628,4 +628,32 @@ class ScanTextCategoriesTest {
         // With ID & Personal Documents turned off, the photo shows in its other categories again.
         assertTrue(SmartCatalog.DOCUMENTS in SmartMembership.effective(stored) { it != SmartCatalog.PERSONAL })
     }
+
+    // Test: News, bills, tickets and wishes in other Indian languages land in the right category.
+    @Test fun indianLanguageTextLandsInTheRightCategory() {
+        assertTrue(SmartCatalog.NEWS in cats(shot("ब्रेकिंग न्यूज़\nदिल्ली में भारी बारिश", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("தமிழ் செய்திகள்\nமுக்கிய செய்தி", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("ব্রেকিং নিউজ\nকলকাতা", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("బ్రేకింగ్ న్యూస్", "Chrome")))
+        assertTrue(SmartCatalog.BILLS in cats(shot("बिजली बिल\nदेय राशि ₹ 1,240", "Chrome")))
+        assertTrue("${SmartCatalog.BILLS}.electricity" in cats(shot("மின் கட்டணம்\n₹ 820", "Chrome")))
+        assertTrue(SmartCatalog.TICKETS in cats(shot("रेल टिकट\nPNR 4512345678", "Chrome")))
+        assertTrue("${SmartCatalog.FORWARDS}.wishes" in cats(photo("शुभ प्रभात\nआपका दिन शुभ हो", path = "WhatsApp/Media/WhatsApp Images/")))
+    }
+
+    // Test: Hindi words match whole words only, and with or without the nukta.
+    @Test fun hindiWordsMatchWholeWordsWithOrWithoutNukta() {
+        // "बिल्डिंग" (building) is not a bill.
+        assertFalse(SmartCatalog.BILLS in cats(shot("नई बिल्डिंग\nफ्लैट उपलब्ध", "Chrome")))
+        // "ख़बर" with a nukta and "खबर" without are the same word.
+        assertTrue(SmartCatalog.NEWS in cats(shot("बड़ी ख़बर\nसमाचार", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("बड़ी खबर\nसमाचार", "Chrome")))
+    }
+
+    // Test: Everyday Hindi "आधार" (basis) and "भारत सरकार" alone don't make an ID; Aadhaar's own lines do.
+    @Test fun hindiGovernmentWordsAloneAreNotAnId() {
+        assertFalse(SmartCatalog.PERSONAL in cats(shot("भारत सरकार ने परिणाम के आधार पर फैसला लिया", "Chrome")))
+        assertTrue(SmartCatalog.PERSONAL in cats(photo("भारत सरकार\nGovernment of India\nजन्म तिथि/DOB: 12/05/1990\n1234 5678 9012\nमेरा आधार, मेरी पहचान", path = "Download/")))
+    }
+
 }

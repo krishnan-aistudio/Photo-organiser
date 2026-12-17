@@ -6,3 +6,7 @@
 -keep class com.promptphotos.app.work.AutoScanWorker { <init>(...); }
 -keep class com.promptphotos.app.smartcat.SmartCategoryWorker { <init>(...); }
 -keep class com.promptphotos.app.backup.BackupWorker { <init>(...); }
+
+# Tesseract4Android: its native code reads and calls these classes' fields and methods by name.
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }
