@@ -239,7 +239,7 @@ object SmartClassifier {
         // ---- Religious
         "$RELIGIOUS.hindu" to t(0.55f, "krishna", "shiva", "siva", "ganesh", "ganesha", "ganapathi", "vishnu", "lakshmi", "saraswati",
             "durga", "ayyappa", "ayyappan", "sabarimala", "guruvayur", "guruvayurappan", "hanuman", "mahadev", "bhagavan", "bhagavathi",
-            "kshetram", "pooja", "puja", "namah", "ॐ", "ഭഗവാൻ", "ക്ഷേത്രം", "കൃഷ്ണ", "ശിവ", "ഗണപതി", "അയ്യപ്പ", "ശബരിമല",
+            "kshetram", "temple", "pooja", "puja", "namah", "ॐ", "ഭഗവാൻ", "ക്ഷേത്രം", "കൃഷ്ണ", "ശിവ", "ഗണപതി", "അയ്യപ്പ", "ശബരിമല",
             "ഗുരുവായൂർ", "ദേവി", "ഭഗവതി", "പൂജ", "നമഃ") +
             t(S, "om namah shivaya", "hare krishna", "jai shri ram", "jai sri ram", "swamiye saranam", "സ്വാമിയേ ശരണം"),
         "$RELIGIOUS.christian" to t(0.55f, "jesus", "christ", "bible", "amen", "psalm", "psalms", "gospel", "saint", "easter", "pope",
@@ -308,7 +308,7 @@ object SmartClassifier {
         "$TRAVEL.posters" to t(0.55f, "package", "packages", "itinerary") +
             t(S, "tour package", "holiday package", "honeymoon package", "per person", "re:\\b\\d\\s*n\\s*\\d\\s*d\\b"),
         "$TRAVEL.maps" to t(0.5f, "directions", "route", "km", "navigation") + t(S, "google maps", "your location", "fastest route"),
-        "$TRAVEL.hotels" to t(0.55f, "hotel", "resort", "homestay", "check in", "check out", "booking", "suite"),
+        "$TRAVEL.hotels" to t(0.55f, "hotel", "resort", "homestay", "check in", "check out", "hotel booking", "suite"),
         "$TRAVEL.beaches" to t(0.55f, "beach", "kovalam", "varkala", "cherai"),
         "$TRAVEL.mountains" to t(0.55f, "hills", "hill station", "munnar", "ooty", "manali", "trek", "trekking"),
         "$TRAVEL.historical" to t(0.55f, "fort", "palace", "heritage", "historical", "museum", "monument", "കോട്ട", "കൊട്ടാരം"),
@@ -345,13 +345,11 @@ object SmartClassifier {
         PERSONAL to t(W, "aadhaar", "aadhar", "uidai", "passport", "licence", "license", "elector", "dob", "ആധാർ") +
             t(S, "government of india", "income tax department", "permanent account number", "driving licence", "driving license",
                 "unique identification authority", "election commission", "identity card", "id card", "republic of india",
-                "date of birth", "this is to certify", "certify that", "mark sheet", "marksheet", "birth certificate",
-                "re:\\b[a-z]{5}\\d{4}[a-z]\\b", "re:\\b\\d{4} \\d{4} \\d{4}\\b", "re:\\bp ind[a-z]{2,}"),
-        "$PERSONAL.aadhaar" to t(0.7f, "aadhaar", "aadhar", "uidai", "ആധാർ") +
-            t(0.9f, "unique identification authority", "re:\\b\\d{4} \\d{4} \\d{4}\\b"),
-        "$PERSONAL.pan" to t(0.9f, "income tax department", "permanent account number", "re:\\b[a-z]{5}\\d{4}[a-z]\\b"),
+                "date of birth", "this is to certify", "certify that", "mark sheet", "marksheet", "birth certificate"),
+        "$PERSONAL.aadhaar" to t(0.7f, "aadhaar", "aadhar", "uidai", "ആധാർ") + t(0.9f, "unique identification authority"),
+        "$PERSONAL.pan" to t(0.9f, "income tax department", "permanent account number"),
         "$PERSONAL.driving_licence" to t(0.9f, "driving licence", "driving license", "licence to drive", "transport department"),
-        "$PERSONAL.passport" to t(0.5f, "passport") + t(0.9f, "re:\\bp ind[a-z]{2,}", "republic of india passport"),
+        "$PERSONAL.passport" to t(0.5f, "passport") + t(0.9f, "republic of india passport"),
         "$PERSONAL.voter_id" to t(0.5f, "elector", "epic") + t(0.9f, "election commission of india", "elector photo identity card"),
         "$PERSONAL.id_cards" to t(0.5f, "employee id", "student id", "college id") + t(0.8f, "identity card", "id card"),
         "$PERSONAL.certificates" to t(0.5f, "certificate", "marksheet", "diploma", "degree") +
@@ -607,20 +605,7 @@ object SmartClassifier {
 
         // 3. what the existing organiser found (categories, documents, screenshots, folders)
         val path = (m.relPath + "/" + m.bucket).lowercase()
-        existing[Category.FOOD]?.let { ev.add(FOOD, it * 0.95f, reason = "food photo") }
-        existing[Category.TRAVEL]?.let { ev.add(TRAVEL, it * 0.9f, reason = "travel photo") }
-        existing[Category.MEMES]?.let { ev.add(MEMES, it, reason = "meme-like") }
-        existing[Category.SOCIAL]?.let { ev.add(SOCIAL, it, reason = "social app folder") }
-        existing[Category.DOCUMENTS]?.let { ev.add(DOCUMENTS, it, reason = "document") }
-        existing[Category.RECEIPTS]?.let { ev.add("$DOCUMENTS.receipts", it, reason = "receipt") }
-        when (p.docType) {
-            DocType.RECEIPT -> ev.add("$DOCUMENTS.receipts", 0.85f)
-            DocType.INVOICE -> { ev.add("$DOCUMENTS.invoices", 0.85f); ev.add("$BILLS.invoices", 0.85f, reason = "invoice") }
-            DocType.BILL -> { ev.add("$DOCUMENTS.bills", 0.85f); ev.add(BILLS, 0.85f, reason = "bill") }
-            DocType.TICKET -> { ev.add("$DOCUMENTS.tickets", 0.85f); ev.add(TICKETS, 0.85f, reason = "ticket") }
-            DocType.IDENTITY -> { ev.add("$DOCUMENTS.identity", 0.8f); ev.add(PERSONAL, 0.8f, reason = "identity document") }
-            DocType.GENERAL, null -> {}
-        }
+        legacyRules(ev, existing, p.docType, isShot, labels)
         if (isShot) when (p.screenshotType) {
             ScreenshotType.PAYMENT -> ev.add("$FINANCE.banking", 0.65f, reason = "payment screenshot")
             ScreenshotType.SHOPPING -> ev.add("$ADS.shopping", 0.6f, reason = "shopping screenshot")
@@ -635,13 +620,16 @@ object SmartClassifier {
         if (path.contains("instagram")) ev.add("$SOCIAL.instagram", 0.85f, reason = "Instagram folder")
         if (path.contains("facebook") || path.contains("messenger")) ev.add("$SOCIAL.facebook", 0.85f, reason = "Facebook folder")
 
-        // Business cards: a phone number with an e-mail or website on a short, non-screenshot text.
-        if (!isShot && letters in 20..400 && PHONE_RX.containsMatchIn(text) && (EMAIL_RX.containsMatchIn(text) || WEB_RX.containsMatchIn(text))) {
+        // Business cards: a phone number with an e-mail or website on a short, non-screenshot text, not a chat forward.
+        if (!isShot && !existing.containsKey(Category.SOCIAL) && letters in 20..400 && PHONE_RX.containsMatchIn(text) && (EMAIL_RX.containsMatchIn(text) || WEB_RX.containsMatchIn(text))) {
             ev.add("$DOCUMENTS.business_cards", if (labels.containsKey("business card")) 0.85f else 0.65f, reason = "phone + e-mail/web")
         }
 
         // 3b. file and folder names, and the app named in a screenshot's file name (works before any text is read)
         nameRules(ev, m.name, path, isShot)
+
+        // ID numbers (Aadhaar, PAN, passport code line), only with other ID evidence
+        idNumberRules(ev, text, p.docType == DocType.IDENTITY)
 
         // 4. qualifiers that need two kinds of evidence
         // Certificates are personal documents too.
@@ -806,6 +794,102 @@ object SmartClassifier {
         for ((hints, key, w) in APP_HINTS) if (hints.any { app.contains(" $it ") }) addWithParent(ev, key, w, "screenshot of an app")
     }
 
+    /** An Aadhaar-shaped number: 12 digits in groups of 4, not inside a longer number, first digit 2 to 9. */
+    private val AADHAAR_RX = Regex("""(?<![\d-])([2-9]\d{3})[ -](\d{4})[ -](\d{4})(?![\d-])""")
+    /** A PAN: 5 letters (the 4th is the holder type), 4 digits, 1 letter, in capitals as printed. */
+    private val PAN_RX = Regex("""(?<![A-Za-z0-9])[A-Z]{3}[ABCFGHLJPT][A-Z]\d{4}[A-Z](?![A-Za-z0-9])""")
+    /** A passport's machine-readable line: "P<IND...". */
+    private val MRZ_RX = Regex("""P<IND[A-Z<]{4,}""")
+
+    /**
+     * Step 3c: ID numbers. A product page, phone number or order id can look like one, so a number
+     * counts fully only with other ID evidence (an ID word or phrase, or an identity document);
+     * alone it adds too little to show. Aadhaar numbers must also pass their Verhoeff check digit.
+     */
+    private fun idNumberRules(ev: Evidence, text: String, identityDoc: Boolean) {
+        /** Other ID evidence already found. */
+        val backed = identityDoc || ev[PERSONAL] >= W
+        val w = if (backed) 0.9f else 0.3f
+        if (AADHAAR_RX.findAll(text).any { verhoeff(it.groupValues.drop(1).joinToString("")) }) {
+            ev.add("$PERSONAL.aadhaar", w, reason = "Aadhaar number"); ev.add(PERSONAL, w)
+        }
+        if (PAN_RX.containsMatchIn(text)) { ev.add("$PERSONAL.pan", w, reason = "PAN number"); ev.add(PERSONAL, w) }
+        if (MRZ_RX.containsMatchIn(text.replace(" ", ""))) { ev.add("$PERSONAL.passport", w, reason = "passport code line"); ev.add(PERSONAL, w) }
+    }
+
+    /** Verhoeff check-digit test, used by Aadhaar numbers (1 random 12-digit number in 10 passes). */
+    fun verhoeff(digits: String): Boolean {
+        var c = 0
+        digits.reversed().forEachIndexed { i, ch -> c = VD[c][VP[i % 8][ch - '0']] }
+        return c == 0
+    }
+    /** Verhoeff multiplication table. */
+    private val VD = arrayOf(
+        intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9), intArrayOf(1, 2, 3, 4, 0, 6, 7, 8, 9, 5), intArrayOf(2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+        intArrayOf(3, 4, 0, 1, 2, 8, 9, 5, 6, 7), intArrayOf(4, 0, 1, 2, 3, 9, 5, 6, 7, 8), intArrayOf(5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+        intArrayOf(6, 5, 9, 8, 7, 1, 0, 4, 3, 2), intArrayOf(7, 6, 5, 9, 8, 2, 1, 0, 4, 3), intArrayOf(8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+        intArrayOf(9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+    )
+    /** Verhoeff permutation table. */
+    private val VP = arrayOf(
+        intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9), intArrayOf(1, 5, 7, 6, 2, 8, 3, 0, 9, 4), intArrayOf(5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+        intArrayOf(8, 9, 1, 6, 0, 4, 3, 5, 2, 7), intArrayOf(9, 4, 5, 3, 1, 2, 7, 6, 8, 0), intArrayOf(4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+        intArrayOf(2, 7, 9, 3, 8, 0, 6, 4, 1, 5), intArrayOf(7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+    )
+
+    /** Text categories that make a picture "something", so the organiser's generic guesses (document, meme) step back. */
+    private val TEXT_TOPICS = listOf(NEWS, FESTIVALS, RELIGIOUS, POLITICS, EVENTS, FOOD, EDUCATION, FINANCE, SPORTS, TECH, ADS, TRAVEL, "$FORWARDS.wishes")
+
+    /** True if [ev] shows one of [topics] or a subcategory of one. */
+    private fun shows(ev: Evidence, topics: List<String>) =
+        ev.scores.any { (k, v) -> v >= SHOW_AT && topics.any { k == it || k.startsWith("$it.") } }
+
+    /**
+     * Step 3: what the existing organiser found. Its broad guesses are only used where they mean
+     * something: "document" for paper (a known document type, paper-like labels, or a photo with no
+     * clearer topic), never for screenshots or forwards; "meme-like" only when the text says nothing
+     * clearer (a good-morning wish or a poster isn't a meme); "travel" and "receipt" from a screenshot
+     * only through the text rules.
+     */
+    private fun legacyRules(ev: Evidence, existing: Map<Category, Float>, docType: DocType?, isShot: Boolean, labels: Map<String, Float>) {
+        /** The text already names a topic (then it isn't "just a meme"), or a meme (then it isn't "a document"). */
+        val topical = shows(ev, TEXT_TOPICS)
+        val named = topical || shows(ev, listOf(MEMES))
+        /** Saved from a chat or social app: a forward, not a paper document, unless the text says so. */
+        val social = existing.containsKey(Category.SOCIAL)
+        /** Known paper document types. */
+        val paper = docType != null && docType != DocType.GENERAL
+        // Leaves, wet leaves and green scenery get "fruit" / "vegetable" / "drink" labels; scenery wins unless a dish is seen.
+        val scenery = labels.any { (l, c) -> c >= 0.6f && l in SCENERY }
+        val dish = labels.keys.any { it in DISH_LABELS }
+        if (!scenery || dish) existing[Category.FOOD]?.let { ev.add(FOOD, it * 0.95f, reason = "food photo") }
+        if (!isShot) existing[Category.TRAVEL]?.let { ev.add(TRAVEL, it * 0.9f, reason = "travel photo") }
+        // A caption over a scenery photo is a poster, not a meme.
+        // On its own (a caption on a shared picture) it is a hint, not a meme; meme words or labels make it one.
+        if (!topical && !scenery) existing[Category.MEMES]?.let { ev.add(MEMES, it * 0.75f, reason = "meme-like") }
+        existing[Category.SOCIAL]?.let { ev.add(SOCIAL, it, reason = "social app folder") }
+        val docLabel = labels.keys.any { it in DOC_LABELS }
+        if (!isShot && (paper || docLabel || (!named && !social))) existing[Category.DOCUMENTS]?.let { ev.add(DOCUMENTS, it, reason = "document") }
+        if (!isShot || docType?.isReceiptLike == true) existing[Category.RECEIPTS]?.let { ev.add("$DOCUMENTS.receipts", it, reason = "receipt") }
+        // Bills, tickets and IDs have their own categories; a screenshot of one isn't also a "document".
+        val doc = !isShot
+        when (docType) {
+            DocType.RECEIPT -> ev.add("$DOCUMENTS.receipts", 0.85f)
+            DocType.INVOICE -> { if (doc) ev.add("$DOCUMENTS.invoices", 0.85f); ev.add("$BILLS.invoices", 0.85f, reason = "invoice") }
+            DocType.BILL -> { if (doc) ev.add("$DOCUMENTS.bills", 0.85f); ev.add(BILLS, 0.85f, reason = "bill") }
+            DocType.TICKET -> { if (doc) ev.add("$DOCUMENTS.tickets", 0.85f); ev.add(TICKETS, 0.85f, reason = "ticket") }
+            DocType.IDENTITY -> { if (doc) ev.add("$DOCUMENTS.identity", 0.8f); ev.add(PERSONAL, 0.8f, reason = "identity document") }
+            DocType.GENERAL, null -> {}
+        }
+    }
+
+    /** Labels that mean food on a plate or in a pack, not just something green. */
+    private val DISH_LABELS = setOf("food", "cuisine", "dish", "meal", "dessert", "cake", "pizza", "bread", "baked goods", "fast food",
+        "sushi", "noodle", "pasta", "sandwich", "salad", "soup", "cookie", "chocolate", "cheeseburger", "hot dog", "bento", "tableware", "cutlery")
+
+    /** Labels of paper documents. */
+    private val DOC_LABELS = setOf("paper", "receipt", "menu", "document", "newspaper", "passport")
+
     /** Adds evidence to [key] and to its parent category, so the sub-type rules of step 4 keep it. */
     private fun addWithParent(ev: Evidence, key: String, w: Float, reason: String) {
         ev.add(key, w, reason = reason)
@@ -820,13 +904,14 @@ object SmartClassifier {
         // of the category itself; strong phrases stay.
         for (parent in listOf(BILLS, MEDICAL, TICKETS, QR, WARRANTY)) {
             val need = if (parent == MEDICAL) 0.35f else 0.45f
-            if (ev[parent] < need) SmartCatalog.subsOf(parent).forEach { if (ev[it.key] < LIKELY) ev.scores.remove(it.key) }
+            // A QR sub-type always needs a QR word: "Google Pay" on a payment screen isn't a QR code.
+            if (ev[parent] < need) SmartCatalog.subsOf(parent).forEach { if (parent == QR || ev[it.key] < LIKELY) ev.scores.remove(it.key) }
         }
         if (ev[MEDICAL] >= SHOW_AT && ev[BILLS] >= 0.45f) ev.add("$MEDICAL.hospital_bills", minOf(ev[MEDICAL], ev[BILLS] + 0.15f))
         // A UPI id next to "scan" or "QR" is a UPI QR code (a payment screenshot only shows the id).
         if (UPI_ID_RX.containsMatchIn(text) && (tokens.contains("scan") || tokens.contains("qr"))) ev.add("$QR.upi", 0.8f, reason = "UPI id + scan")
         // Memes & Forwards: memes, WhatsApp images with text, forwarded messages, good-morning wishes, festival greetings.
-        val meme = maxOf(ev["$MEMES.funny"], ev["$MEMES.jokes"], ev["$MEMES.viral"], ev["$MEMES.comedy_posters"], existing[Category.MEMES] ?: 0f)
+        val meme = maxOf(ev["$MEMES.funny"], ev["$MEMES.jokes"], ev["$MEMES.viral"], ev["$MEMES.comedy_posters"], ev[MEMES])
         if (meme >= SHOW_AT) ev.add("$FORWARDS.memes", meme)
         if (path.contains("whatsapp") && !path.contains("status") && letters >= 15 && origin.type != OriginType.CAMERA) ev.add("$FORWARDS.whatsapp", 0.65f, reason = "WhatsApp image with text")
         val festival = SmartCatalog.subsOf(FESTIVALS).maxOfOrNull { ev[it.key] } ?: 0f
