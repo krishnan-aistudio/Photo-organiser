@@ -121,9 +121,10 @@ class Analyzer(ctx: Context) {
             val image = InputImage.fromBitmap(bmp, 0)
             val read = textRecognizer.process(image).await()
             // The language packs the user turned on; only their Indian-script words are added. Tesseract is
-            // the slowest step by far, so it is skipped when ML Kit finds no text at all: ML Kit marks lines
-            // of any script, even ones it can't read.
-            val packs = if (read.textBlocks.isEmpty()) "" else indic?.read(bmp).orEmpty()
+            // the slowest step by far, so it only runs when ML Kit saw a line it couldn't read clearly
+            // (ML Kit marks lines of any script, and Indian scripts get a low confidence).
+            val lines = read.textBlocks.flatMap { b -> b.lines.map { it.text to it.confidence } }
+            val packs = if (indic == null || !IndicText.worthPackRead(lines)) "" else indic?.read(bmp).orEmpty()
             cleanText(IndicText.merge(read.text, packs))
         } catch (_: Exception) {
             null

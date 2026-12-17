@@ -64,6 +64,18 @@ object IndicText {
             .filter { it.isNotBlank() }.joinToString("\n")
 
     /** The English reader's text with the extra lines from the other readers added below it. */
+    /** ML Kit reads clear English lines with a confidence above this; Indian-script lines it can't read score lower. */
+    const val CLEAR_LATIN = 0.7f
+
+    /**
+     * True if the language packs (Tesseract, the slowest step of the scan by far) are worth running on a
+     * picture, from ML Kit's lines and confidences: only when some line is not clear English, which is how
+     * ML Kit's Latin reader sees Malayalam, Hindi and other Indian scripts. No text at all, or only clear
+     * English (bills, tickets, chats in English), skips them.
+     */
+    fun worthPackRead(lines: List<Pair<String, Float>>): Boolean =
+        lines.any { (text, confidence) -> text.count { it.isLetterOrDigit() } >= 2 && confidence < CLEAR_LATIN }
+
     fun merge(latin: String, vararg extra: String): String =
         (listOf(latin) + extra.map(::keepIndic)).filter { it.isNotBlank() }.joinToString("\n")
 }

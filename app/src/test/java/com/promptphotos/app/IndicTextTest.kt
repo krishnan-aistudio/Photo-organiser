@@ -9,6 +9,7 @@ package com.promptphotos.app
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.smartcat.TextLanguage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,5 +47,18 @@ class IndicTextTest {
         assertEquals(TextLanguage.GUJARATI, TextLanguage.detect("બ્રેકિંગ ન્યૂઝ").first())
         assertEquals(TextLanguage.PUNJABI, TextLanguage.detect("ਬ੍ਰੇਕਿੰਗ ਨਿਊਜ਼").first())
         assertEquals(TextLanguage.ODIA, TextLanguage.detect("ବ୍ରେକିଂ ନ୍ୟୁଜ୍").first())
+    }
+
+    // Test: The slow language packs run only when ML Kit saw a line it couldn't read clearly.
+    @Test fun languagePacksRunOnlyForUnclearLines() {
+        // No text, or only clear English: skipped.
+        assertFalse(IndicText.worthPackRead(emptyList()))
+        assertFalse(IndicText.worthPackRead(listOf("TOTAL Rs 250.00" to 0.95f, "Thank you" to 0.9f)))
+        // A stray mark with low confidence is not a line of text.
+        assertFalse(IndicText.worthPackRead(listOf("~" to 0.2f)))
+        // An Indian-script line read as garbled Latin, next to a clear web address: run.
+        assertTrue(IndicText.worthPackRead(listOf("manoramanews.com" to 0.92f, "aeoo6))g)o" to 0.41f)))
+        // Confidence not available (0): run, as before.
+        assertTrue(IndicText.worthPackRead(listOf("Breaking" to 0f)))
     }
 }
