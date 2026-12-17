@@ -63,7 +63,7 @@ data class CategoryHit(val category: Category, val confidence: Float, val source
  */
 object Categoriser {
     /** Bumped whenever the rules change, so the scan re-sorts photos (cheap: no image is read). */
-    const val VERSION = 1
+    const val VERSION = 2
     /** Shown in albums at or above this confidence. */
     const val SHOW_AT = 0.6f
     /** Called "likely" at or above this; between [SHOW_AT] and this it is "possibly". */
@@ -157,9 +157,11 @@ object Categoriser {
             when {
                 docType?.isReceiptLike == true -> { add(Category.RECEIPTS, 0.85f); add(Category.DOCUMENTS, 0.7f) }
                 docType == DocType.TICKET -> { add(Category.DOCUMENTS, 0.8f); add(Category.TRAVEL, 0.7f) }
-                docType != null && shot < 0.5f -> add(Category.DOCUMENTS, if (docType == DocType.GENERAL) 0.75f else 0.85f)
+                // Lots of text alone in a chat or social app's folder is a poster or forward, not a document.
+                docType != null && shot < 0.5f && (docType != DocType.GENERAL || !social) ->
+                    add(Category.DOCUMENTS, if (docType == DocType.GENERAL) 0.75f else 0.85f)
             }
-            if (text.length > 120 && shot < 0.5f) add(Category.DOCUMENTS, 0.75f)
+            if (text.length > 120 && shot < 0.5f && !social) add(Category.DOCUMENTS, 0.75f)
             if (labels.any { it.first in setOf("receipt", "paper", "menu", "document") }) add(Category.DOCUMENTS, 0.65f)
 
             if (shot >= 0.5f) {
