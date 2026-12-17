@@ -41,8 +41,11 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
     /** True once the first list arrived from the database. */
     var loaded by mutableStateOf(false)
         private set
-    /** True if the app may read documents. */
+    /** True if there is something to scan: the storage permission (Android 10) or picked folders or files. */
     var access by mutableStateOf(DocAccess.granted(app))
+        private set
+    /** Picked folders and files (Android 11+). */
+    var sources by mutableStateOf(DocSources.all(app))
         private set
     /** True while the document scan runs. */
     var scanning by mutableStateOf(false)
@@ -75,8 +78,24 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Checks access again (after the user comes back from system settings). */
-    fun recheck() { access = DocAccess.granted(getApplication()) }
+    /** Checks access again (after a permission dialog or the picker). */
+    fun recheck() {
+        sources = DocSources.all(getApplication())
+        access = DocAccess.granted(getApplication())
+    }
+
+    /** Keeps a folder or file picked in Android's picker. */
+    fun addSource(uri: android.net.Uri, isFolder: Boolean) {
+        DocSources.add(getApplication(), uri, isFolder)
+        recheck()
+    }
+
+    /** Stops reading a picked folder or file and forgets its documents. */
+    fun removeSource(s: DocSources.Source) {
+        DocSources.remove(getApplication(), s)
+        recheck()
+        viewModelScope.launch(Dispatchers.IO) { dao.deleteUnder(s.uri) }
+    }
 
     /** Starts the document scan. */
     fun scan() { if (access) DocScheduler.scan(getApplication()) }

@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   The document scan: its own background job (WorkManager), separate from the photo scan. Started only
-  by the "Scan documents" button. Finds document files (DocFinder), reads new or changed ones
+  by the "Scan documents" button. Finds document files (DocFinder: whole storage on Android 10, the picked folders and files on Android 11+), reads new or changed ones
   (DocReader), sorts them (DocClassifier) and saves them in batches to documents.db, so a stopped
   scan resumes. Forgets files that are gone. DocScheduler starts and stops it.
 */
@@ -27,7 +27,6 @@ import com.promptphotos.app.security.IdText
 import com.promptphotos.app.security.TextVault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class DocScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
@@ -35,19 +34,19 @@ class DocScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
-        if (!DocAccess.granted(ctx)) return@withContext Result.success()
+        if (DocAccess.usesStoragePermission() && !DocAccess.storageGranted(ctx)) return@withContext Result.success()
         val dao = DocDatabase.get(ctx).files()
         tryForeground(0, 0)
         setProgress(workDataOf(DONE to 0, TOTAL to -1))
-        val root = DocAccess.root()
-        val found = DocFinder.find(root) { isStopped }
+        val found = DocFinder.findAll(ctx) { isStopped }
         if (isStopped) return@withContext Result.success()
         val known = dao.all().associateBy { it.path }
-        // Forget files that are gone, but never because storage couldn't be listed.
-        if (root.listFiles() != null) {
+        // Forget files that are gone or no longer in a picked folder, but never when a source couldn't be listed.
+        if (found != null) {
             val present = found.mapTo(HashSet()) { it.path }
             known.keys.filter { it !in present }.chunked(500).forEach { dao.delete(it) }
         }
+        if (found == null) return@withContext Result.success()
         val todo = found.filter { f -> known[f.path].let { it == null || needsRead(it, f) || it.rulesVersion < DocClassifier.VERSION } }
         if (todo.isEmpty()) return@withContext Result.success()
         setProgress(workDataOf(DONE to 0, TOTAL to todo.size))
@@ -57,7 +56,7 @@ class DocScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ct
                 if (isStopped) break
                 val old = known[f.path]
                 val read = old == null || needsRead(old, f)
-                val text = if (read) reader.read(File(f.path)) else TextVault.open(old!!.text).orEmpty()
+                val text = if (read) reader.read(f.path, f.name) else TextVault.open(old!!.text).orEmpty()
                 val result = DocClassifier.classify(f.name, f.folder, text)
                 val locked = result.categories.any { it.locked }
                 val stored = if (locked && text.isNotEmpty()) TextVault.seal(text) ?: IdText.mask(text) else text

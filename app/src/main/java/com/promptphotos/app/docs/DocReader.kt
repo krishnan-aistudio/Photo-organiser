@@ -11,6 +11,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -19,18 +20,18 @@ import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.work.IndicOcr
 import kotlinx.coroutines.tasks.await
 import java.io.File
+import java.io.InputStream
 
-class DocReader(ctx: Context) : AutoCloseable {
+class DocReader(private val ctx: Context) : AutoCloseable {
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
     private val indicLazy = lazy { IndicOcr.reader(ctx) }
 
-    /** Text of [file] (may be empty: unreadable, locked or old binary formats). */
-    suspend fun read(file: File): String = try {
-        val name = file.name
+    /** Text of the document at [path], a file path or a picked content:// uri ("" if unreadable). */
+    suspend fun read(path: String, name: String): String = try {
         when {
-            DocText.ext(name) == "pdf" -> readPdf(file)
-            DocText.isZipOffice(name) -> file.inputStream().buffered().use { DocText.readZipOffice(name, it) }
-            DocText.isPlain(name) -> file.inputStream().use { DocText.readPlain(it) }
+            DocText.ext(name) == "pdf" -> openFd(path)?.let { readPdf(it) }.orEmpty()
+            DocText.isZipOffice(name) -> openStream(path)?.buffered()?.use { DocText.readZipOffice(name, it) }.orEmpty()
+            DocText.isPlain(name) -> openStream(path)?.use { DocText.readPlain(it) }.orEmpty()
             else -> ""
         }
     } catch (e: Exception) {
@@ -40,10 +41,17 @@ class DocReader(ctx: Context) : AutoCloseable {
         ""
     }
 
+    private fun openStream(path: String): InputStream? =
+        if (DocFinder.isUri(path)) ctx.contentResolver.openInputStream(Uri.parse(path)) else File(path).inputStream()
+
+    private fun openFd(path: String): ParcelFileDescriptor? =
+        if (DocFinder.isUri(path)) ctx.contentResolver.openFileDescriptor(Uri.parse(path), "r")
+        else ParcelFileDescriptor.open(File(path), ParcelFileDescriptor.MODE_READ_ONLY)
+
     /** First [PDF_PAGES] pages drawn on white and read. Password-protected PDFs throw and give "". */
-    private suspend fun readPdf(file: File): String {
+    private suspend fun readPdf(descriptor: ParcelFileDescriptor): String {
         val out = StringBuilder()
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+        descriptor.use { fd ->
             PdfRenderer(fd).use { pdf ->
                 for (i in 0 until minOf(PDF_PAGES, pdf.pageCount)) {
                     val bmp = pdf.openPage(i).use { page ->
