@@ -8,6 +8,7 @@
 
 package com.promptphotos.app.work
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -47,9 +48,14 @@ import com.promptphotos.app.video.VideoScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The scanning engine. Runs in WorkManager with a progress notification, so it keeps
@@ -58,7 +64,7 @@ import java.util.concurrent.TimeUnit
  *
  * Stage 1 – copies: only files that share a byte size with another file are read and
  *           fingerprinted (SHA-256), so most files are never read at all.
- * Stage 2 – analysis: each new or changed item gets labels, a look-alike fingerprint and
+ * Stage 2 – analysis (2 to 4 photos at a time): each new or changed item gets labels, a look-alike fingerprint and
  *           sharpness/brightness estimates from a small thumbnail. Pictures likely to carry text
  *           (screenshots, paper, saved or downloaded images; IndexPolicy.needsScanText) also get one
  *           text read at about 1600 px, unless turned off in Settings. Any other photo is read when
@@ -133,32 +139,63 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
-                val analyzer = Analyzer(ctx)
-                try {
-                    for ((i, m) in todo.withIndex()) {
-                        if (isStopped) throw CancellationException()
-                        if (lib.needsIndex(m)) {
-                            /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
-                            val old = lib[m.uri]
-                            val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
-                            if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
-                        }
-                        if (readText && lib.needsScanText(m, readAgainBefore)) {
-                            // If the read fails, keep what was there and don't try again for this file version.
-                            val text = analyzer.deepText(m)
-                            lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
-                            organiseItem(lib, m)
-                        }
-                        val done = i + 1
-                        if (done % 10 == 0 || done == todo.size) report(STAGE_ANALYSE, done, todo.size)
-                        if (done % 25 == 0) {
-                            lib.save()
-                            tryForeground("Analysing photos", done, todo.size)
+                /** Photos are analysed several at a time: decoding, labelling and text reading overlap. */
+                val workers = parallelism(ctx).coerceAtMost(todo.size)
+                /** Next photo to hand out, photos finished, failures. */
+                val next = AtomicInteger(0)
+                val done = AtomicInteger(0)
+                val analysedCount = AtomicInteger(0)
+                val errorCount = AtomicInteger(0)
+                coroutineScope {
+                    /** Progress, notification and saves, from one place, while the workers run. */
+                    val ticker = launch {
+                        var lastSave = System.currentTimeMillis()
+                        while (true) {
+                            delay(PROGRESS_EVERY_MS)
+                            val d = done.get()
+                            report(STAGE_ANALYSE, d, todo.size)
+                            tryForeground("Analysing photos", d, todo.size)
+                            // Saved every few seconds (not every few photos), so a killed scan resumes nearby
+                            // without the screens rebuilding all the time while the scan runs.
+                            if (System.currentTimeMillis() - lastSave >= SAVE_EVERY_MS) { lib.save(); lastSave = System.currentTimeMillis() }
                         }
                     }
-                } finally {
-                    analyzer.close()
+                    (1..workers).map {
+                        launch {
+                            /** Each worker has its own ML Kit clients and Tesseract reader (Tesseract isn't thread-safe). */
+                            val analyzer = Analyzer(ctx)
+                            try {
+                                while (true) {
+                                    if (isStopped) throw CancellationException()
+                                    val i = next.getAndIncrement()
+                                    if (i >= todo.size) break
+                                    val m = todo[i]
+                                    if (lib.needsIndex(m)) {
+                                        /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
+                                        val old = lib[m.uri]
+                                        val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
+                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet() } else errorCount.incrementAndGet()
+                                    }
+                                    if (readText && lib.needsScanText(m, readAgainBefore)) {
+                                        // If the read fails, keep what was there and don't try again for this file version.
+                                        val text = analyzer.deepText(m)
+                                        lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
+                                        organiseItem(lib, m)
+                                    }
+                                    done.incrementAndGet()
+                                }
+                            } finally {
+                                analyzer.close()
+                            }
+                        }
+                    }.joinAll()
+                    ticker.cancel()
                 }
+                analysed += analysedCount.get()
+                errors += errorCount.get()
+                // A worker that saw Stop only ends itself; end the scan here too.
+                if (isStopped) throw CancellationException()
+                report(STAGE_ANALYSE, todo.size, todo.size)
             }
             lib.save()
 
@@ -166,21 +203,17 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val toOrganise = scoped.filter { lib.needsSmart(it) }
             if (toOrganise.isNotEmpty()) {
                 tryForeground("Organising photos", 0, toOrganise.size)
-                val analyzer = Analyzer(ctx)
-                try {
-                    for ((i, m) in toOrganise.withIndex()) {
-                        if (isStopped) throw CancellationException()
-                        organiseItem(lib, m)
-                        organised++
-                        val done = i + 1
-                        if (done % 20 == 0 || done == toOrganise.size) report(STAGE_ORGANISE, done, toOrganise.size)
-                        if (done % 100 == 0) {
-                            lib.save()
-                            tryForeground("Organising photos", done, toOrganise.size)
-                        }
+                // No image is read here, so no ML Kit models are opened.
+                for ((i, m) in toOrganise.withIndex()) {
+                    if (isStopped) throw CancellationException()
+                    organiseItem(lib, m)
+                    organised++
+                    val done = i + 1
+                    if (done % 20 == 0 || done == toOrganise.size) report(STAGE_ORGANISE, done, toOrganise.size)
+                    if (done % 500 == 0) {
+                        lib.save()
+                        tryForeground("Organising photos", done, toOrganise.size)
                     }
-                } finally {
-                    analyzer.close()
                 }
             }
             lib.save()
@@ -264,6 +297,20 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         const val KEY_TYPE = "type"
         /** Bytes in a megabyte. */
         const val MB = 1024L * 1024L
+        /** How often the analysis stage updates its progress bar. */
+        private const val PROGRESS_EVERY_MS = 1_000L
+        /** How often the analysis stage writes results to the database. */
+        private const val SAVE_EVERY_MS = 15_000L
+
+        /**
+         * Photos analysed at the same time: half the CPU cores, 2 to 4 (2 on low-memory phones), so the
+         * phone stays usable. Each one holds a ~1600 px picture and its own ML Kit / Tesseract readers.
+         */
+        fun parallelism(ctx: Context): Int {
+            val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            if (am?.isLowRamDevice == true) return 2
+            return (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+        }
         /** Notification channel id. */
         private const val CHANNEL = "scan"
         /** Notification id for the scan. */
