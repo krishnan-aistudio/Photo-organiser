@@ -79,7 +79,7 @@ class SmartCategoriesTest {
             photo("Tour package 3N 4D per person Munnar hotel resort fort beach google maps"),
             photo("This is to certify that boarding pass PNR"),
             photo("Forwarded many times liked by instagram facebook"),
-            photo("INCOME TAX DEPARTMENT GOVT. OF INDIA Permanent Account Number ABCDE1234F Date of Birth Aadhaar 1234 5678 9012 Driving Licence"),
+            photo("INCOME TAX DEPARTMENT GOVT. OF INDIA Permanent Account Number ABCDE1234F Date of Birth Aadhaar 2345 6789 0124 Driving Licence"),
             photo("", listOf("Sky" to 0.9f, "Pattern" to 0.9f), path = "Pictures/Wallpapers/", w = 1080, h = 2400),
             photo("KSEB electricity bill consumer no due date airtel postpaid bill LPG cylinder refill water bill tax invoice GSTIN"),
             photo("Patient name Rx Tab Dolo 650 1-0-1 after food haemoglobin reference range room rent covishield dose 1"),
@@ -307,7 +307,7 @@ class SmartCategoriesTest {
 
     // Test: Aadhaar and driving licence texts get their own subcategories.
     @Test fun aadhaarAndDrivingLicenceAreFound() {
-        val a = shown(SmartClassifier.classify(photo("Government of India\nUnique Identification Authority of India\n1234 5678 9012\nDOB: 01/01/1990")))
+        val a = shown(SmartClassifier.classify(photo("Government of India\nUnique Identification Authority of India\n2345 6789 0124\nDOB: 01/01/1990")))
         assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in a)
         val d = shown(SmartClassifier.classify(photo("Union of India Driving Licence\nTransport Department Kerala\nDate of Birth 01-01-1990")))
         assertTrue("${SmartCatalog.PERSONAL}.driving_licence" in d)
@@ -573,6 +573,18 @@ class ScanTextCategoriesTest {
         assertFalse(SmartCatalog.NEWS in cats(shot("https://m.facebook.com/photo\nLike Comment Share", "Chrome")))
     }
 
+    // Test: A Malayalam news article is news from its English time stamp alone (no language pack),
+    // whether or not it was cropped out of a screenshot.
+    @Test fun newsArticleTimeStampIsNews() {
+        val latin = "st Updated: 05 December 2026, 02:04 PM IST\n2 min\nFollow us on"
+        assertTrue(SmartCatalog.NEWS in cats(photo(latin, path = "Pictures/", w = 1010, h = 1377)))
+        assertTrue(SmartCatalog.NEWS in cats(shot(latin, "Chrome")))
+        // With the Malayalam pack: headline and "news desk" are read too.
+        assertTrue(SmartCatalog.NEWS in cats(photo("മണ്ഡല പുനർനിർണയ ബില്ലിനെ പരിഹസിച്ച് ആൻഡ്രിയ\nന്യൂസ് ഡെസ്ക്\n$latin", path = "Pictures/")))
+        // An app's "Updated on 5 Dec 2026" (no time of day) is not news.
+        assertFalse(SmartCatalog.NEWS in cats(shot("Gallery Organiser\nUpdated on 5 Dec 2026\nInstall", "Play Store")))
+    }
+
     // Test: Generic words alone (an app saying "Updated 10:30 IST") are not news.
     @Test fun genericWordsAloneAreNotNews() {
         assertFalse(SmartCatalog.NEWS in cats(shot("Settings\nApp updated 10:30 IST\nVersion 2.1", "Settings")))
@@ -607,7 +619,7 @@ class ScanTextCategoriesTest {
 
     // Test: Read text of real-looking documents lands in the right category.
     @Test fun readTextOfDocumentsLandsInTheRightCategory() {
-        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in cats(photo("Government of India\nRahul Kumar\nDOB: 12/05/1990\nMALE\n1234 5678 9012")))
+        assertTrue("${SmartCatalog.PERSONAL}.aadhaar" in cats(photo("Government of India\nRahul Kumar\nDOB: 12/05/1990\nMALE\n2345 6789 0124")))
         assertTrue("${SmartCatalog.PERSONAL}.pan" in cats(photo("INCOME TAX DEPARTMENT\nGOVT. OF INDIA\nPermanent Account Number\nABCPK1234F")))
         assertTrue("${SmartCatalog.BILLS}.electricity" in cats(photo("KERALA STATE ELECTRICITY BOARD LTD\nConsumer No: 1156789012345\nBill Date 01/12/2026 Due Date 11/12/2026\nUnits 245")))
         assertTrue("${SmartCatalog.TICKETS}.trains" in cats(photo("IRCTC\nElectronic Reservation Slip (ERS)\nPNR 4512345678\nTrain No./Name 16302 VENAD EXP")))
@@ -653,7 +665,7 @@ class ScanTextCategoriesTest {
     // Test: Everyday Hindi "आधार" (basis) and "भारत सरकार" alone don't make an ID; Aadhaar's own lines do.
     @Test fun hindiGovernmentWordsAloneAreNotAnId() {
         assertFalse(SmartCatalog.PERSONAL in cats(shot("भारत सरकार ने परिणाम के आधार पर फैसला लिया", "Chrome")))
-        assertTrue(SmartCatalog.PERSONAL in cats(photo("भारत सरकार\nGovernment of India\nजन्म तिथि/DOB: 12/05/1990\n1234 5678 9012\nमेरा आधार, मेरी पहचान", path = "Download/")))
+        assertTrue(SmartCatalog.PERSONAL in cats(photo("भारत सरकार\nGovernment of India\nजन्म तिथि/DOB: 12/05/1990\n2345 6789 0124\nमेरा आधार, मेरी पहचान", path = "Download/")))
     }
 
 }

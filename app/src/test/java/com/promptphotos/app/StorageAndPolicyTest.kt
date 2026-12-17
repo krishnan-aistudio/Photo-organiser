@@ -132,6 +132,9 @@ class StorageAndPolicyTest {
         // Read again once after a text language was added (at time 10), not again after that.
         assertTrue(IndexPolicy.needsScanText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), readAgainBefore = 10))
         assertFalse(IndexPolicy.needsScanText(state(deep = 11), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), readAgainBefore = 10))
+        // A camera-folder photo whose text was read on request is read again too, once.
+        assertTrue(IndexPolicy.needsScanText(state(deep = 9), Fx.media(1), emptyList(), readAgainBefore = 10))
+        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1), emptyList(), readAgainBefore = 10))
         assertFalse(IndexPolicy.needsScanText(null, Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
     }
