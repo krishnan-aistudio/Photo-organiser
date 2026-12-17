@@ -40,6 +40,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.promptphotos.app.ui.theme.Glass
+import com.promptphotos.app.ui.theme.LocalGlass
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.security.SecureWindow
 import com.promptphotos.app.ui.screens.IdLock
@@ -260,7 +262,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
             val privatePhoto = IdLock.isPrivatePhoto(vm, u)
             if (privatePhoto && !vm.idUnlocked) {
                 BackHandler { vm.viewing = null }
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { IdLockedScreen(vm) { vm.viewing = null } }
+                Box(Modifier.fillMaxSize().background(if (LocalGlass.current) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.background)) { IdLockedScreen(vm) { vm.viewing = null } }
                 return@let
             }
             if (privatePhoto) SecureWindow()
@@ -322,20 +324,24 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
             if (!inAlbums) vm.push(Route.Albums)
             else while (vm.stack.last() != Route.Albums && vm.stack.size > 1) vm.pop()
         }
+        val glass = LocalGlass.current
         Row(
             Modifier.weight(1f).height(side + 8.dp)
-                .shadow(10.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+                .then(if (glass) Modifier else Modifier.shadow(10.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)))
                 .clip(RoundedCornerShape(50))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
+                .background(if (glass) Glass.FloatingFill else MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                .border(if (glass) 1.dp else 0.5.dp, if (glass) Glass.Edge else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
                 .selectableGroup()
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { i, (label, filled, outlined) ->
                 val on = !inAlbums && vm.tab == i
+                // Glass: the open tab is a solid blue pill with white icon and label, like a switched-on tile.
+                val onColor = if (glass) Color.White else MaterialTheme.colorScheme.primary
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))
+                    Modifier.weight(1f).fillMaxHeight().padding(vertical = if (glass) 5.dp else 0.dp).clip(RoundedCornerShape(50))
+                        .then(if (glass && on) Modifier.background(Glass.Blue) else Modifier)
                         .selectable(selected = on, role = Role.Tab, onClick = { if (inAlbums) vm.home(i) else vm.selectTab(i) })
                         .testTag("tab_$i"),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -343,13 +349,13 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
                 ) {
                     Icon(
                         if (on) filled else outlined, contentDescription = null,
-                        tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (on) onColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(26.dp),
                     )
                     Text(
                         label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (on) onColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }

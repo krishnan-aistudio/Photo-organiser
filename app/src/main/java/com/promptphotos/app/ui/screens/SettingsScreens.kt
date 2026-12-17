@@ -173,7 +173,7 @@ private fun ChoiceDialog(title: String, options: List<Pair<Int, String>>, select
     )
 }
 
-private val THEMES = listOf(0 to "Follow phone", 1 to "Light", 2 to "Dark")
+private val THEMES = listOf(3 to "Glass", 0 to "Follow phone", 1 to "Light", 2 to "Dark")
 private val LARGE_SIZES = listOf(5, 10, 25, 50, 100).map { it to "$it MB" }
 
 /** Settings: a search bar, then rows grouped into rounded cards. Details open on their own pages. */

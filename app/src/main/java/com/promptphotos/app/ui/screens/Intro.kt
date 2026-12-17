@@ -65,6 +65,7 @@ import com.promptphotos.app.ui.AccessActions
 import com.promptphotos.app.ui.components.AppLogo
 import com.promptphotos.app.ui.components.IconBadge
 import com.promptphotos.app.ui.theme.Brand
+import com.promptphotos.app.ui.theme.LocalGlass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -130,7 +131,7 @@ fun OnboardingScreen(onDone: () -> Unit) {
     val last = state.currentPage == pages.lastIndex
 
     Column(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFE7F1FF), MaterialTheme.colorScheme.background)))
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (LocalGlass.current) Color.Transparent else Color(0xFFE7F1FF), MaterialTheme.colorScheme.background)))
             .systemBarsPadding().padding(bottom = 16.dp),
     ) {
         HorizontalPager(state, modifier = Modifier.weight(1f).testTag("onboardingPager")) { i ->

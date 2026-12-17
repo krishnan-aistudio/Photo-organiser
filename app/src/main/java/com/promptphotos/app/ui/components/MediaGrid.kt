@@ -81,6 +81,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.promptphotos.app.ui.theme.Glass
+import com.promptphotos.app.ui.theme.LocalGlass
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.data.DeletionText
 import com.promptphotos.app.domain.DeleteGuard
@@ -381,7 +383,7 @@ fun TileShareButton(name: String, items: List<Photo>, tag: String, modifier: Mod
     val ctx = LocalContext.current
     Box(
         modifier.padding(6.dp).size(32.dp).clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .background(if (LocalGlass.current) Glass.FloatingFill else MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
             .clickable(onClickLabel = "Share") { shareAll(ctx, items) }
             .semantics { contentDescription = "Share $name" }
             .testTag(tag),
