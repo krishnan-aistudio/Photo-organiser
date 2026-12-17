@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.Flow
 /** One document file found on the phone. */
 @Entity(tableName = "doc_file")
 data class DocFileEntity(
-    /** Absolute path; the key. */
+    /** Absolute file path (Android 10) or picked content:// document uri; the key. */
     @PrimaryKey val path: String,
     /** File name with extension. */
     val name: String,
@@ -68,6 +68,10 @@ interface DocFileDao {
     /** Forgets files deleted or moved away. */
     @Query("DELETE FROM doc_file WHERE path IN (:paths)")
     fun delete(paths: List<String>)
+
+    /** Forgets every file whose path starts with [prefix] (a removed folder) or equals it (a removed file). */
+    @Query("DELETE FROM doc_file WHERE path = :prefix OR substr(path, 1, length(:prefix) + 10) = :prefix || '/document/'")
+    fun deleteUnder(prefix: String)
 
     /** Sets or clears the user's category for a file. */
     @Query("UPDATE doc_file SET manual = :key WHERE path = :path")

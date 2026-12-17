@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The app manifest: permissions (photos/videos, all files for documents, notifications, foreground work, internet for ads),
+  The app manifest: permissions (photos/videos, notifications, foreground work, internet for ads),
   the Application class, ad configuration, the main Activity and
   WorkManager's foreground service type.
 -->
@@ -14,10 +14,6 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- Document Organiser: reads PDF, Word, Excel and text files anywhere on storage (Android 11+). -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
     <!-- Background scan with a visible progress notification -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

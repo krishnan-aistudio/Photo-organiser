@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Document Organiser screens: the Docs tab (access, the "Scan documents" button and its own progress,
+  Document Organiser screens: the Docs tab (access: the photo permission on Android 10, picked folders and files on Android 11+; the "Scan documents" button and its own progress,
   search, category tiles), a category's file list, and one file (open, share, move to another
   category, "Why this category?", the text read from it). ID and Medical are behind the fingerprint lock.
 */
@@ -10,6 +10,10 @@ package com.promptphotos.app.ui.screens
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.outlined.Folder
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,6 +87,7 @@ import com.promptphotos.app.Route
 import com.promptphotos.app.docs.DocAccess
 import com.promptphotos.app.docs.DocCategory
 import com.promptphotos.app.docs.DocFile
+import com.promptphotos.app.docs.DocFinder
 import com.promptphotos.app.docs.DocText
 import com.promptphotos.app.docs.DocsModel
 import com.promptphotos.app.domain.DocumentIntel
@@ -127,9 +132,11 @@ fun docIcon(c: DocCategory): ImageVector = when (c) {
 @Composable
 fun DocsTab(vm: AppViewModel, access: AccessActions) {
     val m = docsModel()
-    // Coming back from the system "All files access" page.
+    // Coming back from a permission dialog or the picker.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { m.recheck() }
-    val ctx = LocalContext.current
+    // Android's folder and file pickers (kept here, outside the list, so a result is never lost).
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { m.addSource(it, true) } }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> uris.forEach { m.addSource(it, false) } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -141,22 +148,23 @@ fun DocsTab(vm: AppViewModel, access: AccessActions) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = pad.calculateBottomPadding() + FloatingBarSpace + 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (!m.access) {
-                item {
-                    AppCard(Modifier.fillMaxWidth().testTag("docsAccess")) {
-                        Text("Allow file access", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text(
-                            "Needed to find PDF, Word, Excel and text files. Files stay on your phone.",
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Button(
-                            onClick = { if (DocAccess.usesSettingsSwitch()) DocAccess.openSettings(ctx) else access.request() },
-                            modifier = Modifier.testTag("docsAllow"),
-                        ) { Text("Allow") }
+            if (DocAccess.usesStoragePermission()) {
+                // Android 10: the same permission dialog as photos and videos.
+                if (!m.access) {
+                    item {
+                        AppCard(Modifier.fillMaxWidth().testTag("docsAccess")) {
+                            Text("Allow access to files", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Needed to find PDF, Word, Excel and text files. Files stay on your phone.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(10.dp))
+                            Button(onClick = { access.request() }, modifier = Modifier.testTag("docsAllow")) { Text("Allow") }
+                        }
                     }
+                    return@LazyColumn
                 }
-                return@LazyColumn
+            } else {
+                // Android 11+: the user picks folders or files in Android's own picker.
+                item { DocSourcesCard(m, { folder.launch(null) }, { files.launch(DocAccess.PICK_TYPES) }) }
+                if (!m.access) return@LazyColumn
             }
             item { DocScanCard(m) }
             item {
@@ -195,6 +203,30 @@ fun DocsTab(vm: AppViewModel, access: AccessActions) {
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+    }
+}
+
+/** Picked folders and files, with Add folder, Add files and remove (Android 11+). */
+@Composable
+private fun DocSourcesCard(m: DocsModel, addFolder: () -> Unit, addFiles: () -> Unit) {
+    AppCard(Modifier.fillMaxWidth().testTag("docsAccess")) {
+        Text(if (m.sources.isEmpty()) "Choose folders" else "Folders", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        if (m.sources.isEmpty()) Text(
+            "Pick the folders with your documents, like Documents or WhatsApp Documents. Files stay on your phone.",
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        for (src in m.sources) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("docSource")) {
+                Icon(if (src.isFolder) Icons.Outlined.Folder else Icons.Filled.Description, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(src.label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                IconButton(onClick = { m.removeSource(src) }) { Icon(Icons.Filled.Close, contentDescription = "Remove ${src.label}") }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = addFolder, modifier = Modifier.testTag("docsAddFolder")) { Text("Add folder") }
+            OutlinedButton(onClick = addFiles, modifier = Modifier.testTag("docsAddFiles")) { Text("Add files") }
         }
     }
 }
@@ -368,9 +400,9 @@ private fun MoveOption(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** A content:// link other apps can read, for this file. */
-private fun docUri(ctx: Context, f: DocFile) =
-    FileProvider.getUriForFile(ctx, ctx.packageName + ".docs", File(f.path))
+/** A content:// link other apps can read, for this file: the picked document itself, or via FileProvider (Android 10). */
+private fun docUri(ctx: Context, f: DocFile): Uri =
+    if (DocFinder.isUri(f.path)) Uri.parse(f.path) else FileProvider.getUriForFile(ctx, ctx.packageName + ".docs", File(f.path))
 
 /** Opens the file in the phone's own viewer for its type. */
 private fun openDoc(ctx: Context, f: DocFile) {

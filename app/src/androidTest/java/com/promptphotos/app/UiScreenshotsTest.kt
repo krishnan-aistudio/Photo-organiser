@@ -196,7 +196,7 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             back()
-            // Docs tab: without All files access it asks for it.
+            // Docs tab: with nothing picked yet it offers Add folder and Add files (Android 10: Allow).
             tab(Tabs.DOCS)
             rule.onNodeWithTag("docsTab").assertExists()
             shot("06d_docs")
