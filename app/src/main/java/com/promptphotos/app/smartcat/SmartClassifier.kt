@@ -101,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 3
+    const val VERSION = 4
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -140,6 +140,14 @@ object SmartClassifier {
     /** Builds terms with one weight. */
     private fun t(weight: Float, vararg words: String) = words.map { Term(it, weight) }
 
+    /** News sites as their web addresses read once punctuation is dropped (one word each). */
+    private val NEWS_SITES = listOf(
+        "manoramanews", "onmanorama", "manoramaonline", "mathrubhumi", "asianetnews", "twentyfournews", "reporterlive",
+        "mediaoneonline", "kairalinewsonline", "keralakaumudi", "deshabhimani", "madhyamam", "janmabhumi", "sirajlive",
+        "suprabhaatham", "chandrikadaily", "metrovaartha", "ndtv", "news18", "indiatoday", "thehindu", "timesofindia",
+        "hindustantimes", "indianexpress", "newindianexpress", "thenewsminute", "theprint", "thewire", "inshorts", "dailyhunt",
+    )
+
     /** Terms by category key. Subcategory keys are "parent.sub". */
     private val TERMS: Map<String, List<Term>> = mapOf(
         // ---- Politics
@@ -170,12 +178,16 @@ object SmartClassifier {
                 "mediaone", "media one", "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani",
                 "madhyamam", "bbc", "cnn", "reuters", "al jazeera", "aaj tak", "republic tv", "india today", "news18", "zee news",
                 "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി") +
+            // A news site's web address, as channels stamp it on their cards ("manoramanews.com" reads as
+            // "manoramanews com"). Often the only Latin text on a Malayalam news card, since the
+            // on-device text reader can't read Malayalam script.
+            t(0.7f, *NEWS_SITES.toTypedArray(), "re:(?:^| )[a-z0-9]*news[a-z0-9]* (?:com|in|net|org|tv|co in)(?: |$)") +
             t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking", "staff reporter",
                 "special correspondent", "short by", "read more at", "news desk", "press release", "orange alert", "red alert", "yellow alert"),
         "$NEWS.breaking" to t(S, "breaking", "ബ്രേക്കിംഗ്", "big breaking", "just in"),
         "$NEWS.newspaper" to t(0.55f, "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam",
             "malayala manorama", "mathrubhumi", "edition", "e paper", "epaper", "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി"),
-        "$NEWS.channel" to t(0.55f, "ndtv", "asianet news", "manorama news", "24 news", "reporter tv", "kairali news", "mediaone",
+        "$NEWS.channel" to t(0.55f, *NEWS_SITES.toTypedArray(), "ndtv", "asianet news", "manorama news", "24 news", "reporter tv", "kairali news", "mediaone",
             "aaj tak", "republic tv", "news18", "zee news", "live", "തത്സമയം"),
 
         // ---- Memes & entertainment

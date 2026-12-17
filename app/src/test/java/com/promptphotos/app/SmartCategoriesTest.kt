@@ -562,6 +562,17 @@ class ScanTextCategoriesTest {
         assertTrue(SmartCatalog.NEWS in cats(shot("Govt announces new pension scheme\nshort by Rahul / 10:30 am on 14 Dec 2026\nread more at The Hindu", "Inshorts")))
     }
 
+    // Test: A Malayalam news card seen in a browser is news from the channel's web address alone
+    // (the Latin text reader can't read the Malayalam headline, so the address is all it gets).
+    @Test fun newsCardWithOnlyTheChannelsWebAddressIsNews() {
+        val c = cats(shot("8:05\nhttps://m.facebook.com/ph\nmanoramanews.com\n04 DEC 2026\nmilma", "Chrome"))
+        assertTrue(SmartCatalog.NEWS in c)
+        assertTrue(SmartCatalog.NEWS in cats(shot("8:05\nwww.asianetnews.com", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("keralanews.in\n12 DEC 2026", "Facebook")))
+        // A plain Facebook page is still not news.
+        assertFalse(SmartCatalog.NEWS in cats(shot("https://m.facebook.com/photo\nLike Comment Share", "Chrome")))
+    }
+
     // Test: Generic words alone (an app saying "Updated 10:30 IST") are not news.
     @Test fun genericWordsAloneAreNotNews() {
         assertFalse(SmartCatalog.NEWS in cats(shot("Settings\nApp updated 10:30 IST\nVersion 2.1", "Settings")))
