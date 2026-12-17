@@ -80,13 +80,14 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
-    // One APK per phone chip type keeps the download small. No universal APK.
+    // One APK per phone chip type keeps the download small. No universal APK for release.
+    // The emulator tests pass -PuniversalApk: the x86_64 Android 10 emulator can't run ARM-only APKs.
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = false
+            isUniversalApk = project.hasProperty("universalApk")
         }
     }
     // Java 17 bytecode.
