@@ -63,7 +63,7 @@ jobs:
             echo "RELEASE_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      # Release APKs (arm64, armv7 and universal).
+      # Release APKs (arm64 and armv7).
       - name: Build release APKs
         run: gradle assembleRelease --stacktrace
 
@@ -105,7 +105,6 @@ jobs:
         run: |
           ls -la app/build/outputs/apk/release/
           cp app/build/outputs/apk/release/app-arm64-v8a-release.apk GalleryOrganiser.apk
-          cp app/build/outputs/apk/release/app-universal-release.apk GalleryOrganiser-universal.apk
 
       # APKs as a downloadable artifact.
       - uses: actions/upload-artifact@v4
@@ -122,10 +121,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest GalleryOrganiser.apk GalleryOrganiser-universal.apk \
+          gh release create latest GalleryOrganiser.apk \
             --target "${GITHUB_SHA}" \
             --title "Gallery Organiser (latest build)" \
-            --notes "Download GalleryOrganiser.apk (most phones from the last ~7 years). If it says the app isn't compatible, use GalleryOrganiser-universal.apk. Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
+            --notes "Download GalleryOrganiser.apk (most phones from the last ~7 years). Needs Android 10 or newer. Built from ${GITHUB_SHA::7}."
 
       # Remove the decoded key from the runner.
       - name: Remove release key

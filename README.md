@@ -122,7 +122,7 @@ Everything is stored in the app's private database. See [PRIVACY_POLICY.md](PRIV
 ## Build
 
 **From GitHub (no setup):** every push builds the app with GitHub Actions. Pushes to `main`
-publish `GalleryOrganiser.apk` (arm64) and `GalleryOrganiser-universal.apk` to
+publish `GalleryOrganiser.apk` (arm64) to
 **Releases → latest**. Other branches attach the APKs to the run as an artifact.
 
 **Locally:**
@@ -144,7 +144,7 @@ gradle connectedDebugAndroidTest  # on-device tests (use an emulator, see below)
 ```bash
 gradle assembleRelease
 # app/build/outputs/apk/release/app-arm64-v8a-release.apk   most phones
-# app/build/outputs/apk/release/app-universal-release.apk    any phone
+# app/build/outputs/apk/release/app-armeabi-v7a-release.apk older 32-bit phones
 ```
 
 Release builds are shrunk with R8 and signed with your private release key, which is never
