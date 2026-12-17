@@ -2,7 +2,7 @@
   FILE OVERVIEW
   The top of the Compose UI: decides which phase is shown (splash, onboarding, permission, app),
   requests permissions, hosts Android's delete/trash consent dialog, handles the Back button, maps
-  every Route to its screen, draws the floating bottom bar (Albums, Photos, Videos, Clean up, filters), and hosts
+  every Route to its screen, draws the floating bottom bar (Albums, Photos, Videos, Clean up, Docs, filters), and hosts
   the shared delete confirmation dialog and feedback snackbar used by every screen.
 */
 
@@ -118,6 +118,11 @@ import com.promptphotos.app.ui.screens.VideoReviewScreen
 import com.promptphotos.app.ui.screens.SplashScreen
 import com.promptphotos.app.ui.screens.PhotosTab
 import com.promptphotos.app.ui.screens.VideosTab
+import com.promptphotos.app.ui.screens.DocCategoryScreen
+import com.promptphotos.app.ui.screens.DocFileScreen
+import com.promptphotos.app.ui.screens.DocsTab
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
 
@@ -241,6 +246,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Albums -> AlbumsScreen(vm)
         Route.Backup -> BackupPickerScreen(vm)
         is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
+        is Route.DocCategory -> DocCategoryScreen(vm, r.key)
+        is Route.DocFile -> DocFileScreen(vm, r.path)
     }
     }
         // The floating bar stays on the albums list and inside an album (hidden while selecting).
@@ -271,7 +278,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
 }
 
 /**
- * The three main tabs under a floating bottom bar: a pill with Photos, Videos and Clean up, a round
+ * The four main tabs under a floating bottom bar: a pill with Photos, Videos, Clean up and Docs, a round
  * Albums button on the left and, on Photos and Videos, a round sort-and-filter button on the right.
  * The grid scrolls behind the bar. Settings is the round button at the top right of each tab.
  */
@@ -282,6 +289,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
         when (vm.tab) {
             Tabs.PHOTOS -> PhotosTab(vm)
             Tabs.VIDEOS -> VideosTab(vm)
+            Tabs.DOCS -> DocsTab(vm, access)
             else -> CleanUpTab(vm, access)
         }
         // Hidden while selecting, when the selection bar's actions take over.
@@ -297,6 +305,7 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
         Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
         Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
         Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
+        Triple("Docs", Icons.Filled.Description, Icons.Outlined.Description),
     )
     val side = 56.dp
     Row(
@@ -346,7 +355,7 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
                 }
             }
         }
-        if (inAlbums || vm.tab == Tabs.CLEANUP) Spacer(Modifier.size(side))
+        if (inAlbums || vm.tab == Tabs.CLEANUP || vm.tab == Tabs.DOCS) Spacer(Modifier.size(side))
         else RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton", size = side) { vm.filterSheet = true }
     }
 }

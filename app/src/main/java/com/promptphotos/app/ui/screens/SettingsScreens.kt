@@ -428,6 +428,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Text languages you turn on are downloaded from GitHub; nothing is sent.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
         "Android's small thumbnails, a larger copy (about 1600 px) to read text, and file bytes for duplicate checks (never kept). " +
+        "If you turn on All files access for the Docs tab: PDF, Word, Excel, PowerPoint and text files. " +
         "Not read: location, contacts, accounts on the phone, microphone or camera.",
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
@@ -435,6 +436,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English on the phone; " +
         "Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
         "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
+    "Scan documents" to "On the Docs tab, with All files access you turn on. Finds PDF, Word, Excel and text files, reads their text (first 2 pages of PDFs) on the phone and sorts them by keywords. Files are never copied, moved or uploaded. ID and Medical text is encrypted and opens only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
     "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",
