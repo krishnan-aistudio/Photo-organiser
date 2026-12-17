@@ -825,7 +825,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setTextLang(code: String, on: Boolean) {
         /** Context for the pack files. */
         val app = getApplication<Application>()
-        val lang = IndicText.of(code)?.takeIf { !it.builtIn } ?: return
+        val lang = IndicText.of(code) ?: return
         if (!on) {
             IndicOcr.remove(app, code)
             textLangs = IndicOcr.installed(app)

@@ -3,8 +3,8 @@
   Image analysis on the phone: loads a 720 px thumbnail from Android (never the full photo) and runs
   ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
   recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
-  and by TextReadWorker: ML Kit for English, Hindi and Marathi, plus Tesseract for the Indian-language
-  packs the user downloaded (IndicOcr). Also streaming SHA-256 for copy detection.
+  and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
+  turned on (IndicOcr). Also streaming SHA-256 for copy detection.
 */
 
 package com.promptphotos.app.work
@@ -19,7 +19,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.devanagari.DevanagariTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.ImageQuality
@@ -44,9 +43,6 @@ class Analyzer(ctx: Context) {
     )
     /** ML Kit text recogniser for Latin script (offline). */
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-    /** ML Kit text recogniser for Devanagari (Hindi, Marathi), used for the larger text read. */
-    private val devanagariLazy = lazy { TextRecognition.getClient(DevanagariTextRecognizerOptions.Builder().build()) }
-    private val devanagariRecognizer by devanagariLazy
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
@@ -106,10 +102,9 @@ class Analyzer(ctx: Context) {
         return try {
             val image = InputImage.fromBitmap(bmp, 0)
             val latin = textRecognizer.process(image).await().text
-            // Hindi and Marathi, then the downloaded language packs; only their Indian-script words are added.
-            val hindi = try { devanagariRecognizer.process(image).await().text } catch (_: Exception) { "" }
+            // The language packs the user turned on; only their Indian-script words are added.
             val packs = indic?.read(bmp).orEmpty()
-            cleanText(IndicText.merge(latin, hindi, packs))
+            cleanText(IndicText.merge(latin, packs))
         } catch (_: Exception) {
             null
         } finally {
@@ -137,7 +132,6 @@ class Analyzer(ctx: Context) {
     fun close() {
         labeler.close()
         textRecognizer.close()
-        if (devanagariLazy.isInitialized()) devanagariRecognizer.close()
         if (indicLazy.isInitialized()) indic?.close()
     }
 

@@ -1,8 +1,7 @@
 /*
   FILE OVERVIEW
-  Indian-language text reading: the languages the app can read beyond English, where each one's
-  reader comes from (ML Kit built in, or a Tesseract language pack downloaded on request), the
-  pinned download of each pack with its SHA-256, and the filter that keeps only the words in
+  Indian-language text reading: the languages the app can read beyond English (each a Tesseract
+  language pack, downloaded only when the user turns it on), the pinned download of each pack with its SHA-256, and the filter that keeps only the words in
   Indian scripts from a pack's output. Pure Kotlin, so it is unit-tested on the JVM.
 */
 
@@ -10,16 +9,14 @@ package com.promptphotos.app.domain
 
 /** A language the app can read text in, besides English. */
 data class TextLang(
-    /** Tesseract language code and file name ("mal" → mal.traineddata); for built-in ones, ML Kit's script. */
+    /** Tesseract language code and file name ("mal" → mal.traineddata). */
     val code: String,
     /** Shown in Settings. */
     val title: String,
-    /** True if read by ML Kit, which ships with the app (Hindi, Marathi); false for a downloadable pack. */
-    val builtIn: Boolean,
-    /** Pack size in bytes (0 for built in). */
-    val bytes: Long = 0,
+    /** Pack size in bytes. */
+    val bytes: Long,
     /** SHA-256 of the pack, checked after download. */
-    val sha256: String = "",
+    val sha256: String,
 )
 
 /** The languages, their packs and the clean-up of what the packs read. */
@@ -33,27 +30,24 @@ object IndicText {
     /** Where a pack is downloaded from. */
     fun url(code: String) = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$TESSDATA_COMMIT/$code.traineddata"
 
-    /** Every language, built-in ones first, then packs in the order shown in Settings. */
-    val LANGS: List<TextLang> = listOf(
-        TextLang("hin", "Hindi", builtIn = true),
-        TextLang("mar", "Marathi", builtIn = true),
-        TextLang("mal", "Malayalam", false, 5_275_996, "bd05cbf1b197e7810d2903419aedb06f9ef77bfedf50b358673c1d18d707cdb4"),
-        TextLang("tam", "Tamil", false, 3_237_963, "d02fbec24be4b07e32e80d0ccfc3b6b67a3c5d61c9d0a7c8532677990912c6ec"),
-        TextLang("tel", "Telugu", false, 2_769_654, "d10691fddd5b67802e1c12800ebb321d3b8bcd8d24a2ac3ff206f93188c04ab5"),
-        TextLang("kan", "Kannada", false, 3_608_331, "bd31e6b6ae93271e3bcf5383d306d8eefbb91542937cd6d735a5930c970e61d8"),
-        TextLang("ben", "Bengali", false, 855_841, "31163084c279aaebd376216f0c3d5c17ad4b5fee8db49dae79c20000b5de5964"),
-        TextLang("asm", "Assamese", false, 2_045_427, "299c7f6135ac72ca4820d4c39e3cf65b32b24127fc78c4938d11153adbb9fa77"),
-        TextLang("guj", "Gujarati", false, 1_418_394, "fa69658614b4946a9afae8853d67e0689838803dfa3d12c2e35ec53ee6f8df34"),
-        TextLang("pan", "Punjabi", false, 497_721, "1ec0907fc3534065ea9ae190c6bb7ec9e5c74fd9d2fa996aaec7407f11ad8131"),
-        TextLang("ori", "Odia", false, 1_480_066, "36f3135e61d501a3acfad41f5fe60b8e791274fff4c5375c969fdcca980cdbac"),
-        TextLang("urd", "Urdu", false, 1_398_718, "62e8250ce2a994106e313a82e26a516a39e2cf159d0ce3c5b5008387fd0d555f"),
+    /** Every language pack, in the order shown in Settings. */
+    val PACKS: List<TextLang> = listOf(
+        TextLang("hin", "Hindi", 1_122_751, "4c73ffc59d497c186b19d1e90f5d721d678ea6b2e277b719bee4e2af12271825"),
+        TextLang("mar", "Marathi", 2_118_233, "0ba3f2d116972e72fe9e176bc84c38e81dfb6670f4ed1f7f6c8e16a27da7cb61"),
+        TextLang("mal", "Malayalam", 5_275_996, "bd05cbf1b197e7810d2903419aedb06f9ef77bfedf50b358673c1d18d707cdb4"),
+        TextLang("tam", "Tamil", 3_237_963, "d02fbec24be4b07e32e80d0ccfc3b6b67a3c5d61c9d0a7c8532677990912c6ec"),
+        TextLang("tel", "Telugu", 2_769_654, "d10691fddd5b67802e1c12800ebb321d3b8bcd8d24a2ac3ff206f93188c04ab5"),
+        TextLang("kan", "Kannada", 3_608_331, "bd31e6b6ae93271e3bcf5383d306d8eefbb91542937cd6d735a5930c970e61d8"),
+        TextLang("ben", "Bengali", 855_841, "31163084c279aaebd376216f0c3d5c17ad4b5fee8db49dae79c20000b5de5964"),
+        TextLang("asm", "Assamese", 2_045_427, "299c7f6135ac72ca4820d4c39e3cf65b32b24127fc78c4938d11153adbb9fa77"),
+        TextLang("guj", "Gujarati", 1_418_394, "fa69658614b4946a9afae8853d67e0689838803dfa3d12c2e35ec53ee6f8df34"),
+        TextLang("pan", "Punjabi", 497_721, "1ec0907fc3534065ea9ae190c6bb7ec9e5c74fd9d2fa996aaec7407f11ad8131"),
+        TextLang("ori", "Odia", 1_480_066, "36f3135e61d501a3acfad41f5fe60b8e791274fff4c5375c969fdcca980cdbac"),
+        TextLang("urd", "Urdu", 1_398_718, "62e8250ce2a994106e313a82e26a516a39e2cf159d0ce3c5b5008387fd0d555f"),
     )
 
-    /** The downloadable packs. */
-    val PACKS: List<TextLang> = LANGS.filter { !it.builtIn }
-
     /** Look-up by code. */
-    fun of(code: String): TextLang? = LANGS.firstOrNull { it.code == code }
+    fun of(code: String): TextLang? = PACKS.firstOrNull { it.code == code }
 
     /** Size as shown in Settings: "5.3 MB". */
     fun sizeLabel(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)

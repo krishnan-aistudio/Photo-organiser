@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
-  Text in Indian languages that ML Kit can't read (Malayalam, Tamil, Telugu, Kannada, Bengali,
-  Assamese, Gujarati, Punjabi, Odia, Urdu), read on the phone with Tesseract. Language packs are
+  Text in Indian languages (Hindi, Marathi, Malayalam, Tamil, Telugu, Kannada, Bengali, Assamese,
+  Gujarati, Punjabi, Odia, Urdu), read on the phone with Tesseract. Language packs are
   downloaded only when the user turns a language on in Settings, checked against a pinned SHA-256,
   and kept in the app's private files. Only the pack is downloaded; no photo or text leaves the phone.
 */

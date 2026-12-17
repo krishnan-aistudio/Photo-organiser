@@ -329,7 +329,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     }
 }
 
-/** Languages text is read in: English, Hindi and Marathi built in; other Indian languages as downloads. */
+/** Languages text is read in: English built in; Indian languages as downloads the user turns on. */
 @Composable
 private fun TextLanguages(vm: AppViewModel) {
     Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -337,11 +337,10 @@ private fun TextLanguages(vm: AppViewModel) {
             Text("Text languages", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
             Spacer(Modifier.height(4.dp))
             LangRow("English") { Text("Built in", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            for (lang in IndicText.LANGS) {
+            for (lang in IndicText.PACKS) {
                 val progress = vm.textLangProgress[lang.code]
-                LangRow(lang.title, if (lang.builtIn || progress != null) null else IndicText.sizeLabel(lang.bytes)) {
+                LangRow(lang.title, if (progress != null) null else IndicText.sizeLabel(lang.bytes)) {
                     when {
-                        lang.builtIn -> Text("Built in", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         progress != null -> Text("${(progress * 100).toInt()}%", color = MaterialTheme.colorScheme.primary)
                         else -> Switch(
                             checked = lang.code in vm.textLangs,
@@ -433,8 +432,8 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
     "Read text (OCR)" to "During scans, in screenshots and in pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders); " +
-        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English, Hindi and Marathi on the phone; " +
-        "other Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
+        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English on the phone; " +
+        "Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
         "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
