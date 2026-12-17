@@ -92,6 +92,8 @@ object IndexPolicy {
     fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L): Boolean {
         // Read already, unless a language pack was added since (then it is read again with it).
         if (m.isVideo || s == null || s.indexedAt == 0L || (s.deepTextAt > 0 && s.deepTextAt >= readAgainBefore) || changed(s, m)) return false
+        // Any photo whose text was read before the pack was added (also one read on request) is read again.
+        if (s.deepTextAt > 0) return true
         if (ScreenshotIntel.confidence(m, "") >= 0.5f) return true
         if (labels.any { it.lowercase() in TEXT_LABELS }) return true
         val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
