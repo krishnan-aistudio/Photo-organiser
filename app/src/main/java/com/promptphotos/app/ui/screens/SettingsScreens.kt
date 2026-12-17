@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -89,6 +90,7 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
+import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
@@ -319,7 +321,48 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                     }
                 }
             }
+            if (page == SettingsPages.TEXT) {
+                Spacer(Modifier.height(16.dp))
+                TextLanguages(vm)
+            }
         }
+    }
+}
+
+/** Languages text is read in: English built in; Indian languages as downloads the user turns on. */
+@Composable
+private fun TextLanguages(vm: AppViewModel) {
+    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Text languages", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Spacer(Modifier.height(4.dp))
+            LangRow("English") { Text("Built in", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            for (lang in IndicText.PACKS) {
+                val progress = vm.textLangProgress[lang.code]
+                LangRow(lang.title, if (progress != null) null else IndicText.sizeLabel(lang.bytes)) {
+                    when {
+                        progress != null -> Text("${(progress * 100).toInt()}%", color = MaterialTheme.colorScheme.primary)
+                        else -> Switch(
+                            checked = lang.code in vm.textLangs,
+                            onCheckedChange = { vm.setTextLang(lang.code, it) },
+                            modifier = Modifier.testTag("textLang_${lang.code}"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One language: name, optional download size, and a trailing switch or label. */
+@Composable
+private fun LangRow(title: String, size: String? = null, trailing: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp)
+            if (size != null) Text(size, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        trailing()
     }
 }
 
@@ -381,14 +424,16 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Last updated" to "16 December 2026.",
     "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
         "Text is read on the phone in screenshots and pictures likely to carry it (you can turn this off), and in any other photo when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
-        "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on.",
+        "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on. " +
+        "Text languages you turn on are downloaded from GitHub; nothing is sent.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
         "Android's small thumbnails, a larger copy (about 1600 px) to read text, and file bytes for duplicate checks (never kept). " +
         "Not read: location, contacts, accounts on the phone, microphone or camera.",
     "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
         "Files with the same size get a SHA-256 checksum to confirm identical copies.",
     "Read text (OCR)" to "During scans, in screenshots and in pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders); " +
-        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads the text on the phone. " +
+        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English on the phone; " +
+        "Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
         "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
@@ -408,7 +453,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Text reading: during scans for text-like pictures (can be turned off), otherwise on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
         "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
     "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",
-    "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, and Drive backup if you turn it on.",
+    "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, text language downloads you turn on, and Drive backup if you turn it on.",
     "Security" to "Analysis is local, Drive uploads use HTTPS, data is in Android's app sandbox and protected by your phone's encryption and lock. No passwords are stored; Google Play services keeps the Drive sign-in.",
     "Children" to "The app is not directed at children under 13.",
     "Your rights and contact" to "Your data is on your phone (and, with backup, in your own Drive) and under your control. For Google's processing see policies.google.com/privacy. " +

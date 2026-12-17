@@ -128,7 +128,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             // ---- stage 2: analysis, and text in pictures likely to carry it (screenshots, paper, saved or
             // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
             val readText = prefs.scanReadsText
-            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it)) }
+            /** Text read before a language pack was added is read again. */
+            val readAgainBefore = prefs.textLangsAddedAt
+            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
                 val analyzer = Analyzer(ctx)
@@ -141,7 +143,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                             val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
                             if (info != null) { lib.putIndex(m, info); analysed++ } else errors++
                         }
-                        if (readText && lib.needsScanText(m)) {
+                        if (readText && lib.needsScanText(m, readAgainBefore)) {
                             // If the read fails, keep what was there and don't try again for this file version.
                             val text = analyzer.deepText(m)
                             lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())

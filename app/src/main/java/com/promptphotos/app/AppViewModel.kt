@@ -44,6 +44,7 @@ import com.promptphotos.app.domain.AlbumContext
 import com.promptphotos.app.domain.Analysis
 import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.DocInfo
+import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.KeywordSearcher
 import com.promptphotos.app.domain.PhotoSearcher
 import com.promptphotos.app.domain.QueryParser
@@ -66,6 +67,7 @@ import com.promptphotos.app.smartcat.SmartCategoryScheduler
 import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
+import com.promptphotos.app.work.IndicOcr
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import com.promptphotos.app.work.TextReadWorker
@@ -806,6 +808,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Stops reading text. */
     fun stopReadingText() = TextReader.stop(getApplication())
+
+    // ---------- text languages (Indian-language packs) ----------
+
+    /** Codes of the language packs on this phone. */
+    var textLangs by mutableStateOf(IndicOcr.installed(app))
+        private set
+    /** Packs being downloaded, with progress from 0 to 1. */
+    var textLangProgress by mutableStateOf(mapOf<String, Float>())
+        private set
+
+    /**
+     * Turns a language pack on (downloads it) or off (deletes it). After a download, text-like photos
+     * are read again with it: the next scan, started here if scans read text, picks them up.
+     */
+    fun setTextLang(code: String, on: Boolean) {
+        /** Context for the pack files. */
+        val app = getApplication<Application>()
+        val lang = IndicText.of(code) ?: return
+        if (!on) {
+            IndicOcr.remove(app, code)
+            textLangs = IndicOcr.installed(app)
+            return
+        }
+        if (code in textLangProgress || code in textLangs) return
+        textLangProgress = textLangProgress + (code to 0f)
+        viewModelScope.launch {
+            /** Last whole percent shown, so the screen isn't redrawn for every block read. */
+            var shown = -1
+            val ok = withContext(Dispatchers.IO) {
+                IndicOcr.download(app, lang) { f ->
+                    val pct = (f * 100).toInt()
+                    if (pct != shown) { shown = pct; viewModelScope.launch { if (code in textLangProgress) textLangProgress = textLangProgress + (code to f) } }
+                }
+            }
+            textLangProgress = textLangProgress - code
+            textLangs = IndicOcr.installed(app)
+            if (ok) {
+                prefs.textLangsAddedAt = System.currentTimeMillis()
+                if (scanReadsText) ScanScheduler.runNow(app)
+                showFeedback("${lang.title} added")
+            } else showFeedback("Couldn't download ${lang.title}. Check your connection.")
+        }
+    }
 
     // ---------- organise with a prompt ----------
 

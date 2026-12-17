@@ -562,6 +562,17 @@ class ScanTextCategoriesTest {
         assertTrue(SmartCatalog.NEWS in cats(shot("Govt announces new pension scheme\nshort by Rahul / 10:30 am on 14 Dec 2026\nread more at The Hindu", "Inshorts")))
     }
 
+    // Test: A Malayalam news card seen in a browser is news from the channel's web address alone
+    // (the Latin text reader can't read the Malayalam headline, so the address is all it gets).
+    @Test fun newsCardWithOnlyTheChannelsWebAddressIsNews() {
+        val c = cats(shot("8:05\nhttps://m.facebook.com/ph\nmanoramanews.com\n04 DEC 2026\nmilma", "Chrome"))
+        assertTrue(SmartCatalog.NEWS in c)
+        assertTrue(SmartCatalog.NEWS in cats(shot("8:05\nwww.asianetnews.com", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("keralanews.in\n12 DEC 2026", "Facebook")))
+        // A plain Facebook page is still not news.
+        assertFalse(SmartCatalog.NEWS in cats(shot("https://m.facebook.com/photo\nLike Comment Share", "Chrome")))
+    }
+
     // Test: Generic words alone (an app saying "Updated 10:30 IST") are not news.
     @Test fun genericWordsAloneAreNotNews() {
         assertFalse(SmartCatalog.NEWS in cats(shot("Settings\nApp updated 10:30 IST\nVersion 2.1", "Settings")))
@@ -617,4 +628,32 @@ class ScanTextCategoriesTest {
         // With ID & Personal Documents turned off, the photo shows in its other categories again.
         assertTrue(SmartCatalog.DOCUMENTS in SmartMembership.effective(stored) { it != SmartCatalog.PERSONAL })
     }
+
+    // Test: News, bills, tickets and wishes in other Indian languages land in the right category.
+    @Test fun indianLanguageTextLandsInTheRightCategory() {
+        assertTrue(SmartCatalog.NEWS in cats(shot("ब्रेकिंग न्यूज़\nदिल्ली में भारी बारिश", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("தமிழ் செய்திகள்\nமுக்கிய செய்தி", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("ব্রেকিং নিউজ\nকলকাতা", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("బ్రేకింగ్ న్యూస్", "Chrome")))
+        assertTrue(SmartCatalog.BILLS in cats(shot("बिजली बिल\nदेय राशि ₹ 1,240", "Chrome")))
+        assertTrue("${SmartCatalog.BILLS}.electricity" in cats(shot("மின் கட்டணம்\n₹ 820", "Chrome")))
+        assertTrue(SmartCatalog.TICKETS in cats(shot("रेल टिकट\nPNR 4512345678", "Chrome")))
+        assertTrue("${SmartCatalog.FORWARDS}.wishes" in cats(photo("शुभ प्रभात\nआपका दिन शुभ हो", path = "WhatsApp/Media/WhatsApp Images/")))
+    }
+
+    // Test: Hindi words match whole words only, and with or without the nukta.
+    @Test fun hindiWordsMatchWholeWordsWithOrWithoutNukta() {
+        // "बिल्डिंग" (building) is not a bill.
+        assertFalse(SmartCatalog.BILLS in cats(shot("नई बिल्डिंग\nफ्लैट उपलब्ध", "Chrome")))
+        // "ख़बर" with a nukta and "खबर" without are the same word.
+        assertTrue(SmartCatalog.NEWS in cats(shot("बड़ी ख़बर\nसमाचार", "Chrome")))
+        assertTrue(SmartCatalog.NEWS in cats(shot("बड़ी खबर\nसमाचार", "Chrome")))
+    }
+
+    // Test: Everyday Hindi "आधार" (basis) and "भारत सरकार" alone don't make an ID; Aadhaar's own lines do.
+    @Test fun hindiGovernmentWordsAloneAreNotAnId() {
+        assertFalse(SmartCatalog.PERSONAL in cats(shot("भारत सरकार ने परिणाम के आधार पर फैसला लिया", "Chrome")))
+        assertTrue(SmartCatalog.PERSONAL in cats(photo("भारत सरकार\nGovernment of India\nजन्म तिथि/DOB: 12/05/1990\n1234 5678 9012\nमेरा आधार, मेरी पहचान", path = "Download/")))
+    }
+
 }

@@ -80,6 +80,11 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("scanReadsText", true)
         set(v) = p.edit().putBoolean("scanReadsText", v).apply()
 
+    /** When a text language pack was last added; photos read before then are read again by the scan. */
+    var textLangsAddedAt: Long
+        get() = p.getLong("textLangsAddedAt", 0L)
+        set(v) = p.edit().putLong("textLangsAddedAt", v).apply()
+
     /** Last searches, newest first. Kept only on this phone. */
     var recentSearches: List<String>
         get() = try {

@@ -101,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 3
+    const val VERSION = 4
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -123,14 +123,16 @@ object SmartClassifier {
 
     /** A word, phrase or regular expression ("re:" prefix) with its weight. */
     private class Term(val raw: String, val weight: Float) {
+        /** "w:" terms match only as whole words or phrases, whatever their script (see IndicTerms). */
+        val whole = raw.startsWith("w:")
         /** Normalised form used for matching. */
-        val norm = normalise(raw)
+        val norm = normalise(raw.removePrefix("w:"))
         /** True for regular-expression terms. */
         val isRegex = raw.startsWith("re:")
         /** Compiled regular expression. */
         val regex = if (isRegex) Regex(raw.removePrefix("re:")) else null
-        /** Pure ASCII terms can use token/phrase matching. */
-        val ascii = !isRegex && norm.all { it.code < 128 }
+        /** Pure ASCII terms (and "w:" terms) use token/phrase matching. */
+        val ascii = !isRegex && (whole || norm.all { it.code < 128 })
         /** Single ASCII words are looked up in a set (fast). */
         val single = ascii && ' ' !in norm
         /** The phrase with a space on each side, built once (phrase checks run for every image). */
@@ -139,6 +141,14 @@ object SmartClassifier {
 
     /** Builds terms with one weight. */
     private fun t(weight: Float, vararg words: String) = words.map { Term(it, weight) }
+
+    /** News sites as their web addresses read once punctuation is dropped (one word each). */
+    private val NEWS_SITES = listOf(
+        "manoramanews", "onmanorama", "manoramaonline", "mathrubhumi", "asianetnews", "twentyfournews", "reporterlive",
+        "mediaoneonline", "kairalinewsonline", "keralakaumudi", "deshabhimani", "madhyamam", "janmabhumi", "sirajlive",
+        "suprabhaatham", "chandrikadaily", "metrovaartha", "ndtv", "news18", "indiatoday", "thehindu", "timesofindia",
+        "hindustantimes", "indianexpress", "newindianexpress", "thenewsminute", "theprint", "thewire", "inshorts", "dailyhunt",
+    )
 
     /** Terms by category key. Subcategory keys are "parent.sub". */
     private val TERMS: Map<String, List<Term>> = mapOf(
@@ -170,12 +180,16 @@ object SmartClassifier {
                 "mediaone", "media one", "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani",
                 "madhyamam", "bbc", "cnn", "reuters", "al jazeera", "aaj tak", "republic tv", "india today", "news18", "zee news",
                 "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി") +
+            // A news site's web address, as channels stamp it on their cards ("manoramanews.com" reads as
+            // "manoramanews com"). Often the only Latin text on a Malayalam news card, since the
+            // on-device text reader can't read Malayalam script.
+            t(0.7f, *NEWS_SITES.toTypedArray(), "re:(?:^| )[a-z0-9]*news[a-z0-9]* (?:com|in|net|org|tv|co in)(?: |$)") +
             t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking", "staff reporter",
                 "special correspondent", "short by", "read more at", "news desk", "press release", "orange alert", "red alert", "yellow alert"),
         "$NEWS.breaking" to t(S, "breaking", "ബ്രേക്കിംഗ്", "big breaking", "just in"),
         "$NEWS.newspaper" to t(0.55f, "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam",
             "malayala manorama", "mathrubhumi", "edition", "e paper", "epaper", "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി"),
-        "$NEWS.channel" to t(0.55f, "ndtv", "asianet news", "manorama news", "24 news", "reporter tv", "kairali news", "mediaone",
+        "$NEWS.channel" to t(0.55f, *NEWS_SITES.toTypedArray(), "ndtv", "asianet news", "manorama news", "24 news", "reporter tv", "kairali news", "mediaone",
             "aaj tak", "republic tv", "news18", "zee news", "live", "തത്സമയം"),
 
         // ---- Memes & entertainment
@@ -437,7 +451,11 @@ object SmartClassifier {
         "$SOCIAL.whatsapp" to t(0.7f, "forwarded") + t(0.9f, "forwarded many times"),
         "$SOCIAL.instagram" to t(0.6f, "instagram", "reels") + t(S, "liked by", "view all comments"),
         "$SOCIAL.facebook" to t(0.6f, "facebook") + t(S, "like comment share"),
-    )
+    ).let { base ->
+        // Words in the other Indian languages (IndicTerms), added to the same keys.
+        val extra = IndicTerms.GROUPS.groupBy({ it.first }) { (_, w, words) -> words.map { Term(it, w) } }.mapValues { (_, l) -> l.flatten() }
+        (base.keys + extra.keys).associateWith { base[it].orEmpty() + extra[it].orEmpty() }
+    }
 
     // Labels from ML Kit's general model that point to a category, with a weight.
     private val LABELS: Map<String, Map<String, Float>> = mapOf(
@@ -575,7 +593,7 @@ object SmartClassifier {
                         term.ascii -> padded.contains(term.spaced)
                         else -> norm.contains(term.norm)
                     }
-                    if (hit) { seen += term.norm; ev.add(key, term.weight, reason = "“${term.raw.removePrefix("re:")}”") }
+                    if (hit) { seen += term.norm; ev.add(key, term.weight, reason = "“${term.raw.removePrefix("re:").removePrefix("w:")}”") }
                 }
             }
         }
@@ -885,6 +903,8 @@ object TextNorm {
         for (ch in java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFC)) {
             // Joiners are dropped and atomic chillu letters spelt out, so old and new Malayalam encodings match.
             if (ch == ZWNJ || ch == ZWJ) continue
+            // Nuktas are dropped, so "ख़बर" and "खबर" (both seen in print and in OCR) match.
+            if (ch in NUKTAS) continue
             val chillu = CHILLU[ch]
             if (chillu != null) { sb.append(chillu); space = false; continue }
             val keep = ch.isLetterOrDigit() || ch == '%' || ch == '₹' || ch == '&' ||
@@ -895,6 +915,8 @@ object TextNorm {
         return sb.toString().trim()
     }
 
+    /** Nukta signs of Devanagari, Bengali, Gurmukhi, Gujarati and Odia. */
+    private const val NUKTAS = "\u093C\u09BC\u0A3C\u0ABC\u0B3C"
     /** Zero-width non-joiner. */
     private const val ZWNJ = '\u200C'
     /** Zero-width joiner. */

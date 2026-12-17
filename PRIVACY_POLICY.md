@@ -20,6 +20,9 @@ the in-app copy in `ui/screens/SettingsScreens.kt`.*
 - **Google services talk to the internet:** AdMob for ads (after consent where required), ML Kit
   diagnostics (no images or text), and, only if you turn it on, Google Drive backup. Section 6
   explains each.
+- **Text languages you turn on are downloaded.** Settings → Read text in photos → Text languages
+  downloads that language's reading file (Tesseract, from GitHub). Nothing is sent; the text is
+  still read on the phone.
 
 ## 2. Who is responsible
 
@@ -44,7 +47,7 @@ your Google account's email address.
 |---|---|---|
 | **Scan** (you start it, or automatic if you turn that on) | Image labels from Google ML Kit (offline model); a 64-bit look-alike fingerprint; sharpness and brightness estimates; categories worked out from these | Labels, fingerprint, estimates, categories |
 | **Copy check** (part of the scan) | For files that share their exact size with another file, a SHA-256 checksum of the contents, to confirm identical copies | The checksum |
-| **Read text (OCR)**, during scans for screenshots and pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders; Settings → Read text in photos → Read text while scanning turns it off), and when you tap it for a photo, a selection, or all photos | ML Kit reads the text in a ~1600 px copy, offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone. The ID & Personal Documents and Medical categories and their photos open only after fingerprint, face or screen lock; until then their text is not shown or searched |
+| **Read text (OCR)**, during scans for screenshots and pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders; Settings → Read text in photos → Read text while scanning turns it off), and when you tap it for a photo, a selection, or all photos | ML Kit reads English in a ~1600 px copy, offline; Tesseract reads the Indian languages you turn on, also offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone. The ID & Personal Documents and Medical categories and their photos open only after fingerprint, face or screen lock; until then their text is not shown or searched |
 | **Smart Categories** | Reads each image's own metadata blocks, not its pixels: EXIF camera and software tags, XMP, C2PA Content Credentials, PNG text. Works out categories, the script of the text, and whether the file says it was made or edited with AI | Categories, content type, origin label |
 | **Videos** | Length, resolution, bitrate, frame rate, sound, encoder and metadata blocks; a fingerprint from three tiny (64 px) frames to suggest possible duplicates | These details; where you stopped watching |
 | **Search** | Matches your words against the data above | Your last 10 searches |
@@ -136,7 +139,7 @@ want.
 |---|---|
 | Photos and videos (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`; `READ_EXTERNAL_STORAGE` on Android 10–12) | To find, measure and organise your media |
 | Notifications, foreground service (data sync, media processing) | To show progress while a scan, text read or Drive backup runs in the background |
-| Internet | For ads and consent, and for Google Drive backup if you turn it on (section 6) |
+| Internet | For ads and consent, for downloading text languages you turn on, and for Google Drive backup if you turn it on (section 6) |
 
 ## 11. Security
 

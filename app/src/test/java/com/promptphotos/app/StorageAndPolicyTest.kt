@@ -129,6 +129,9 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsScanText(state(modified = 1), Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
         // Already read, changed since analysis (above), not analysed yet, or a video: no.
         assertFalse(IndexPolicy.needsScanText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        // Read again once after a text language was added (at time 10), not again after that.
+        assertTrue(IndexPolicy.needsScanText(state(deep = 9), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), readAgainBefore = 10))
+        assertFalse(IndexPolicy.needsScanText(state(deep = 11), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), readAgainBefore = 10))
         assertFalse(IndexPolicy.needsScanText(null, Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
     }

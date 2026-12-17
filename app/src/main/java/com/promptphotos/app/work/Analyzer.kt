@@ -2,8 +2,9 @@
   FILE OVERVIEW
   Image analysis on the phone: loads a 720 px thumbnail from Android (never the full photo) and runs
   ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
-  recognition (OCR) runs only when the user asks for it: the larger 1600 px text read (deepText),
-  used by TextReadWorker. Also streaming SHA-256 for copy detection.
+  recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
+  and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
+  turned on (IndicOcr). Also streaming SHA-256 for copy detection.
 */
 
 package com.promptphotos.app.work
@@ -21,6 +22,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.brightness
@@ -41,6 +43,9 @@ class Analyzer(ctx: Context) {
     )
     /** ML Kit text recogniser for Latin script (offline). */
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
+    private val indicLazy = lazy { IndicOcr.reader(app) }
+    private val indic by indicLazy
 
     /**
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
@@ -95,7 +100,11 @@ class Analyzer(ctx: Context) {
         /** Larger copy for a better text read. */
         val bmp = loadLarge(item) ?: return null
         return try {
-            cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
+            val image = InputImage.fromBitmap(bmp, 0)
+            val latin = textRecognizer.process(image).await().text
+            // The language packs the user turned on; only their Indian-script words are added.
+            val packs = indic?.read(bmp).orEmpty()
+            cleanText(IndicText.merge(latin, packs))
         } catch (_: Exception) {
             null
         } finally {
@@ -123,6 +132,7 @@ class Analyzer(ctx: Context) {
     fun close() {
         labeler.close()
         textRecognizer.close()
+        if (indicLazy.isInitialized()) indic?.close()
     }
 
     /** Asks Android for a 720 px thumbnail (fast, cached by the system). */
