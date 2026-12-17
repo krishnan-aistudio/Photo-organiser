@@ -143,7 +143,7 @@ object Glass {
     /** Panel fill: white, mostly see-through, so the backdrop shows through. */
     val Fill = Color(0x2EFFFFFF)
     /** Fill for bars and buttons that float over photos: darker and less see-through, so they stay readable. */
-    val FloatingFill = Color(0xD9505157)
+    val FloatingFill = Color(0xEB4E4F55)
     /** Bright blue for the active state (like a switched-on tile). */
     val Blue = Color(0xFF1E8CFF)
     /** Edge of a panel: brighter at the top, like light catching the glass. */
