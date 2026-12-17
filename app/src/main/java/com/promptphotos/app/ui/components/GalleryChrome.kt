@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.promptphotos.app.ui.theme.Glass
+import com.promptphotos.app.ui.theme.LocalGlass
 
 /** Height of the floating bottom bar plus its margins; lists add this below their last row. */
 val FloatingBarSpace: Dp = 92.dp
@@ -55,13 +57,14 @@ fun RoundButton(
     tint: Color = MaterialTheme.colorScheme.onSurface,
     onClick: () -> Unit,
 ) {
+    val glass = LocalGlass.current
     Box(
         modifier
             .size(size)
-            .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+            .then(if (glass) Modifier else Modifier.shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)))
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), CircleShape)
+            .background(if (glass) Glass.FloatingFill else MaterialTheme.colorScheme.surface)
+            .border(if (glass) 1.dp else 0.5.dp, if (glass) Glass.Edge else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.contentDescription = contentDescription }
             .testTag(tag),

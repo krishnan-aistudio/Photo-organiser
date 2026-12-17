@@ -10,6 +10,7 @@
 package com.promptphotos.app.ui.components
 
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -82,6 +83,8 @@ import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.ui.theme.Brand
+import com.promptphotos.app.ui.theme.Glass
+import com.promptphotos.app.ui.theme.LocalGlass
 
 /** The Gallery Organiser mark: two stacked photo frames with a sun and hills. */
 @Composable
@@ -112,7 +115,7 @@ fun AppLogo(size: Dp = 96.dp) {
     }
 }
 
-/** A white rounded card, clickable when [onClick] is given. */
+/** A rounded card (white, or frosted glass in the glass theme), clickable when [onClick] is given. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -120,16 +123,18 @@ fun AppCard(
     padding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val glass = LocalGlass.current
     /** Card background colour. */
     val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    /** Subtle shadow. */
-    val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    /** Subtle shadow; none on glass, where a light edge outlines the panel instead. */
+    val elevation = CardDefaults.cardElevation(defaultElevation = if (glass) 0.dp else 1.dp)
+    val border = if (glass) BorderStroke(1.dp, Glass.edge) else null
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation) {
+        Card(onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation, border = border) {
             Column(Modifier.padding(padding), content = content)
         }
     } else {
-        Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation) {
+        Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = colors, elevation = elevation, border = border) {
             Column(Modifier.padding(padding), content = content)
         }
     }
@@ -403,7 +408,7 @@ fun Banner(text: String, tone: Color = Brand.Blue, modifier: Modifier = Modifier
 @Composable
 fun DeleteBar(count: Int, bytes: Long, label: String = "Review & delete", onCancel: (() -> Unit)? = null, onClick: () -> Unit) {
     if (count == 0) return
-    Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+    Surface(shadowElevation = 8.dp, color = if (LocalGlass.current) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(
                 "Selected: ${formatBytes(bytes)} ($count ${if (count == 1) "item" else "items"})",

@@ -50,9 +50,9 @@ class Prefs(ctx: Context) {
         get() = p.getStringSet("folders", emptySet())?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("folders", v).apply()
 
-    /** 0 = follow the phone, 1 = light, 2 = dark. Light is the default design. */
+    /** 0 = follow the phone, 1 = light, 2 = dark, 3 = frosted glass (the default design). */
     var theme: Int
-        get() = p.getInt("theme", 1)
+        get() = p.getInt("theme", 3)
         set(v) = p.edit().putInt("theme", v).apply()
 
     /** Files at or above this size are listed under Large files. */
