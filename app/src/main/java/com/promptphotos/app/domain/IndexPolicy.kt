@@ -54,6 +54,26 @@ object IndexPolicy {
         "voter", "id card", "certificate", "report", "prescription", "newspaper", "epaper", "news", "kseb", "irctc",
     )
 
+    /**
+     * Folders where most pictures are ordinary photos (WhatsApp, Telegram, Downloads). A picture that is
+     * there for no other reason gets a quick text check on its small thumbnail first, and the slow large
+     * read only if that finds some text.
+     */
+    val WEAK_TEXT_PLACES = setOf("whatsapp", "telegram", "download")
+
+    /**
+     * True if a picture needs the scan's text read only because of its folder ([WEAK_TEXT_PLACES]): not a
+     * screenshot, no paper-like label, and no document word in its folder or file name.
+     */
+    fun quickCheckFirst(m: MediaItem, labels: Collection<String>): Boolean {
+        if (m.isVideo || ScreenshotIntel.confidence(m, "") >= 0.5f || labels.any { it.lowercase() in TEXT_LABELS }) return false
+        val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
+        return TEXT_PLACES.none { it !in WEAK_TEXT_PLACES && where.contains(it) } && WEAK_TEXT_PLACES.any { where.contains(it) }
+    }
+
+    /** True if the quick text check found enough text to be worth the large read. */
+    fun quickTextFound(quickText: String): Boolean = quickText.count { it.isLetterOrDigit() } >= DEEP_TEXT_MIN_CHARS
+
     /** True if the file was modified since it was analysed. */
     fun changed(s: StoredState, m: MediaItem) = s.dateModified > 0 && s.dateModified != m.dateModified
 

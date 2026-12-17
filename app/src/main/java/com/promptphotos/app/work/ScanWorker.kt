@@ -37,6 +37,7 @@ import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.Categoriser
 import com.promptphotos.app.domain.DocInfo
 import com.promptphotos.app.domain.DocumentIntel
+import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.ScreenshotIntel
 import com.promptphotos.app.domain.ScreenshotType
@@ -170,16 +171,29 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                     val i = next.getAndIncrement()
                                     if (i >= todo.size) break
                                     val m = todo[i]
+                                    /** True once this run has fully analysed the picture (its thumbnail text is current). */
+                                    var fresh = false
                                     if (lib.needsIndex(m)) {
                                         /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
                                         val old = lib[m.uri]
-                                        val info = if (old != null && !lib.needsFullIndex(m)) analyzer.addFingerprints(m, old) else analyzer.analyse(m)
-                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet() } else errorCount.incrementAndGet()
+                                        // Pictures in WhatsApp/Download folders get the quick text check on this same thumbnail.
+                                        val full = old == null || lib.needsFullIndex(m)
+                                        val info = if (!full) analyzer.addFingerprints(m, old!!)
+                                        else analyzer.analyse(m, readTextIf = { labels -> readText && IndexPolicy.quickCheckFirst(m, labels) })
+                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
                                     }
                                     if (readText && lib.needsScanText(m, readAgainBefore)) {
-                                        // If the read fails, keep what was there and don't try again for this file version.
-                                        val text = analyzer.deepText(m)
-                                        lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
+                                        /** Text from the quick check, if this picture is only here for its folder. */
+                                        val quick = if (!lib.quickCheckFirst(m)) null
+                                            else lib[m.uri]?.text?.takeIf { fresh } ?: analyzer.quickText(m)
+                                        if (quick != null && !IndexPolicy.quickTextFound(quick)) {
+                                            // No text on the thumbnail: an ordinary photo, so the slow large read is skipped.
+                                            lib.putDeepText(m, quick)
+                                        } else {
+                                            // If the read fails, keep what was there and don't try again for this file version.
+                                            val text = analyzer.deepText(m)
+                                            lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
+                                        }
                                         organiseItem(lib, m)
                                     }
                                     done.incrementAndGet()

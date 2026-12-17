@@ -159,6 +159,10 @@ class Library private constructor(ctx: Context) {
         state(rows[m.uri]), m, infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first }, readAgainBefore,
     )
 
+    /** True if the scan should check the thumbnail for text before the large read (see IndexPolicy.quickCheckFirst). */
+    fun quickCheckFirst(m: MediaItem): Boolean =
+        IndexPolicy.quickCheckFirst(m, infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first })
+
     /** Saves fresh scan results for one item (in memory; written on the next save()). */
     fun putIndex(m: MediaItem, info: IndexInfo) {
         val old = rows[m.uri]

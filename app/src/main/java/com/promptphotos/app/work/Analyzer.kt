@@ -51,7 +51,7 @@ class Analyzer(ctx: Context) {
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
      * "Read text" request). Returns null if the file could not be read (deleted, corrupt, no access).
      */
-    suspend fun analyse(item: MediaItem, readText: Boolean = false): IndexInfo? {
+    suspend fun analyse(item: MediaItem, readText: Boolean = false, readTextIf: (List<String>) -> Boolean = { false }): IndexInfo? {
         /** Thumbnail first; unreadable files return null and are counted as errors. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
@@ -59,7 +59,9 @@ class Analyzer(ctx: Context) {
             val labels = try {
                 labeler.process(image).await().map { it.text to it.confidence }
             } catch (_: Exception) { emptyList() }
-            val text = if (item.isVideo || !readText) "" else try {
+            /** [readTextIf] decides from the labels (confidence 50% or more), on the same thumbnail. */
+            val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first })
+            val text = if (item.isVideo || !wantText) "" else try {
                 cleanText(textRecognizer.process(image).await().text)
             } catch (_: Exception) { "" }
             if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
@@ -91,6 +93,22 @@ class Analyzer(ctx: Context) {
     }
 
     /**
+     * Quick text check on the small thumbnail, to decide whether the slow large read is worth it.
+     * Null if the file or the reader failed (then the large read is done as before).
+     */
+    suspend fun quickText(item: MediaItem): String? {
+        if (item.isVideo) return null
+        val bmp = loadThumbnail(item) ?: return null
+        return try {
+            cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
+        } catch (_: Exception) {
+            null
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    /**
      * Reads the text again from a larger copy (about 1600 px on the long side), so the small
      * print on screenshots, bills and tickets is legible. Still never the full-size photo.
      * Returns null if the file can't be read.
@@ -101,10 +119,12 @@ class Analyzer(ctx: Context) {
         val bmp = loadLarge(item) ?: return null
         return try {
             val image = InputImage.fromBitmap(bmp, 0)
-            val latin = textRecognizer.process(image).await().text
-            // The language packs the user turned on; only their Indian-script words are added.
-            val packs = indic?.read(bmp).orEmpty()
-            cleanText(IndicText.merge(latin, packs))
+            val read = textRecognizer.process(image).await()
+            // The language packs the user turned on; only their Indian-script words are added. Tesseract is
+            // the slowest step by far, so it is skipped when ML Kit finds no text at all: ML Kit marks lines
+            // of any script, even ones it can't read.
+            val packs = if (read.textBlocks.isEmpty()) "" else indic?.read(bmp).orEmpty()
+            cleanText(IndicText.merge(read.text, packs))
         } catch (_: Exception) {
             null
         } finally {

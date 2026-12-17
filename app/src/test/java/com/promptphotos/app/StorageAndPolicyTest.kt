@@ -139,6 +139,23 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
     }
 
+    // Test: Pictures that are only in a WhatsApp/Telegram/Download folder get a quick text check first.
+    @Test fun folderOnlyPicturesGetAQuickTextCheckFirst() {
+        assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/"), emptyList()))
+        assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "Download/"), listOf("Smile")))
+        // Screenshots, paper-like labels and document words in the name or folder always get the large read.
+        assertFalse(IndexPolicy.quickCheckFirst(Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
+        assertFalse(IndexPolicy.quickCheckFirst(Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/"), listOf("Receipt")))
+        assertFalse(IndexPolicy.quickCheckFirst(Fx.media(1, path = "Download/", name = "Aadhaar_front.jpg"), emptyList()))
+        assertFalse(IndexPolicy.quickCheckFirst(Fx.media(1, path = "WhatsApp/Media/WhatsApp Documents/"), emptyList()))
+        // A camera photo is not read at all, so no check either.
+        assertFalse(IndexPolicy.quickCheckFirst(Fx.media(1), emptyList()))
+        // A few letters on the thumbnail are enough for the large read.
+        assertFalse(IndexPolicy.quickTextFound(""))
+        assertFalse(IndexPolicy.quickTextFound("~ ."))
+        assertTrue(IndexPolicy.quickTextFound("Total 250"))
+    }
+
     // ---------------------------------------------------------------- quality
 
     // Test: Brightness and exposure.
