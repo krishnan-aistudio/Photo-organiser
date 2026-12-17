@@ -196,6 +196,10 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             back()
+            // Docs tab: without All files access it asks for it.
+            tab(Tabs.DOCS)
+            rule.onNodeWithTag("docsTab").assertExists()
+            shot("06d_docs")
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             // Settings search narrows the grouped rows.
             rule.onNodeWithTag("settingsSearch").performTextInput("dark")

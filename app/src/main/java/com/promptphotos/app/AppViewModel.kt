@@ -152,6 +152,10 @@ sealed interface Route {
     data object Backup : Route
     /** A Settings detail page (see SettingsPages). */
     data class SettingsPage(val page: String) : Route
+    /** Document Organiser: the files of one category. */
+    data class DocCategory(val key: String) : Route
+    /** Document Organiser: one file. */
+    data class DocFile(val path: String) : Route
 }
 
 /** Bottom navigation tabs. Settings opens from the gear at the top right of every tab. */
@@ -162,6 +166,8 @@ object Tabs {
     const val VIDEOS = 1
     /** Clean-up tools, storage overview and scan status. */
     const val CLEANUP = 2
+    /** Document Organiser: PDF, Word, Excel and text files sorted by category. */
+    const val DOCS = 3
 }
 
 /** Progress of smart organisation over the chosen folders. */
