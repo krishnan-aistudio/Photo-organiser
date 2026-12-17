@@ -26,7 +26,11 @@ import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -76,19 +80,22 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             if (todo.isEmpty()) return@withContext Result.success()
             tryForeground(0, todo.size)
 
-            val batch = ArrayList<Processed>(BATCH)
-            for ((i, m) in todo.withIndex()) {
+            /** Images sorted at the same time; reading file metadata is mostly waiting on storage. */
+            val workers = ScanWorker.parallelism(ctx)
+            var done = 0
+            for (chunk in todo.chunked(BATCH)) {
                 if (isStopped) break
-                batch += process(ctx, lib, store, m, custom)
-                val done = i + 1
-                if (batch.size >= BATCH || done == todo.size) {
-                    store.saveBatch(batch, rules)
-                    batch.clear()
-                    setProgress(workDataOf(DONE to done, TOTAL to todo.size))
-                    tryForeground(done, todo.size)
+                // The batch is split between the workers; each saved batch is still one transaction.
+                val batch = coroutineScope {
+                    chunk.chunked((chunk.size + workers - 1) / workers).map { slice ->
+                        async { slice.map { m -> process(ctx, lib, store, m, custom) } }
+                    }.awaitAll().flatten()
                 }
+                store.saveBatch(batch, rules)
+                done += chunk.size
+                setProgress(workDataOf(DONE to done, TOTAL to todo.size))
+                tryForeground(done, todo.size)
             }
-            if (batch.isNotEmpty()) store.saveBatch(batch, rules)
             Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
