@@ -193,6 +193,18 @@ class SmartAccuracyTest {
             Sample("chat with bill words", "Shop\nyour bill is ready\nok I will pay tomorrow\nType a message", setOf(), ok = setOf(SOCIAL, BILLS), file = shot("WhatsApp")),
             Sample("train live status", "Where is my Train\n16301 Venad Express\nArrived Ernakulam Jn 10:12\nDelay 5 min\nNext: Aluva", setOf(), ok = setOf(TICKETS, TRAVEL), file = shot("Where is my Train")),
 
+            // ---------------------------------------------------------------- course ads with "certificate" (must not be Documents or ID)
+            Sample("course ad digital profit", "വീട്ടിലിരുന്ന് വിൽക്കാം\nവരുമാനം നേടാം\nVineesh Rohini's\nDIGITAL PROFIT\nBlue Print\nPDF\n2 hr Recorded Session\nMalayalam Language\n7 Modules\nCertificate\nSPECIAL OFFER\nNow Only ₹1000\nVINEESH ROHINI\nGoogle & amazon Certified",
+                setOf(ADS), ok = setOf(EDUCATION, FINANCE, TECH), path = WA, file = "IMG-20250909-WA0076.jpg", w = 1280, h = 1280),
+            Sample("course ad passive income", "ഓൺലൈൻ ആയി സമ്പാദിക്കുക\nനിങ്ങളുടെ ഒരു സ്വപ്നമാണോ ?\nPassive Income\nMastery\nCourse | മലയാളം\nDaily 100 To Rs 1000\nBy using Internet / Smart Phone / Computer\nMalayalam Language\nFree Certificate\nFree Online Jobs Mastery Book\nFree Digital Marketing Course\nFree 1 Lakh Worth Digital Products\nFEES : 3000/-\nREGISTER NOW\nVineesh Rohini\nGoogle & Amazon Certified",
+                setOf(ADS), ok = setOf(EDUCATION, FINANCE, TECH), path = WA, file = "IMG-20250911-WA0042.jpg", w = 1600, h = 1600),
+            Sample("course ad 7 days", "VINEESH ROHINI'S\nPASSIVE INCOME\nMASTERY\nPASSIVE INCOME MASTERY COURSE\nDaily 100 To Rs 1000\nBy using Internet / Smart Phone / Computer\nDaily 15 Min Training\nMalayalam Language\nFree Certificate\nFree Online Jobs Mastery Book\nFree Digital Marketing Course\nSPECIAL OFFER\n7 DAYS ONLINE SESSION\nJOIN NOW\nFees : Rs 3000/-",
+                setOf(ADS), ok = setOf(EDUCATION, FINANCE, TECH), path = WA, file = "IMG-20250908-WA0013.jpg", w = 720, h = 1280),
+            Sample("course ad ecommerce", "ഇനി നിങ്ങൾക്കും തുടങ്ങാം\nഇ കോമേഴ്സ്\nബിസിനസ്\nVineesh Rohini\nGoogle & Amazon Certified\nE-commerce\nBootcamp\nCourse | മലയാളം\n6 Modules\nMalayalam Language\nFree Certificate\nProfessional Digital Marketing Course\nPremium Digital Marketing E-Books\nFree 1 Lakh Worth Digital Products\nlearn.vineeshrohini.com\nFee : Rs 5000/-",
+                setOf(ADS), ok = setOf(EDUCATION, FINANCE, TECH), path = WA, file = "IMG-20250916-WA0039.jpg", w = 1600, h = 1600),
+            Sample("real course certificate", "CERTIFICATE OF COMPLETION\nThis is to certify that\nRahul Kumar\nhas successfully completed the course\nDigital Marketing Fundamentals\nDate: 10 November 2026\nDirector", setOf(PERSONAL), ok = setOf(DOCUMENTS, EDUCATION),
+                path = "Download/", file = "certificate.jpg", w = 1754, h = 1240),
+
             // ---------------------------------------------------------------- app screens that should stay unsorted
             Sample("settings screen", "Settings\nNetwork & internet\nConnected devices\nApps\nNotifications\nBattery 78%\nStorage 64% used", setOf(), ok = setOf(TECH), file = shot("Settings")),
             Sample("play store update", "Gallery Organiser\nUpdated on 5 Dec 2026\nInstall\n4.5 ★ 1K reviews", setOf(), ok = setOf(TECH), file = shot("Play Store")),

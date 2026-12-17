@@ -101,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 5
+    const val VERSION = 6
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -213,6 +213,10 @@ object SmartClassifier {
         ADS to t(W, "offer", "offers", "sale", "discount", "discounts", "deal", "deals", "coupon", "cashback", "buy", "shop", "order",
             "hurry", "mrp", "launch", "new arrival", "new arrivals", "showroom", "best price", "lowest price", "free delivery",
             "call now", "contact us", "book now", "ഓഫർ", "വിലക്കുറവ്", "ബന്ധപ്പെടുക", "സൗജന്യ", "ഡിസ്കൗണ്ട്") +
+            // Course and training ads.
+            t(W, "course", "courses", "fees", "fee", "bootcamp", "webinar", "workshop", "masterclass", "modules", "enroll", "enrol", "register") +
+            t(S, "register now", "join now", "enroll now", "enrol now", "special offer", "now only", "limited seats", "free certificate",
+                "online course", "online session", "recorded session", "digital marketing course", "re:\\bfees? rs \\d", "re:\\bfees? \\d{3,}") +
             t(S, "% off", "buy now", "shop now", "order now", "limited offer", "limited period", "mega sale", "flat sale", "grand opening",
                 "re:\\b(?:flat|upto|up to)\\s*\\d{1,2}\\s*%", "re:\\b\\d{1,2}\\s*% off\\b"),
         "$ADS.discounts" to t(0.55f, "discount", "discounts", "sale", "cashback", "coupon", "offer", "ഓഫർ", "വിലക്കുറവ്", "ഡിസ്കൗണ്ട്") +
@@ -337,8 +341,9 @@ object SmartClassifier {
         "$SPORTS.match_info" to t(0.5f, "vs", "venue", "kick off", "fixtures", "fixture") + t(S, "match day", "matchday", "live score"),
 
         // ---- Documents
-        "$DOCUMENTS.certificates" to t(0.6f, "certificate", "certified", "സർട്ടിഫിക്കറ്റ്") +
-            t(0.9f, "this is to certify", "certificate of", "certify that"),
+        // "Certificate" alone is often an ad's promise ("Free Certificate", "Google Certified"); the certificate's own wording counts.
+        "$DOCUMENTS.certificates" to t(0.3f, "certificate", "സർട്ടിഫിക്കറ്റ്") +
+            t(0.9f, "this is to certify", "certificate of", "certify that", "has successfully completed", "is hereby awarded", "awarded to"),
         "$DOCUMENTS.tickets" to t(0.55f, "pnr", "e ticket", "eticket", "seat", "coach") + t(S, "boarding pass", "e-ticket"),
 
         // ---- ID & personal documents (matched only; text with ID numbers is encrypted, see security/IdText)
@@ -352,7 +357,7 @@ object SmartClassifier {
         "$PERSONAL.passport" to t(0.5f, "passport") + t(0.9f, "republic of india passport"),
         "$PERSONAL.voter_id" to t(0.5f, "elector", "epic") + t(0.9f, "election commission of india", "elector photo identity card"),
         "$PERSONAL.id_cards" to t(0.5f, "employee id", "student id", "college id") + t(0.8f, "identity card", "id card"),
-        "$PERSONAL.certificates" to t(0.5f, "certificate", "marksheet", "diploma", "degree") +
+        "$PERSONAL.certificates" to t(0.3f, "certificate", "diploma", "degree") + t(0.5f, "marksheet") +
             t(0.9f, "this is to certify", "certify that", "mark sheet", "birth certificate", "certificate of"),
 
         // ---- Bills & invoices
