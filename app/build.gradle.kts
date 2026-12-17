@@ -80,14 +80,13 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
-    // One APK per phone chip type keeps the download small; the universal APK works on any phone.
-    // Separate APKs per CPU type plus a universal one.
+    // One APK per phone chip type keeps the download small. No universal APK.
     splits {
         abi {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
     // Java 17 bytecode.
