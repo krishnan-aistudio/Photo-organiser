@@ -573,6 +573,18 @@ class ScanTextCategoriesTest {
         assertFalse(SmartCatalog.NEWS in cats(shot("https://m.facebook.com/photo\nLike Comment Share", "Chrome")))
     }
 
+    // Test: A Malayalam news article is news from its English time stamp alone (no language pack),
+    // whether or not it was cropped out of a screenshot.
+    @Test fun newsArticleTimeStampIsNews() {
+        val latin = "st Updated: 05 December 2026, 02:04 PM IST\n2 min\nFollow us on"
+        assertTrue(SmartCatalog.NEWS in cats(photo(latin, path = "Pictures/", w = 1010, h = 1377)))
+        assertTrue(SmartCatalog.NEWS in cats(shot(latin, "Chrome")))
+        // With the Malayalam pack: headline and "news desk" are read too.
+        assertTrue(SmartCatalog.NEWS in cats(photo("മണ്ഡല പുനർനിർണയ ബില്ലിനെ പരിഹസിച്ച് ആൻഡ്രിയ\nന്യൂസ് ഡെസ്ക്\n$latin", path = "Pictures/")))
+        // An app's "Updated on 5 Dec 2026" (no time of day) is not news.
+        assertFalse(SmartCatalog.NEWS in cats(shot("Gallery Organiser\nUpdated on 5 Dec 2026\nInstall", "Play Store")))
+    }
+
     // Test: Generic words alone (an app saying "Updated 10:30 IST") are not news.
     @Test fun genericWordsAloneAreNotNews() {
         assertFalse(SmartCatalog.NEWS in cats(shot("Settings\nApp updated 10:30 IST\nVersion 2.1", "Settings")))

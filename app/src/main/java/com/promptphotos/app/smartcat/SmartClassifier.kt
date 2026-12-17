@@ -101,7 +101,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 4
+    const val VERSION = 5
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -185,7 +185,11 @@ object SmartClassifier {
             // on-device text reader can't read Malayalam script.
             t(0.7f, *NEWS_SITES.toTypedArray(), "re:(?:^| )[a-z0-9]*news[a-z0-9]* (?:com|in|net|org|tv|co in)(?: |$)") +
             t(S, "breaking news", "ബ്രേക്കിംഗ് ന്യൂസ്", "live updates", "news update", "latest news", "big breaking", "staff reporter",
-                "special correspondent", "short by", "read more at", "news desk", "press release", "orange alert", "red alert", "yellow alert"),
+                "special correspondent", "short by", "read more at", "news desk", "press release", "orange alert", "red alert", "yellow alert",
+                "ന്യൂസ് ഡെസ്ക്", "follow us on google", "follow us on google news") +
+            // A news article's time stamp: "Last Updated: 05 December 2026, 02:04 PM IST", "Published on 5 Dec 2026 10:30 am".
+            t(S, "re:(?:updated|published)(?: on)? \\d{1,2} [a-z]{3,9} \\d{4} \\d{1,2} \\d{2} (?:am|pm)") +
+            t(W, "ഡെസ്ക്", "min read") + t(0.3f, "follow us on"),
         "$NEWS.breaking" to t(S, "breaking", "ബ്രേക്കിംഗ്", "big breaking", "just in"),
         "$NEWS.newspaper" to t(0.55f, "times of india", "the hindu", "hindustan times", "indian express", "deshabhimani", "madhyamam",
             "malayala manorama", "mathrubhumi", "edition", "e paper", "epaper", "മനോരമ", "മാതൃഭൂമി", "ദേശാഭിമാനി"),
