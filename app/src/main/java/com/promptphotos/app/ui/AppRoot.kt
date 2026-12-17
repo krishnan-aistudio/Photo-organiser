@@ -278,7 +278,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
 }
 
 /**
- * The four main tabs under a floating bottom bar: a pill with Photos, Videos, Clean up and Docs, a round
+ * The main tabs under a floating bottom bar: a pill with Photos, Videos, Clean up (and Docs when shown), a round
  * Albums button on the left and, on Photos and Videos, a round sort-and-filter button on the right.
  * The grid scrolls behind the bar. Settings is the round button at the top right of each tab.
  */
@@ -289,7 +289,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
         when (vm.tab) {
             Tabs.PHOTOS -> PhotosTab(vm)
             Tabs.VIDEOS -> VideosTab(vm)
-            Tabs.DOCS -> DocsTab(vm, access)
+            Tabs.DOCS -> if (Tabs.SHOW_DOCS) DocsTab(vm, access) else PhotosTab(vm)
             else -> CleanUpTab(vm, access)
         }
         // Hidden while selecting, when the selection bar's actions take over.
@@ -333,6 +333,8 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { i, (label, filled, outlined) ->
+                // Docs is hidden for now (Tabs.SHOW_DOCS); indexes stay the same.
+                if (i == Tabs.DOCS && !Tabs.SHOW_DOCS) return@forEachIndexed
                 val on = !inAlbums && vm.tab == i
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(50))

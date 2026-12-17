@@ -196,10 +196,14 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             back()
-            // Docs tab: with nothing picked yet it offers Add folder and Add files (Android 10: Allow).
-            tab(Tabs.DOCS)
-            rule.onNodeWithTag("docsTab").assertExists()
-            shot("06d_docs")
+            // Docs tab: hidden for now; when shown, with nothing picked yet it offers Add folder and Add files.
+            if (Tabs.SHOW_DOCS) {
+                tab(Tabs.DOCS)
+                rule.onNodeWithTag("docsTab").assertExists()
+                shot("06d_docs")
+            } else {
+                rule.onNodeWithTag("tab_${Tabs.DOCS}").assertDoesNotExist()
+            }
             rule.onNodeWithTag("settingsButton").performClick(); shot("07_settings")
             // Settings search narrows the grouped rows.
             rule.onNodeWithTag("settingsSearch").performTextInput("dark")
