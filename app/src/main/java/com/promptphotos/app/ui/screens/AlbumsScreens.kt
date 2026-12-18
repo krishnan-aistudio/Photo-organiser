@@ -331,7 +331,7 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
     var confirmDelete by remember { mutableStateOf(false) }
     val scope = "album:" + when (ref) { is AlbumRef.Smart -> "s:${ref.key}"; is AlbumRef.User -> "u:${ref.id}"; is AlbumRef.Folder -> "f:${ref.key}" }
 
-    val (title, description, raw) = when (ref) {
+    val (title, _, raw) = when (ref) {
         is AlbumRef.Smart -> {
             val sa = SmartAlbums.byKey(ref.key)
             Triple(sa?.name ?: "Album", sa?.description ?: "", vm.smartItems(ref.key))
@@ -405,11 +405,13 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    description + (sort?.let { " Sorted: ${it.label.lowercase()}." } ?: ""),
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
-                )
+            sort?.let { s ->
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        "Sorted: ${s.label.lowercase()}",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                }
             }
             if (items.isEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -616,7 +618,7 @@ fun OrganiseScreen(vm: AppViewModel) {
     }
 }
 
-/** One result album: name, count, description and a strip of thumbnails. */
+/** One result album: name, count and a strip of thumbnails. */
 @Composable
 private fun ResultAlbumCard(a: Album, onOpen: () -> Unit) {
     AppCard(Modifier.fillMaxWidth(), onClick = onOpen, padding = 14.dp) {
@@ -624,7 +626,6 @@ private fun ResultAlbumCard(a: Album, onOpen: () -> Unit) {
             Text(a.name, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             Text("${a.items.size}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
         }
-        if (a.description.isNotBlank()) Text(a.description, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(a.items.take(12), key = { it.media.uri }) { p -> Thumb(p, Modifier.size(80.dp).clip(RoundedCornerShape(10.dp))) { onOpen() } }
