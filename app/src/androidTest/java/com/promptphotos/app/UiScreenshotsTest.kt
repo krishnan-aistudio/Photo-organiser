@@ -256,6 +256,8 @@ class UiScreenshotsTest {
             back()
             back()
             tab(Tabs.CLEANUP)
+            // The tab keeps its scroll position from the visit above: scroll back up to the storage card.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("storageOverview"))
             rule.onNodeWithTag("storageOverview").performClick()
             shot("12_storage_insights")
             back()
