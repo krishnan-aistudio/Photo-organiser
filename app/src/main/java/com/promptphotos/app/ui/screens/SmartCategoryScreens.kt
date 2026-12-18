@@ -564,7 +564,6 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cat?.description?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val withItems = subs.filter { (m.groups[it.key]?.items?.size ?: 0) > 0 }
                     if (withItems.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -778,7 +777,6 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
                         IconBadge(smartIcon(c.icon), tintFor(c))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(c.name, fontWeight = FontWeight.Bold)
-                            Text(c.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Switch(checked = c.enabled, onCheckedChange = { m.setEnabled(c.key, it) }, modifier = Modifier.testTag("enable_${c.key}"))
                     }
@@ -791,7 +789,6 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
                         IconBadge(smartIcon(c.icon), tintFor(c))
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(c.name, fontWeight = FontWeight.Bold)
-                            Text(c.description, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Switch(checked = c.enabled, onCheckedChange = { m.setEnabled(c.key, it) }, modifier = Modifier.testTag("enable_${c.key}"))
                     }
