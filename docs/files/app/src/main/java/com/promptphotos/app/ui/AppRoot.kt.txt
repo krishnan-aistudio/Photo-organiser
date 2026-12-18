@@ -22,3 +22,10 @@ Shows the Gallery, video player and Video Review Centre screens.
 VERSION 2.4
 Floating pill bottom bar: Photos, Videos, Clean up, with round Albums and sort-and-filter buttons beside it (Settings is the round button at the top right of each tab). Hosts the shared DeleteMediaDialog and the
 feedback snackbar for every screen; maps Route.Search and Route.Albums.
+
+SCROLL POSITION ON BACK (2026-12)
+Every screen on the back stack is wrapped in a SaveableStateHolder (key: stack position + route), so
+its saved UI state (grid scroll position, filters, search text) survives while another screen is on
+top. Back returns to the photo you opened instead of the top of the grid. A screen's state is removed
+once it leaves the stack. The main tabs have their own holder, so each tab keeps its scroll position
+when you switch tabs.
