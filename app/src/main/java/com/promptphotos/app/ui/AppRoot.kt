@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.ui.theme.Glass
 import com.promptphotos.app.ui.theme.LocalGlass
+import com.promptphotos.app.ui.components.CleanUpIcon
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.security.SecureWindow
 import com.promptphotos.app.ui.screens.IdLock
@@ -52,9 +53,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.PhotoLibrary
-import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
@@ -323,11 +322,11 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
 /** Round Albums button, the tab pill, and the round filter button, floating above the content. */
 @Composable
 private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAlbums: Boolean = false) {
-    /** Label, selected (filled) icon and unselected (outlined) icon per tab: Android's standard Material icons. */
+    /** Label, selected (filled) icon and unselected (outlined) icon per tab: Material icons, plus our own broom for Clean up. */
     val tabs = listOf(
         Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
         Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-        Triple("Clean up", Icons.Filled.CleaningServices, Icons.Outlined.CleaningServices),
+        Triple("Clean up", CleanUpIcon.Filled, CleanUpIcon.Outlined),
         Triple("Docs", Icons.Filled.Description, Icons.Outlined.Description),
     )
     val side = 56.dp
