@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocsModel.kt
+==============================================================
+
+PURPOSE
+The ViewModel behind the Docs tab and its screens.
+
+CONTENTS
+- DocFile: one document as the screens show it (row, kind, categories, locked).
+- DocsModel state: files (newest first), groups (per category; a file can be in two), loaded,
+  access, sources, scanning, done, total, query. Lists follow documents.db live; scan progress
+  follows WorkManager.
+- Actions: recheck() (after a permission dialog or picker), addSource(), removeSource() (also
+  forgets that source's documents), scan(), stop(), move() (user's own category, or null for
+  automatic), byPath(), textOf() (opens sealed text), search() (every word must be in the name,
+  folder or text; text of locked files is not searched).
+
+USED BY
+DocsScreens (docsModel()).

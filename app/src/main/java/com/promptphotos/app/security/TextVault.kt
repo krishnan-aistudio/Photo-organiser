@@ -20,8 +20,11 @@ import javax.crypto.spec.GCMParameterSpec
 object TextVault {
     /** Marks a sealed value in the database. */
     private const val PREFIX = "vault1:"
+    /** Keystore name of the key. Changing it would make old sealed text unreadable. */
     private const val ALIAS = "gallery_organiser_id_text_v1"
+    /** AES in GCM mode: encrypts and detects any change to the stored bytes. */
     private const val TRANSFORM = "AES/GCM/NoPadding"
+    /** GCM authentication tag length. */
     private const val TAG_BITS = 128
 
     /** True if [s] was written by [seal]. */
@@ -31,6 +34,7 @@ object TextVault {
     fun seal(plain: String): String? = try {
         val c = Cipher.getInstance(TRANSFORM)
         c.init(Cipher.ENCRYPT_MODE, key())
+        // Stored as "vault1:" + Base64(12-byte IV + ciphertext with tag). The Keystore picks a fresh IV each time.
         val body = c.iv + c.doFinal(plain.toByteArray(Charsets.UTF_8))
         PREFIX + Base64.getEncoder().encodeToString(body)
     } catch (_: Exception) {
@@ -43,9 +47,11 @@ object TextVault {
         return try {
             val body = Base64.getDecoder().decode(s.substring(PREFIX.length))
             val c = Cipher.getInstance(TRANSFORM)
+            // The first 12 bytes are the IV; the rest is ciphertext + tag.
             c.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, body, 0, 12))
             String(c.doFinal(body, 12, body.size - 12), Charsets.UTF_8)
         } catch (_: Exception) {
+            // Wrong key (e.g. data restored to another phone) or damaged data.
             null
         }
     }
@@ -55,6 +61,7 @@ object TextVault {
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        // First use: make a 256-bit AES key inside the Keystore; the app never sees its bytes.
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         gen.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)

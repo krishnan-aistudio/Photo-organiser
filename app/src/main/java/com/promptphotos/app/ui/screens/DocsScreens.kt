@@ -236,6 +236,7 @@ private fun DocSourcesCard(m: DocsModel, addFolder: () -> Unit, addFiles: () -> 
 private fun DocScanCard(m: DocsModel) {
     AppCard(Modifier.fillMaxWidth().testTag("docsScanCard")) {
         if (m.scanning) {
+            // Status line and Stop; the bar is exact once the number of files is known, moving before that.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (m.total < 0) "Finding files…" else "Reading ${m.done} of ${m.total}",
@@ -274,6 +275,7 @@ private fun DocRow(f: DocFile, onClick: () -> Unit) {
 fun DocCategoryScreen(vm: AppViewModel, key: String) {
     val m = docsModel()
     val c = DocCategory.of(key) ?: DocCategory.OTHER
+    // ID and Medical: show only the lock until unlocked, then block screenshots while open.
     if (c.locked && !vm.idUnlocked) { IdLockedScreen(vm, c.title) { vm.pop() }; return }
     if (c.locked) SecureWindow()
     val list = m.groups[c].orEmpty()
@@ -304,12 +306,17 @@ fun DocFileScreen(vm: AppViewModel, path: String) {
         }
         return
     }
+    // A locked file shows only the lock until unlocked; then screenshots are blocked.
     if (f.locked && !vm.idUnlocked) { IdLockedScreen(vm, f.categories.first { it.locked }.title) { vm.pop() }; return }
     if (f.locked) SecureWindow()
+    /** True while the Move dialog is open. */
     var moving by remember { mutableStateOf(false) }
+    /** True while "Why this category?" is expanded. */
     var why by remember { mutableStateOf(false) }
+    // Decrypted once per text change, not on every recomposition.
     val text = remember(f.row.text) { m.textOf(f) }
     val isId = DocCategory.ID in f.categories
+    // ID numbers stay masked on screen and when copied, even after unlock.
     val shownText = if (isId) IdText.mask(text) else text
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -388,6 +395,7 @@ private fun MoveDialog(f: DocFile, onDismiss: () -> Unit, onPick: (DocCategory?)
     )
 }
 
+/** One radio row in the Move dialog. */
 @Composable
 private fun MoveOption(label: String, selected: Boolean, onClick: () -> Unit) {
     Row(

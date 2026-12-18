@@ -1,0 +1,25 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocAccess.kt
+==============================================================
+
+PURPOSE
+Access to document files for the Document Organiser (Docs tab), and finding the files. The app never
+asks for "All files access". On Android 10 the normal storage permission covers documents, so the
+whole shared storage is walked. On Android 11+ there is no such permission, so the user picks
+folders or single files in Android's own picker and the app keeps read access to only those.
+
+CONTENTS
+- DocAccess: usesStoragePermission() (true on Android 10), storageGranted(), granted() (permission
+  on Android 10, at least one pick on 11+), root() (shared storage), PICK_TYPES (MIME types offered
+  in the file picker).
+- DocSources: the user's picks, saved in SharedPreferences "doc_sources" as "uri<TAB>d|f<TAB>label"
+  lines. all() returns only picks Android still holds access for; add() takes persistable read
+  access; remove() releases it; folderLabel() turns a tree uri into "Download/Bank"; displayName().
+- DocFinder: findAll() lists every document in the sources (null if a source couldn't be listed,
+  so the scan won't forget files by mistake). find() walks a folder on Android 10 (skips hidden
+  folders, Android/data and Android/obb; keeps Android/media for WhatsApp). findInTree() walks a
+  picked folder through DocumentsContract. fileInfo() reads one picked file. Limits: MAX_FILES
+  20,000 and depth 12. Found.path is a file path or a content:// uri and is the database key.
+
+USED BY
+DocScanWorker (findAll), DocsModel (access, picks), DocsScreens (permission and picker buttons),
+DocReader (isUri), DocOrganiserTest (find).

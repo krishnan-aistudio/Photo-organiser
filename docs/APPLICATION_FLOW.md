@@ -155,7 +155,7 @@ flowchart TD
     Q --> SC[Scope.filter: chosen folders, videos?]
     SC --> S1["Stage 1 – Copies<br/>files sharing a byte size -> SHA-256<br/>(Analyzer.sha256, 64 KB chunks)"]
     S1 --> S2["Stage 2 – Analysis (new/changed items)<br/>720 px thumbnail -> ML Kit labels + text,<br/>dHash fingerprint, sharpness, brightness"]
-    S2 --> S3["Stage 3 – Organise<br/>(no text read: OCR is on request, TextReadWorker),<br/>categories (Categoriser), screenshot type,<br/>document details (DocumentIntel)"]
+    S2 --> S3["Stage 3 – Organise<br/>(text read only in text-like photos, see below),<br/>categories (Categoriser), screenshot type,<br/>document details (DocumentIntel)"]
     S3 --> H[Scan history row + Analysis summary]
     H --> N[Queue SmartCategoryWorker]
 ```
@@ -166,6 +166,13 @@ flowchart TD
 - **Resumable:** results are kept in the `Library` and written to Room in batches (`lib.save()`
   every 25-100 items). A scan that is stopped or killed resumes where it left off.
 - **Private:** only Android thumbnails are decoded, never full-size photos. ML Kit runs offline.
+- **Text:** the scan reads text (OCR) only in text-like photos: screenshots, photos labelled as
+  paper, receipts or newspapers, and pictures in chat, download or scan folders
+  (`IndexPolicy.needsScanText`, Settings switch "Read text while scanning"). Other photos are read
+  on request by `TextReadWorker` ("Read text" on a photo or selection, or "Read text in all
+  photos"). Text in Indian languages is described in section 6c.
+- **Parallel:** several photos are analysed at once (`ScanWorker.parallelism`: half the CPU cores, 2 to 4,
+  2 on low-memory phones), each worker with its own `Analyzer`.
 - **Triggers:** the Scan button (`vm.startScan()`), `NewMediaWorker` (when photos are added, if
   "Organise new photos automatically" is on), `AutoScanWorker` (daily while charging, if on), and
   app start when new items exist.
@@ -246,6 +253,70 @@ flowchart TD
 
 ---
 
+## 6c. Text in Indian languages
+
+English text is read by ML Kit's Latin reader, which ships with the app. For Hindi, Marathi,
+Malayalam, Tamil, Telugu, Kannada, Bengali, Assamese, Gujarati, Punjabi, Odia and Urdu the user turns
+the language on in Settings; only then is its Tesseract pack downloaded.
+
+```mermaid
+flowchart LR
+    ON[Settings: turn a language on] --> DL["IndicOcr.download<br/>tessdata_fast, pinned commit"]
+    DL --> CHK{SHA-256 matches<br/>IndicText.PACKS?}
+    CHK -->|yes| KEEP["files/tesseract/tessdata/xx.traineddata<br/>text-like photos read again on next scan"]
+    CHK -->|no| DROP["file deleted,<br/>Couldn't download message"]
+    P[Photo text read] --> ML[ML Kit Latin<br/>lines + confidence]
+    ML --> W{IndicText.worthPackRead:<br/>any unclear line?}
+    W -->|no| OUT[English text only]
+    W -->|yes| T["IndicOcr.Reader.read<br/>all packs at once, confident words"]
+    T --> M["IndicText.merge<br/>English + Indian-script words"]
+```
+
+- The packs are slow, so they run only when ML Kit saw a line it couldn't read clearly, which is
+  how it sees Indian scripts. Clear English pictures (bills, chats) skip them.
+- `keepIndic` drops a pack's Latin guesses, because the English reader already has those.
+- Smart Categories match Indian-language words from `smartcat/IndicTerms.kt` (Malayalam terms live
+  in `SmartClassifier`). The same readers are used for PDFs in the Document Organiser.
+- Files: `domain/IndicText.kt` (list, pins, filters), `work/IndicOcr.kt` (download, read),
+  `work/Analyzer.kt` (where they are used), `SettingsScreens.kt` (switches).
+
+---
+
+## 6d. Document Organiser (Docs tab, hidden for now)
+
+The Docs tab sorts PDF, Word, Excel, PowerPoint, OpenDocument and text files into Finance, Bills,
+Tax, Insurance, Education, Work, Medical, ID, Legal, Travel, Manuals and Other. It is built but
+hidden from the bottom bar (`Tabs.SHOW_DOCS = false` in `AppViewModel.kt`); routes and code stay.
+
+```mermaid
+flowchart TD
+    A{Android version} -->|10| P[Storage permission:<br/>walk the whole storage]
+    A -->|11+| K["User picks folders or files<br/>in Android's picker (DocSources)"]
+    P & K --> B[Scan documents button]
+    B --> W["DocScanWorker (unique work document_scan)"]
+    W --> F[DocFinder.findAll]
+    F --> G[forget rows of files that are gone]
+    G --> R["new or changed files: DocReader<br/>PDF: PdfRenderer + ML Kit + packs<br/>Office: DocText zip XML"]
+    R --> C["DocClassifier.classify<br/>name/folder words count double"]
+    C --> S{ID or Medical?}
+    S -->|yes| V[text sealed with TextVault]
+    S -->|no| DB
+    V --> DB[(documents.db, batches of 20)]
+    DB --> UI["DocsModel -> DocsTab, DocCategoryScreen, DocFileScreen"]
+```
+
+- No "All files access". On Android 11+ the app only ever sees what the user picked; removing a
+  pick gives its access back and forgets its documents.
+- Files are never copied or moved. Open and Share hand the file to another app (`FileProvider`
+  with `res/xml/doc_paths.xml` on Android 10, the picked uri on 11+).
+- The user can Move a file to one category; that choice (`manual`) wins over the rules and
+  survives re-scans. "Why this category?" shows the matched words.
+- ID and Medical are behind the same lock as photos (section 12b). ID numbers stay masked.
+- Files: `docs/DocAccess.kt`, `DocReader.kt`, `DocText.kt`, `DocClassifier.kt`, `DocScanWorker.kt`,
+  `DocsModel.kt`, `docs/data/DocDatabase.kt`, `ui/screens/DocsScreens.kt`; tests in `DocOrganiserTest`.
+
+---
+
 ## 7. Data storage
 
 All data is in the app's private storage. Photos themselves are never copied.
@@ -260,6 +331,10 @@ All data is in the app's private storage. Photos themselves are never copied.
 | Room `image_category` … `image_processing_state` | Smart Categories (database version 3), photos and videos |
 | Room `video_info`, `video_playback` | Video metadata and frame fingerprints, resume positions (database version 4) |
 | SharedPreferences `settings` | All settings, recent searches, saved prompt views |
+| Room `documents.db` (`doc_file`) | Document Organiser: one row per document, its text (sealed for ID/Medical), categories, the user's choice. Separate database; may start fresh on a schema change |
+| SharedPreferences `doc_sources` | Folders and files picked for the Document Organiser (Android 11+) |
+| Files folder `tesseract/tessdata/` | Indian-language packs the user turned on |
+| Android Keystore `gallery_organiser_id_text_v1` | AES key that seals text holding ID numbers (`TextVault`) |
 | Cache folder `thumbs/` | Coil thumbnail cache (150 MB max) |
 
 `Library` and `SmartCategoryStore` keep in-memory copies (metadata and short text only), so
@@ -344,6 +419,8 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (10 s – 2 min) |
 | `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |
 | `VideoWorker` | `video_index` | Completed scan, Gallery, Video Review Centre | battery not low |
+| `TextReadWorker` | `read_text` | "Read text" on a photo or selection, "Read text in all photos" | none |
+| `DocScanWorker` | `document_scan` | Docs tab → Scan documents | none (foreground notification) |
 
 ---
 
@@ -354,7 +431,34 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 - **Organisation → Clear derived data** removes labels, text, categories, document details and
   automatic Smart Categories. Copy fingerprints are kept.
 - **Organisation → Clear viewed history** clears Recently Viewed.
-- Network use is limited to ads (after consent).
+- Network use is limited to ads (after consent) and the language packs the user turns on.
+
+---
+
+## 12b. ID lock and encrypted ID text
+
+```mermaid
+flowchart LR
+    T[Text read from a photo or document] --> S{IdText.isSensitive<br/>or locked category?}
+    S -->|yes| V["TextVault.seal<br/>AES-256-GCM, Keystore key"]
+    V -->|Keystore fails| MK[IdText.mask instead]
+    S -->|no| PLAIN[saved as is]
+    O[Open ID & Personal Documents,<br/>Medical or one of their photos] --> L{vm.idUnlocked?}
+    L -->|no| LS["IdLockedScreen<br/>IdUnlock: fingerprint, face, PIN"]
+    LS -->|verified| U[vm.idUnlocked = true]
+    L -->|yes| SW["screen shown with SecureWindow<br/>(no screenshots or Recents)"]
+    BG[App goes to background] --> R[MainActivity: idUnlocked = false]
+```
+
+- `security/IdText.kt` finds Aadhaar, Virtual ID, PAN, passport, voter ID and driving licence
+  numbers. Looser patterns are used only when the page also has an ID word.
+- Stored text that holds an ID number is sealed (`Library` for photos, `DocScanWorker` for
+  documents), so a copy of the database holds only ciphertext. The search index and document
+  references keep masked text only.
+- On screen numbers are masked until the user taps Show and unlocks. Copied text is marked
+  sensitive so Android hides it in the clipboard preview.
+- The lock rules live in `ui/screens/IdLockScreen.kt` (`IdLock`); `AppRoot` applies them to routes
+  and to the full-screen viewer.
 
 ---
 
@@ -384,5 +488,9 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | Show photos/videos with select and delete | `mediaItems()` + `SelectionTopBar` + `SelectionBackHandler` from `ui/components/MediaGrid.kt` |
 | Change how deletion works | `data/MediaDeletionManager.kt` only |
 | Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
-| Change colours or fonts | `ui/theme/Theme.kt` |
+| Change colours or fonts | `ui/theme/Theme.kt` (glass: cover screens with `surfaceContainerLowest`, not `background`) |
+| Add a document category or keyword | `docs/DocClassifier.kt` (bump `VERSION`), a test in `DocOrganiserTest` |
+| Add an Indian language | `domain/IndicText.kt` (`PACKS` with size and SHA-256), words in `smartcat/IndicTerms.kt` |
+| Change which categories are locked | `ui/screens/IdLockScreen.kt` (`IdLock.LOCKED`), `DocCategory.locked` for documents |
+| Show the Docs tab | `Tabs.SHOW_DOCS` in `AppViewModel.kt` |
 | Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |

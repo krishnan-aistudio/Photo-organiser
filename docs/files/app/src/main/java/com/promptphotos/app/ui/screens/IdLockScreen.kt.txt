@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/IdLockScreen.kt
+=======================================================================
+
+PURPOSE
+The lock on ID & Personal Documents and Medical. Opening either category, a subcategory, or one of
+their photos from any screen asks for fingerprint, face or the screen lock first. Until then only a
+lock shows. After unlock everything stays open until the app goes to the background
+(MainActivity sets vm.idUnlocked = false), and those screens can't be screenshotted.
+
+CONTENTS
+- IdLock: isPrivateKey(), titleFor(route), privateUris() (photos in the locked categories),
+  isPrivatePhoto() (in a locked category, or its text holds an ID number), isPrivateRoute(),
+  unlock() (sets vm.idUnlocked).
+- IdLockedScreen(vm, title, onBack): asks on arrival, with an Unlock button to ask again.
+
+USED BY
+AppRoot (routes and the full-screen viewer), DocsScreens, SmartClassifier and SmartCategoriesTest (IdLock keys).

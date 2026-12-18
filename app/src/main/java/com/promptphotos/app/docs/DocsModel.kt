@@ -29,7 +29,9 @@ data class DocFile(val row: DocFileEntity, val kind: DocKind, val categories: Li
     val locked: Boolean get() = categories.any { it.locked }
 }
 
+/** ViewModel shared by the Docs screens. Lists come live from documents.db; progress comes from WorkManager. */
 class DocsModel(app: Application) : AndroidViewModel(app) {
+    /** Queries on documents.db. */
     private val dao = DocDatabase.get(app).files()
 
     /** Every document, newest first. */
@@ -60,6 +62,7 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
     var query by mutableStateOf("")
 
     init {
+        // Keep files and groups in step with the database; mapping runs off the main thread.
         viewModelScope.launch {
             dao.observeAll().collect { rows ->
                 val list = withContext(Dispatchers.Default) { rows.mapNotNull(::toFile) }
@@ -68,6 +71,7 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
                 loaded = true
             }
         }
+        // Follow the document scan's state and progress (DONE / TOTAL) for the progress bar.
         viewModelScope.launch {
             WorkManager.getInstance(app).getWorkInfosForUniqueWorkFlow(DocScanWorker.NAME).collect { infos ->
                 val running = infos.firstOrNull { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
@@ -124,6 +128,7 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Database row to screen item: the user's own category wins; no category means Other. Non-documents are dropped. */
     private fun toFile(r: DocFileEntity): DocFile? {
         val kind = DocText.kindOf(r.name) ?: return null
         val manual = DocCategory.of(r.manual)
@@ -132,6 +137,7 @@ class DocsModel(app: Application) : AndroidViewModel(app) {
         return DocFile(r, kind, cats)
     }
 
+    /** Groups files by category, keeping newest-first order inside each group. */
     private fun group(list: List<DocFile>): Map<DocCategory, List<DocFile>> {
         val out = LinkedHashMap<DocCategory, MutableList<DocFile>>()
         for (f in list) for (c in f.categories) out.getOrPut(c) { ArrayList() } += f

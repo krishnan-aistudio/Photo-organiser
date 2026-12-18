@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/work/IndicOcr.kt
+=============================================================
+
+PURPOSE
+Reads text in Indian languages on the phone with Tesseract. Packs are downloaded only when the
+user turns a language on in Settings, checked against the pinned SHA-256 and kept in the app's
+private files. No photo or text leaves the phone.
+
+CONTENTS
+- installed(), download(ctx, lang, progress) (to a .part file, moved into place only if the hash
+  matches), remove().
+- reader(ctx): one Tesseract reader for all installed packs ("hin+mal"), LSTM engine; null if none.
+- Reader.read(bitmap): words with at least MIN_CONFIDENCE (55) and an Indian-script letter;
+  Reader.close().
+
+USED BY
+Analyzer (photo scan, only when IndicText.worthPackRead), DocReader (PDFs), AppViewModel
+(Settings language switches).

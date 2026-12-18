@@ -1,0 +1,14 @@
+FILE: app/src/test/java/com/promptphotos/app/DocOrganiserTest.kt
+================================================================
+
+PURPOSE
+JVM unit tests for the Document Organiser: DocText, DocClassifier and DocFinder.find.
+
+CONTENTS
+File kinds and MIME types; reading docx, xlsx (strings and sheet names), pptx, odt and capped plain
+text; one test per category with look-alikes (a bill is not Finance, a bank statement naming a PAN
+is not ID, "billion"/"taxi" match nothing); explain() wording; the storage walk skips hidden and
+Android/data folders but keeps WhatsApp documents.
+
+USED BY
+Run by ./gradlew testDebugUnitTest and the build workflow.

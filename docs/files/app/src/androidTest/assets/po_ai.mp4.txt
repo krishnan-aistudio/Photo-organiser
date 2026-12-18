@@ -1,0 +1,11 @@
+FILE: app/src/androidTest/assets/po_ai.mp4
+==========================================
+
+PURPOSE
+Test video for the emulator tests: a clip with AI-generator provenance metadata, to test AI detection.
+
+CONTENTS
+Binary MP4; not edited by hand.
+
+USED BY
+VideoE2ETest, UiScreenshotsTest and DeletionE2ETest (SampleMedia.saveVideo copies it into the phone's media).

@@ -1,0 +1,12 @@
+FILE: app/src/test/java/com/promptphotos/app/IdTextTest.kt
+==========================================================
+
+PURPOSE
+JVM unit tests for security/IdText.
+
+CONTENTS
+Aadhaar masked to its last 4; Virtual ID masked whole; PAN; passport only with a keyword; voter ID
+and licence; 12 bare digits only with an Aadhaar word; ordinary text left alone.
+
+USED BY
+Run by ./gradlew testDebugUnitTest and the build workflow.

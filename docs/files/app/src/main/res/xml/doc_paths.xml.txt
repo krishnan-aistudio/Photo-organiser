@@ -1,0 +1,12 @@
+FILE: app/src/main/res/xml/doc_paths.xml
+========================================
+
+PURPOSE
+FileProvider paths for the Document Organiser on Android 10: lets Open and Share hand a document on
+shared storage to another app as a content:// link.
+
+CONTENTS
+One <external-path name="storage" path="."/> (the whole shared storage).
+
+USED BY
+AndroidManifest.xml (FileProvider with authority ${applicationId}.docs), DocsScreens.docUri().

@@ -53,10 +53,15 @@ import coil.request.ImageRequest
 @Composable
 fun FullscreenPhoto(uri: Uri, name: String, onClose: () -> Unit) {
     val ctx = LocalContext.current
+    /** Zoom, 1 (fit) to 5. */
     var scale by remember { mutableFloatStateOf(1f) }
+    /** Pan while zoomed. */
     var offset by remember { mutableStateOf(Offset.Zero) }
+    /** How far the photo has been swiped down (only when not zoomed). */
     var dragY by remember { mutableFloatStateOf(0f) }
+    /** A swipe down further than this closes the viewer. */
     val dismissPx = with(LocalDensity.current) { 120.dp.toPx() }
+    // Pinch zoom; panning only while zoomed in, and back to centre at 1x.
     val zoom = rememberTransformableState { z, pan, _ ->
         scale = (scale * z).coerceIn(1f, 5f)
         offset = if (scale > 1f) offset + pan else Offset.Zero
@@ -64,22 +69,26 @@ fun FullscreenPhoto(uri: Uri, name: String, onClose: () -> Unit) {
     val swipe = rememberDraggableState { dragY = (dragY + it).coerceAtLeast(0f) }
     Dialog(
         onDismissRequest = onClose,
+        // Edge to edge: the dialog covers the whole screen, under the status bar.
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         // Fades as it is swiped down.
         val fade = (1f - dragY / (dismissPx * 3)).coerceIn(0.3f, 1f)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)).testTag("fullscreenPhoto")) {
             AsyncImage(
+                // Decoded at up to 4096 px, sharp enough to zoom in.
                 model = ImageRequest.Builder(ctx).data(uri).size(4096).build(),
                 contentDescription = "$name, full screen",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
                     .pointerInput(Unit) {
+                        // Double-tap: zoom to 2.5x, or back to fit if already zoomed.
                         detectTapGestures(onDoubleTap = { if (scale > 1f) { scale = 1f; offset = Offset.Zero } else scale = 2.5f })
                     }
                     .transformable(zoom, canPan = { scale > 1f })
                     .draggable(
                         swipe, Orientation.Vertical, enabled = scale == 1f,
+                        // Far enough: close; otherwise spring back.
                         onDragStopped = { if (dragY > dismissPx) onClose() else dragY = 0f },
                     )
                     .graphicsLayer {

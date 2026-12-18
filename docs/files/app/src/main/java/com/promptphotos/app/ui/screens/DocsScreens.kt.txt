@@ -1,0 +1,20 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/DocsScreens.kt
+======================================================================
+
+PURPOSE
+The Docs tab screens. The tab is hidden for now (Tabs.SHOW_DOCS = false in AppViewModel), but the
+code and routes stay.
+
+CONTENTS
+- DocsTab: access card (Android 10 storage permission, or Add folder / Add files with Android's
+  pickers), DocSourcesCard (picked sources with remove), DocScanCard (Scan documents, or progress
+  and Stop), search, and category tiles two per row.
+- DocCategoryScreen: files of one category, newest first. ID and Medical show IdLockedScreen until
+  unlocked, then SecureWindow.
+- DocFileScreen: details, Open, Share, category with Move and "Why this category?", and the text
+  (ID numbers masked; copy marked sensitive for locked files).
+- MoveDialog, DocRow, DetailLine, docIcon(); docUri() (picked uri, or FileProvider
+  "<package>.docs" on Android 10), openDoc(), shareDoc().
+
+USED BY
+AppRoot (Docs tab, Route.DocCategory, Route.DocFile).

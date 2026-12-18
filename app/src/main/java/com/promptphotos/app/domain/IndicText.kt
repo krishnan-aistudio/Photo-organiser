@@ -53,6 +53,8 @@ object IndicText {
     fun sizeLabel(bytes: Long): String = String.format(java.util.Locale.US, "%.1f MB", bytes / 1_000_000.0)
 
     /** True for a letter of an Indian script (Devanagari to Malayalam) or Arabic / Urdu. */
+    // 0x0900..0x0DFF: Devanagari, Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam.
+    // 0x0600..0x06FF and 0x0750..0x077F: Arabic and its supplement (Urdu).
     fun isIndic(ch: Char): Boolean = ch.code in 0x0900..0x0DFF || ch.code in 0x0600..0x06FF || ch.code in 0x0750..0x077F
 
     /**
@@ -63,7 +65,6 @@ object IndicText {
         text.lines().map { line -> line.split(' ', '\t').filter { w -> w.any(::isIndic) }.joinToString(" ") }
             .filter { it.isNotBlank() }.joinToString("\n")
 
-    /** The English reader's text with the extra lines from the other readers added below it. */
     /** ML Kit reads clear English lines with a confidence above this; Indian-script lines it can't read score lower. */
     const val CLEAR_LATIN = 0.7f
 
@@ -74,8 +75,13 @@ object IndicText {
      * English (bills, tickets, chats in English), skips them.
      */
     fun worthPackRead(lines: List<Pair<String, Float>>): Boolean =
+        // A line with at least two letters or digits that ML Kit isn't sure of.
         lines.any { (text, confidence) -> text.count { it.isLetterOrDigit() } >= 2 && confidence < CLEAR_LATIN }
 
+    /**
+     * The English reader's text with the extra lines from the other readers added below it. Only
+     * Indian-script words of each extra reader are kept (keepIndic), and empty parts are dropped.
+     */
     fun merge(latin: String, vararg extra: String): String =
         (listOf(latin) + extra.map(::keepIndic)).filter { it.isNotBlank() }.joinToString("\n")
 }

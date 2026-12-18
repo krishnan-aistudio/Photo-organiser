@@ -10,6 +10,7 @@ package com.promptphotos.app.security
 
 /** Identity-number detection and masking. */
 object IdText {
+    /** Regex option: ignore case. */
     private val I = setOf(RegexOption.IGNORE_CASE)
 
     /** Words that say the text is from an ID document; they turn on the looser number patterns. */
@@ -34,6 +35,10 @@ object IdText {
         Regex("""\b[A-Z]\d{7}\b""", I), // passport
     )
 
+    /**
+     * The patterns to use on [text]. The looser ones (bare 12 digits, passport, voter ID, licence)
+     * would match ordinary numbers, so they are used only when the page also has an ID keyword.
+     */
     private fun patterns(text: String): List<Regex> =
         if (KEYWORDS.containsMatchIn(text)) ALWAYS + WITH_KEYWORD else ALWAYS
 
@@ -45,14 +50,15 @@ object IdText {
     fun mask(text: String): String {
         if (text.isBlank()) return text
         var out = text
+        // Longest patterns first, so a Virtual ID is masked as a whole and not as an Aadhaar number plus 4 digits.
         for (rx in patterns(text)) out = rx.replace(out) { maskOne(it.value) }
         return out
     }
 
     /** Masks every letter and digit except the last 4, keeping spaces and dashes. */
     private fun maskOne(s: String): String {
-        val total = s.count { it.isLetterOrDigit() }
-        var seen = 0
+        val total = s.count { it.isLetterOrDigit() } // characters that count
+        var seen = 0 // how many of them we've passed
         return buildString {
             for (c in s) {
                 if (c.isLetterOrDigit()) {

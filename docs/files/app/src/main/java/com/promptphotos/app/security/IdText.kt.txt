@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/security/IdText.kt
+===============================================================
+
+PURPOSE
+Finds identity numbers in text read from photos and documents, and masks them so only the last 4
+characters show. Pure Kotlin, unit tested.
+
+CONTENTS
+- ALWAYS patterns (anywhere): Aadhaar Virtual ID (4x4 digits), Aadhaar (3x4 digits), PAN.
+- WITH_KEYWORD patterns (only if the page also has an ID word such as "Aadhaar", "passport",
+  "election commission", "driving licence"): licence, 12 digits, voter ID (EPIC), passport.
+- isSensitive(text), mask(text) ("1234 5678 9012" -> "XXXX XXXX 9012"; spaces and dashes kept).
+
+USED BY
+Library (decides which photo text is sealed), SmartSearch (search index holds masked text),
+SmartClassifier, PhotoScreen, DocScanWorker, DocsScreens, IdLockScreen, IdTextTest.

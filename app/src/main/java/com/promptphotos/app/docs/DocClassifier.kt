@@ -39,6 +39,7 @@ data class DocResult(val categories: List<DocCategory>, val reasons: Map<DocCate
         }
 }
 
+/** Keyword scoring that puts a document in one or two categories (or ID alone, or Other). */
 object DocClassifier {
     /** Bump when rules change: every document is sorted again (its text is not read again). */
     const val VERSION = 1
@@ -140,6 +141,7 @@ object DocClassifier {
      * [text] (may be empty). Never returns an empty list: files that match nothing go to Other.
      */
     fun classify(name: String, folder: String, text: String): DocResult {
+        // Name without extension plus folder path are "hints"; the document text is the "body".
         val base = name.substringBeforeLast('.')
         val hints = normalise("$base $folder")
         val body = normalise(text)
@@ -149,11 +151,12 @@ object DocClassifier {
             var score = 0
             for ((word, weight) in words) {
                 if (weight <= 0) continue
+                // Spaces around the word make it match whole words only ("tab" not inside "table").
                 val w = " $word "
                 val inHints = hints.contains(w)
                 val inBody = body.contains(w)
                 if (!inHints && !inBody) continue
-                score += if (inHints) weight * 2 else weight
+                score += if (inHints) weight * 2 else weight // name/folder words count double
                 reasons.getOrPut(cat) { ArrayList() } += word
             }
             if (score > 0) scores[cat] = score
@@ -164,6 +167,7 @@ object DocClassifier {
         if (idScore >= ID_MIN_SCORE && idScore * 2 >= top) {
             return DocResult(listOf(DocCategory.ID), mapOf(DocCategory.ID to reasons[DocCategory.ID].orEmpty().take(6)))
         }
+        // Otherwise up to two categories that pass MIN_SCORE and are at least half as strong as the best.
         val picked = scores.filterKeys { it != DocCategory.ID }
             .filterValues { it >= MIN_SCORE && it * 2 >= top }
             .entries.sortedByDescending { it.value }.take(MAX_CATEGORIES).map { it.key }

@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocReader.kt
+==============================================================
+
+PURPOSE
+Reads the text of one document file, on the phone. PDFs are drawn page by page with Android's
+PdfRenderer and read with ML Kit (so scanned PDFs work too), plus the Indian-language packs the
+user turned on. Office files and plain text are read by DocText.
+
+CONTENTS
+- DocReader(ctx): AutoCloseable; one per scan. read(path, name) returns the text or "" if the file
+  can't be read (password-protected PDF, broken file, out of memory). Cancellation is passed on.
+- readPdf(): first PDF_PAGES (2) pages at PAGE_WIDTH (1240 px, about 150 dpi for A4), drawn on
+  white, read with ML Kit Latin and IndicOcr, merged with IndicText.merge, tidied by DocText.tidy.
+- openStream()/openFd(): open a picked content:// uri or a plain file path.
+- VERSION: bump when reading changes so every document is read again.
+
+USED BY
+DocScanWorker (reads new or changed files).

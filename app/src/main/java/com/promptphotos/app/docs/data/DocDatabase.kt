@@ -82,12 +82,16 @@ interface DocFileDao {
     fun resetAll()
 }
 
+/** The documents.db Room database (one table, doc_file). */
 @Database(entities = [DocFileEntity::class], version = 1, exportSchema = false)
 abstract class DocDatabase : RoomDatabase() {
+    /** The doc_file queries. */
     abstract fun files(): DocFileDao
 
     companion object {
+        /** Database file name in the app's private storage. */
         private const val NAME = "documents.db"
+        /** The one open database, made on first use. */
         @Volatile private var instance: DocDatabase? = null
 
         /** The shared database. The index can be rebuilt from the files, so a schema change may start fresh. */
