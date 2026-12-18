@@ -1,0 +1,12 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/CleanUpIcon.kt
+=========================================================================
+
+PURPOSE
+The Clean up tab's own icon (a tilted broom with two sparkles), drawn as vector paths, no image files.
+
+CONTENTS
+- CleanUpIcon.Filled: solid broom, shown when the Clean up tab is open.
+- CleanUpIcon.Outlined: same broom with hollow bristles, shown when another tab is open.
+
+USED BY
+FloatingNavBar (AppRoot.kt), in place of Material's CleaningServices icon.
