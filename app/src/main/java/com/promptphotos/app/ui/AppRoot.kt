@@ -66,6 +66,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -207,6 +209,16 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     val smart = smartModel(vm)
     LaunchedEffect(smart.groups, vm.lockedCategories) { vm.privateUris = IdLock.privateUris(smart, vm.lockedCategories) }
 
+    // Saved state of every screen on the stack; a screen's state is dropped once it leaves the stack.
+    val screenStates = rememberSaveableStateHolder()
+    val stackKeys = vm.stack.mapIndexed { i, route -> screenKey(i, route) }
+    val savedKeys = remember { mutableSetOf<String>() }
+    DisposableEffect(stackKeys) {
+        (savedKeys - stackKeys.toSet()).forEach { screenStates.removeState(it) }
+        savedKeys.retainAll(stackKeys.toSet()); savedKeys.addAll(stackKeys)
+        onDispose { }
+    }
+
     Box(Modifier.fillMaxSize()) {
     // The screen for the route on top of the stack. Locked category screens ask for unlock first.
     val r = vm.stack.last()
@@ -214,6 +226,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     if (privateRoute && !vm.idUnlocked) IdLockedScreen(vm, IdLock.titleFor(vm, smart, r)) { vm.pop() }
     else {
     if (privateRoute) SecureWindow()
+    // Each screen on the stack keeps its own saved UI state (grid scroll position, filters, search text),
+    // so Back returns to the same spot instead of the top. Keyed by stack position + route.
+    val key = screenKey(vm.stack.lastIndex, r)
+    screenStates.SaveableStateProvider(key) {
     when (r) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
@@ -252,6 +268,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.DocFile -> DocFileScreen(vm, r.path)
     }
     }
+    }
         // The floating bar stays on the albums list and inside an album (hidden while selecting).
         val top = vm.stack.last()
         if ((top == Route.Albums || top is Route.AlbumDetail) && vm.selectionScope == null) {
@@ -286,13 +303,17 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
  */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
+    // Each tab keeps its own scroll position when you switch tabs and come back.
+    val tabStates = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // The content of the selected tab (each tab adds FloatingBarSpace below its last row).
+        tabStates.SaveableStateProvider("tab_${vm.tab}") {
         when (vm.tab) {
             Tabs.PHOTOS -> PhotosTab(vm)
             Tabs.VIDEOS -> VideosTab(vm)
             Tabs.DOCS -> if (Tabs.SHOW_DOCS) DocsTab(vm, access) else PhotosTab(vm)
             else -> CleanUpTab(vm, access)
+        }
         }
         // Hidden while selecting, when the selection bar's actions take over.
         if (vm.selectionScope == null) FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter))
@@ -367,3 +388,6 @@ private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAl
         else RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton", size = side) { vm.filterSheet = true }
     }
 }
+
+/** Saved-state key for the screen at [index] in the back stack (the same route at another depth gets its own state). */
+private fun screenKey(index: Int, route: Route): String = "$index:$route"
