@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -212,7 +213,9 @@ fun SettingsScreen(vm: AppViewModel) {
         },
         buildList {
             add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
-            add(SettingRow(Icons.Outlined.Lock, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
+            add(SettingRow(Icons.Outlined.Lock, "Locked categories", "set_locked", "lock private fingerprint pattern password pin hide",
+                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}") { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
+            add(SettingRow(Icons.Outlined.PhotoLibrary, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
             if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
                 SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },
             )
@@ -279,11 +282,13 @@ object SettingsPages {
     const val TEXT = "text"
     const val BACKUP = "backup"
     const val ABOUT = "about"
+    const val LOCK = "lock"
 }
 
 /** A Settings detail page: text reading, Drive backup or About. */
 @Composable
 fun SettingsPageScreen(vm: AppViewModel, page: String) {
+    if (page == SettingsPages.LOCK) { LockSettingsScreen(vm); return }
     val title = when (page) {
         SettingsPages.TEXT -> "Read text in photos"
         SettingsPages.BACKUP -> "Google Drive backup"
@@ -435,7 +440,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Read text (OCR)" to "During scans, in screenshots and in pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders); " +
         "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English on the phone; " +
         "Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
-        "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. ID & Personal Documents and Medical open only after fingerprint, face or screen lock.",
+        "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. Locked categories (ID & Personal Documents and Medical unless you change them) open only after fingerprint, screen lock, or the pattern or password you set in the app.",
     "Scan documents" to "On the Docs tab. Finds PDF, Word, Excel and text files in the folders and files you pick (on Android 10, on the phone's storage), reads their text (first 2 pages of PDFs) on the phone and sorts them by keywords. Files are never copied, moved or uploaded. ID and Medical text is encrypted and opens only after fingerprint, face or screen lock.",
     "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
     "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",

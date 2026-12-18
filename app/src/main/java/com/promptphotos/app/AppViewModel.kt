@@ -30,6 +30,8 @@ import com.promptphotos.app.data.DeletionResult
 import com.promptphotos.app.data.DeletionText
 import com.promptphotos.app.data.MediaDeletionManager
 import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.security.LockMethod
+import com.promptphotos.app.security.LockSecret
 import com.promptphotos.app.data.db.AlbumEntity
 import com.promptphotos.app.data.db.AlbumMediaEntity
 import com.promptphotos.app.backup.BackupModel
@@ -255,10 +257,58 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Opens a screen on top. */
     fun push(r: Route) { stack = stack + r }
 
-    /** True once the user unlocked ID & Personal Documents and Medical; reset when the app goes to the background. */
+    /** True once the user unlocked the locked categories; reset when the app goes to the background. */
     var idUnlocked by mutableStateOf(false)
-    /** Photos in ID & Personal Documents and Medical (kept up to date from Smart Categories by AppRoot). */
+    /** Photos in the locked categories (kept up to date from Smart Categories by AppRoot). */
     var privateUris by mutableStateOf<Set<String>>(emptySet())
+
+    /** Top-level Smart Categories the user put behind the lock (Settings > Locked categories). */
+    var lockedCategories by mutableStateOf(prefs.lockedCategories)
+        private set
+
+    /** Locks or unlocks one top-level category. */
+    fun setCategoryLocked(key: String, locked: Boolean) {
+        lockedCategories = if (locked) lockedCategories + key else lockedCategories - key
+        prefs.lockedCategories = lockedCategories
+    }
+
+    /** How locked categories open: fingerprint, or the app's own pattern or password. */
+    var lockMethod by mutableStateOf(LockMethod.of(prefs.lockMethod))
+        private set
+
+    /** Back to fingerprint (and the phone's screen lock); forgets the app's pattern or password. */
+    fun useFingerprintLock() {
+        lockMethod = LockMethod.FINGERPRINT
+        prefs.lockMethod = LockMethod.FINGERPRINT.id
+        prefs.lockSecret = ""
+        prefs.lockFails = 0
+    }
+
+    /** Saves a new pattern or password ([secret], see LockSecret) and switches to [method]. */
+    suspend fun setLockSecret(method: LockMethod, secret: String) {
+        val hashed = withContext(Dispatchers.Default) { LockSecret.hash(secret) }
+        prefs.lockSecret = hashed
+        prefs.lockMethod = method.id
+        prefs.lockFails = 0
+        lockMethod = method
+    }
+
+    /** Milliseconds left before another pattern/password try is allowed (0 = now). */
+    fun lockWaitMs(now: Long = System.currentTimeMillis()): Long =
+        (LockSecret.waitAfter(prefs.lockFails) - (now - prefs.lockFailedAt)).coerceAtLeast(0L)
+
+    /** Checks a pattern or password; on a match unlocks, otherwise counts the wrong try. */
+    suspend fun tryUnlock(secret: String): Boolean {
+        if (lockWaitMs() > 0) return false
+        val stored = prefs.lockSecret
+        val ok = stored.isNotEmpty() && withContext(Dispatchers.Default) { LockSecret.matches(secret, stored) }
+        if (ok) { prefs.lockFails = 0; idUnlocked = true }
+        else { prefs.lockFails = prefs.lockFails + 1; prefs.lockFailedAt = System.currentTimeMillis() }
+        return ok
+    }
+
+    /** Unlocked another way (fingerprint or phone lock): clears the wrong-try count too. */
+    fun unlockedByPhone() { prefs.lockFails = 0; idUnlocked = true }
 
     /** The photo shown full screen over any screen (null = none). */
     var viewing by mutableStateOf<String?>(null)

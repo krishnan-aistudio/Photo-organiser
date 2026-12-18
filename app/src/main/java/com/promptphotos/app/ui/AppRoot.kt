@@ -203,15 +203,15 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     BackHandler(enabled = vm.stack.size > 1) { vm.pop() }
     BackHandler(enabled = vm.stack.size == 1 && vm.tab != Tabs.PHOTOS) { vm.selectTab(Tabs.PHOTOS) }
 
-    // ID & Personal Documents and Medical: keep the list of their photos current, for the lock.
+    // Locked categories: keep the list of their photos current, for the lock.
     val smart = smartModel(vm)
-    LaunchedEffect(smart.groups) { vm.privateUris = IdLock.privateUris(smart) }
+    LaunchedEffect(smart.groups, vm.lockedCategories) { vm.privateUris = IdLock.privateUris(smart, vm.lockedCategories) }
 
     Box(Modifier.fillMaxSize()) {
-    // The screen for the route on top of the stack. ID document screens ask for unlock first.
+    // The screen for the route on top of the stack. Locked category screens ask for unlock first.
     val r = vm.stack.last()
     val privateRoute = IdLock.isPrivateRoute(vm, r)
-    if (privateRoute && !vm.idUnlocked) IdLockedScreen(vm, IdLock.titleFor(r)) { vm.pop() }
+    if (privateRoute && !vm.idUnlocked) IdLockedScreen(vm, IdLock.titleFor(vm, smart, r)) { vm.pop() }
     else {
     if (privateRoute) SecureWindow()
     when (r) {
