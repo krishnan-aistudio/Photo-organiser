@@ -148,8 +148,6 @@ sealed interface Route {
     // Gallery Organiser (v2.4): screens that used to be tabs
     /** Smart search (opened from the Photos top bar). */
     data object Search : Route
-    /** Albums: phone folders, your albums, smart albums (opened from the round button beside the bottom bar). */
-    data object Albums : Route
     /** Choose categories and albums to back up to Google Drive. */
     data object Backup : Route
     /** A Settings detail page (see SettingsPages). */
@@ -166,12 +164,18 @@ object Tabs {
     const val PHOTOS = 0
     /** All videos. */
     const val VIDEOS = 1
-    /** Clean-up tools, storage overview and scan status. */
+    /** Clean-up tools and storage overview. */
     const val CLEANUP = 2
     /** Document Organiser: PDF, Word, Excel and text files sorted by category. */
     const val DOCS = 3
     /** Docs tab hidden from the bottom bar for now; its code stays in place. */
     const val SHOW_DOCS = false
+    /** Phone folders, your albums and smart albums. */
+    const val ALBUMS = 4
+    /** Scan status, smart organisation, Smart Categories and "Organise with a prompt". */
+    const val ORGANISE = 5
+    /** Left-to-right order of the tabs in the bottom bar (Docs only when [SHOW_DOCS]). */
+    val ORDER: List<Int> get() = listOfNotNull(PHOTOS, VIDEOS, ALBUMS, ORGANISE, DOCS.takeIf { SHOW_DOCS }, CLEANUP)
 }
 
 /** Progress of smart organisation over the chosen folders. */
@@ -248,7 +252,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var tab by mutableStateOf(0)
         private set
 
-    /** True while the Photos or Videos sort-and-filter sheet is open (opened from the bottom bar). */
+    /** True while the Photos or Videos sort-and-filter sheet is open (opened from the round button in the tab header). */
     var filterSheet by mutableStateOf(false)
 
     /** Switches the bottom tab (and leaves selection mode). */

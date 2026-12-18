@@ -24,7 +24,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,8 +32,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.Collections
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
@@ -48,16 +45,13 @@ import com.promptphotos.app.security.SecureWindow
 import com.promptphotos.app.ui.screens.IdLock
 import com.promptphotos.app.ui.screens.IdLockedScreen
 import com.promptphotos.app.ui.screens.smartModel
-import com.promptphotos.app.ui.components.RoundButton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -84,7 +78,10 @@ import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
-import com.promptphotos.app.ui.screens.AlbumsScreen
+import com.promptphotos.app.ui.screens.AlbumsTab
+import com.promptphotos.app.ui.screens.OrganiseTab
+import com.promptphotos.app.ui.components.NavIcons
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.promptphotos.app.ui.components.FullscreenPhoto
 import com.promptphotos.app.ui.screens.SettingsPageScreen
 import com.promptphotos.app.ui.screens.BackupPickerScreen
@@ -124,7 +121,6 @@ import com.promptphotos.app.ui.screens.VideosTab
 import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
@@ -260,7 +256,6 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.VideoReviewList -> VideoReviewListScreen(vm, r.kind)
         is Route.Gallery -> GalleryScreen(vm, r.section)
         Route.Search -> SearchTab(vm)
-        Route.Albums -> AlbumsScreen(vm)
         Route.Backup -> BackupPickerScreen(vm)
         is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
         is Route.DocCategory -> DocCategoryScreen(vm, r.key)
@@ -268,10 +263,9 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
     }
     }
-        // The floating bar stays on the albums list and inside an album (hidden while selecting).
-        val top = vm.stack.last()
-        if ((top == Route.Albums || top is Route.AlbumDetail) && vm.selectionScope == null) {
-            FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter), inAlbums = true)
+        // The floating bar stays inside an album, with Albums highlighted (hidden while selecting).
+        if (vm.stack.last() is Route.AlbumDetail && vm.selectionScope == null) {
+            FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter), inAlbum = true)
         }
         // A photo opened full screen from any screen.
         vm.viewing?.let { u ->
@@ -296,9 +290,9 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
 }
 
 /**
- * The main tabs under a floating bottom bar: a pill with Photos, Videos, Clean up (and Docs when shown), a round
- * Albums button on the left and, on Photos and Videos, a round sort-and-filter button on the right.
- * The grid scrolls behind the bar. Settings is the round button at the top right of each tab.
+ * The main tabs under the floating bottom bar: Photos, Videos, Albums, Organise and Clean up (and Docs when shown).
+ * The content scrolls behind the bar. Settings (and, on Photos and Videos, sort and filter) are round buttons
+ * at the top right of each tab.
  */
 @Composable
 private fun MainTabs(vm: AppViewModel, access: AccessActions) {
@@ -310,6 +304,8 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
         when (vm.tab) {
             Tabs.PHOTOS -> PhotosTab(vm)
             Tabs.VIDEOS -> VideosTab(vm)
+            Tabs.ALBUMS -> AlbumsTab(vm)
+            Tabs.ORGANISE -> OrganiseTab(vm, access)
             Tabs.DOCS -> if (Tabs.SHOW_DOCS) DocsTab(vm, access) else PhotosTab(vm)
             else -> CleanUpTab(vm, access)
         }
@@ -319,73 +315,59 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
     }
 }
 
-/** Round Albums button, the tab pill, and the round filter button, floating above the content. */
+/**
+ * The floating bottom bar: one rounded card with Photos, Videos, Albums, Organise and Clean up, each an
+ * outlined icon over a short label. The open tab's icon takes the accent colour and its label turns bold.
+ * Over an album ([inAlbum]) Albums stays highlighted and every tab returns to the main tabs.
+ */
 @Composable
-private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAlbums: Boolean = false) {
-    /** Label, selected (filled) icon and unselected (outlined) icon per tab: Material icons, plus our own broom for Clean up. */
-    val tabs = listOf(
-        Triple("Photos", Icons.Filled.PhotoLibrary, Icons.Outlined.PhotoLibrary),
-        Triple("Videos", Icons.Filled.VideoLibrary, Icons.Outlined.VideoLibrary),
-        Triple("Clean up", CleanUpIcon.Filled, CleanUpIcon.Outlined),
-        Triple("Docs", Icons.Filled.Description, Icons.Outlined.Description),
-    )
-    val side = 56.dp
+private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAlbum: Boolean = false) {
+    val glass = LocalGlass.current
+    val shape = RoundedCornerShape(28.dp)
+    val accent = if (glass) Glass.Blue else MaterialTheme.colorScheme.primary
     Row(
-        modifier.navigationBarsPadding().widthIn(max = 520.dp).fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp).testTag("bottomBar"),
+        modifier.navigationBarsPadding().widthIn(max = 560.dp).fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .height(72.dp)
+            .then(if (glass) Modifier else Modifier.shadow(10.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)))
+            .clip(shape)
+            .background(if (glass) Glass.FloatingFill else MaterialTheme.colorScheme.surface.copy(alpha = 0.97f))
+            .border(1.dp, if (glass) Glass.Edge else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f), shape)
+            .selectableGroup()
+            .padding(horizontal = 4.dp)
+            .testTag("bottomBar"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // In Albums the button is highlighted and returns to the albums list.
-        RoundButton(
-            Icons.Filled.Collections, "Albums", "albumsButton", size = side,
-            tint = if (inAlbums) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        ) {
-            if (!inAlbums) vm.push(Route.Albums)
-            else while (vm.stack.last() != Route.Albums && vm.stack.size > 1) vm.pop()
-        }
-        val glass = LocalGlass.current
-        Row(
-            Modifier.weight(1f).height(side + 8.dp)
-                .then(if (glass) Modifier else Modifier.shadow(10.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f)))
-                .clip(RoundedCornerShape(50))
-                .background(if (glass) Glass.FloatingFill else MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-                .border(if (glass) 1.dp else 0.5.dp, if (glass) Glass.Edge else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(50))
-                .selectableGroup()
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { i, (label, filled, outlined) ->
-                // Docs is hidden for now (Tabs.SHOW_DOCS); indexes stay the same.
-                if (i == Tabs.DOCS && !Tabs.SHOW_DOCS) return@forEachIndexed
-                val on = !inAlbums && vm.tab == i
-                // Glass: the open tab is a solid blue pill with white icon and label, like a switched-on tile.
-                val onColor = if (glass) Color.White else MaterialTheme.colorScheme.primary
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().padding(vertical = if (glass) 5.dp else 0.dp).clip(RoundedCornerShape(50))
-                        .then(if (glass && on) Modifier.background(Glass.Blue) else Modifier)
-                        .selectable(selected = on, role = Role.Tab, onClick = { if (inAlbums) vm.home(i) else vm.selectTab(i) })
-                        .testTag("tab_$i"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(
-                        if (on) filled else outlined, contentDescription = null,
-                        tint = if (on) onColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(26.dp),
-                    )
-                    Text(
-                        label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) onColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+        Tabs.ORDER.forEach { i ->
+            val (label, icon) = navTab(i)
+            val on = if (inAlbum) i == Tabs.ALBUMS else vm.tab == i
+            Column(
+                Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp).clip(RoundedCornerShape(18.dp))
+                    .selectable(selected = on, role = Role.Tab, onClick = { if (inAlbum) vm.home(i) else vm.selectTab(i) })
+                    .testTag("tab_$i"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = if (on) accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(26.dp))
+                Text(
+                    label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
         }
-        if (inAlbums || vm.tab == Tabs.CLEANUP || vm.tab == Tabs.DOCS) Spacer(Modifier.size(side))
-        else RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton", size = side) { vm.filterSheet = true }
     }
+}
+
+/** Label and icon of a bottom bar tab: Material outlines, plus our own Albums, Organise and Clean up icons. */
+private fun navTab(i: Int): Pair<String, ImageVector> = when (i) {
+    Tabs.PHOTOS -> "Photos" to Icons.Outlined.PhotoLibrary
+    Tabs.VIDEOS -> "Videos" to Icons.Outlined.Videocam
+    Tabs.ALBUMS -> "Albums" to NavIcons.Albums
+    Tabs.ORGANISE -> "Organise" to NavIcons.Organise
+    Tabs.DOCS -> "Docs" to Icons.Outlined.Description
+    else -> "Clean-up" to CleanUpIcon.Outlined
 }
 
 /** Saved-state key for the screen at [index] in the back stack (the same route at another depth gets its own state). */

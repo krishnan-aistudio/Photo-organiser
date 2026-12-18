@@ -115,7 +115,7 @@ private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size
 
 // ------------------------------------------------------------------ Clean Up tab
 
-/** The Clean up tab: storage overview, scan status, suggestions and the list of clean-up tools. */
+/** The Clean up tab: storage overview, suggestions and the list of clean-up tools (the scan lives on Organise). */
 @Composable
 fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
     val a = vm.analysis
@@ -131,7 +131,6 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
         ) {
             item { AccessBanner(vm, access) }
             item { StorageOverview(vm) }
-            item { ScanCard(vm) }
             // Clean-up suggestions with the space they can free (from the old Home screen).
             item { RecommendationsCard(vm, vm.storage) }
             item {

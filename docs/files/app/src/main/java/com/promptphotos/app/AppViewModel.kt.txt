@@ -28,7 +28,7 @@ CHANGED IN 2.3 (Smart Gallery)
 New routes VideoPlayer, VideoReview, VideoReviewList and Gallery; the privacy clear also clears saved video data.
 
 VERSION 2.4
-Tabs are Photos, Videos, Clean up (selectTab). Search opens from the Photos header, Albums from the round button beside the floating bottom bar; filterSheet opens sort and filters; AlbumRef.Folder.
+Tabs are Photos, Videos, Albums, Organise, Clean up (selectTab; bar order in Tabs.ORDER). Search opens from the Photos header; filterSheet opens sort and filters; AlbumRef.Folder.
 Selection has a scope (startSelection / isSelecting / endSelection). Deletion goes through
 MediaDeletionManager: askDelete -> DeleteMediaDialog -> confirmDeletePrompt, or the review screen ->
 confirmDelete; onDeleted() applies the checked result and shows a snackbar (feedback).
