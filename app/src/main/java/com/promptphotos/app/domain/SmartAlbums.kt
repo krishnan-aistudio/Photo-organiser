@@ -122,13 +122,13 @@ object SmartAlbums {
             true, AlbumGroup.SMART,
         ) { ps, c -> best(ps, c.analysis) },
 
-        // ---- "Categories" section
+        // ---- "Categories" section (A to Z by title, "Other photos" last)
+        SmartAlbum("vehicles", Category.VEHICLES.title, Category.VEHICLES.description, true, AlbumGroup.CATEGORY, build = cat(Category.VEHICLES)),
         SmartAlbum("nature", Category.NATURE.title, Category.NATURE.description, true, AlbumGroup.CATEGORY, build = cat(Category.NATURE)),
         SmartAlbum("pets", Category.PETS.title, Category.PETS.description, true, AlbumGroup.CATEGORY, build = cat(Category.PETS)),
-        SmartAlbum("vehicles", Category.VEHICLES.title, Category.VEHICLES.description, true, AlbumGroup.CATEGORY, build = cat(Category.VEHICLES)),
+        SmartAlbum("memes", Category.MEMES.title, Category.MEMES.description, true, AlbumGroup.CATEGORY, build = cat(Category.MEMES)),
         SmartAlbum("products", Category.PRODUCTS.title, Category.PRODUCTS.description, true, AlbumGroup.CATEGORY, build = cat(Category.PRODUCTS)),
         SmartAlbum("social", Category.SOCIAL.title, Category.SOCIAL.description, false, AlbumGroup.CATEGORY, build = cat(Category.SOCIAL)),
-        SmartAlbum("memes", Category.MEMES.title, Category.MEMES.description, true, AlbumGroup.CATEGORY, build = cat(Category.MEMES)),
         SmartAlbum("other", Category.OTHER.title, Category.OTHER.description, true, AlbumGroup.CATEGORY, build = cat(Category.OTHER)),
 
         // ---- "Documents & screenshots" section

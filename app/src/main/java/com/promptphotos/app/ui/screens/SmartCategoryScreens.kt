@@ -248,16 +248,16 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
     val m = smartModel(vm)
     /** Overflow menu open? */
     var menu by remember { mutableStateOf(false) }
-    /** Enabled top-level categories, in the existing catalog order. */
+    /** Enabled top-level categories, A to Z (Unclassified last). */
     val top = m.categories.filter { it.isTop && it.enabled && !it.isVideo }
-    /** Categories with images first, empty ones after (same order as before). */
+    /** Categories with images (shown in the preview) and empty ones. */
     val (filled, empty) = top.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
     /** Section states: collapsed, and showing every category. Kept across rotation. */
     var photosOpen by rememberSaveable { mutableStateOf(true) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     var videosOpen by rememberSaveable { mutableStateOf(true) }
     var showAllVideo by rememberSaveable { mutableStateOf(false) }
-    /** Enabled video categories (built-in and the user's), with videos first. */
+    /** Enabled video categories (built-in and the user's), A to Z. */
     val videoTop = m.categories.filter { it.isTop && it.enabled && it.isVideo }
     val (vFilled, vEmpty) = videoTop.partition { (m.groups[it.key]?.items?.size ?: 0) > 0 }
     /** Videos in the chosen folders. */
@@ -283,9 +283,9 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
         /** Columns from the real available width (also right in split-screen): 3, or 2 when narrow. */
         val cols = SmartGridLayout.columns((maxWidth - 32.dp).value)
         /** Preview shows three rows of categories that have images; View all shows every category. */
-        val shown = if (showAll) filled + empty else filled.take(cols * 3)
+        val shown = if (showAll) top else filled.take(cols * 3)
         val hidden = (filled.size + empty.size) - shown.size
-        val vShown = if (showAllVideo) vFilled + vEmpty else vFilled.take(cols * 2)
+        val vShown = if (showAllVideo) videoTop else vFilled.take(cols * 2)
         val vHidden = (vFilled.size + vEmpty.size) - vShown.size
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
@@ -881,8 +881,8 @@ fun SmartCategorySection(vm: AppViewModel, p: Photo) {
     LaunchedEffect(uri, m.groups) { why = m.tags(uri).filter { it.kind == SmartTag.EVIDENCE }.map { it.value } }
     /** Explanation expanded? */
     var showWhy by remember { mutableStateOf(false) }
-    /** Top-level categories, manual first, then by confidence. */
-    val tops = m.categories.filter { it.key in eff && it.isTop }.sortedByDescending { hits[it.key]?.let { h -> if (h.source == Source.MANUAL) 2f else h.confidence } ?: 0f }
+    /** Top-level categories, A to Z. */
+    val tops = m.categories.filter { it.key in eff && it.isTop }
     /** Subcategories. */
     val subs = m.categories.filter { it.key in eff && !it.isTop }
 
