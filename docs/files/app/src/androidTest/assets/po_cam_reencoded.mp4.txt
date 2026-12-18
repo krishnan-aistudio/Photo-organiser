@@ -1,0 +1,11 @@
+FILE: app/src/androidTest/assets/po_cam_reencoded.mp4
+=====================================================
+
+PURPOSE
+Test video for the emulator tests: the same clip re-encoded, to test copy detection.
+
+CONTENTS
+Binary MP4; not edited by hand.
+
+USED BY
+VideoE2ETest, UiScreenshotsTest and DeletionE2ETest (SampleMedia.saveVideo copies it into the phone's media).

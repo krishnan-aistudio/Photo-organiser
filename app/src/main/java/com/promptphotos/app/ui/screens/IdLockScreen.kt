@@ -55,6 +55,7 @@ object IdLock {
         m.groups.filterKeys(::isPrivateKey).values.flatMapTo(HashSet()) { g -> g.items.map { it.media.uri } }
 
     /** True if [uri] is in the category, or its text holds an ID number (not categorised yet). */
+    // The text check covers photos read before Smart Categories sorted them.
     fun isPrivatePhoto(vm: AppViewModel, uri: String): Boolean =
         uri in vm.privateUris || IdText.isSensitive(vm.photoByUri(uri)?.info?.text.orEmpty())
 
@@ -78,6 +79,7 @@ object IdLock {
 @Composable
 fun IdLockedScreen(vm: AppViewModel, title: String = "Private photo", onBack: () -> Unit) {
     val ctx = LocalContext.current
+    // Ask straight away when the screen opens (once per visit to this screen).
     LaunchedEffect(Unit) { IdLock.unlock(vm, ctx) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

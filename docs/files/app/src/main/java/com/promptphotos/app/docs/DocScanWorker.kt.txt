@@ -1,0 +1,20 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocScanWorker.kt
+==================================================================
+
+PURPOSE
+The document scan: its own WorkManager job, separate from the photo scan. Started only by the
+"Scan documents" button on the Docs tab.
+
+CONTENTS
+- DocScanWorker.doWork(): 1) DocFinder.findAll lists the files; 2) rows for files that are gone are
+  deleted (never when a source couldn't be listed); 3) only new or changed files, or files sorted
+  by older rules, are worked on; 4) each is read (DocReader) or its saved text reused, sorted
+  (DocClassifier), and its text sealed with TextVault if it is in ID or Medical (masked with IdText
+  if the Keystore isn't available); 5) rows are saved in batches of 20 so a stopped scan keeps its
+  work. The user's own category (manual) is kept. Progress keys DONE and TOTAL (-1 while finding).
+- Foreground notification "Sorting documents" (id 1004) on the "Photo scanning" channel; media
+  processing type on Android 15+, data sync before.
+- DocScheduler: scan() (unique work "document_scan", KEEP) and stop().
+
+USED BY
+DocsModel (scan, stop, progress).

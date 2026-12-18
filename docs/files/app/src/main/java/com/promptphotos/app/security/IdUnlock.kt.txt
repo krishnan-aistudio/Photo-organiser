@@ -1,0 +1,18 @@
+FILE: app/src/main/java/com/promptphotos/app/security/IdUnlock.kt
+=================================================================
+
+PURPOSE
+The unlock prompt before ID numbers or locked categories are shown, and two helpers that keep
+shown numbers safe.
+
+CONTENTS
+- IdUnlock.unlock(ctx, title, onResult): Android's BiometricPrompt with fingerprint/face and the
+  screen lock as fallback (strong biometrics on Android 11+, weak on 10). Fails with a message if
+  the phone has no screen lock; a cancel gives no message.
+- IdUnlock.copy(ctx, text, sensitive): copies text and, if sensitive, marks the clip so Android
+  hides it in the clipboard preview.
+- SecureWindow(): composable that sets FLAG_SECURE while on screen (no screenshots, recordings or
+  Recents preview).
+
+USED BY
+IdLockScreen (IdLock.unlock), PhotoScreen ("Show" numbers, copy), DocsScreens, AppRoot (SecureWindow).

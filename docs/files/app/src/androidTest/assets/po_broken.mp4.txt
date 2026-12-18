@@ -1,0 +1,11 @@
+FILE: app/src/androidTest/assets/po_broken.mp4
+==============================================
+
+PURPOSE
+Test video for the emulator tests: a damaged file, to test that broken videos are handled.
+
+CONTENTS
+Binary MP4; not edited by hand.
+
+USED BY
+VideoE2ETest, UiScreenshotsTest and DeletionE2ETest (SampleMedia.saveVideo copies it into the phone's media).

@@ -1,7 +1,10 @@
 /*
   FILE OVERVIEW
-  The design system: brand colours, light and dark Material 3 colour schemes, rounded shapes,
-  typography and the AppTheme composable that applies them.
+  The design system: brand colours, light, dark and frosted glass Material 3 colour schemes, rounded
+  shapes, typography and the AppTheme composable that applies them. Frosted glass (ThemeMode.GLASS) is
+  the default: see-through grey panels and white text over a soft backdrop that AppTheme draws, with
+  bright blue for active things. Its background colour is transparent, so a full-screen cover must use
+  surfaceContainerLowest, not background. LocalGlass tells components that draw glass differently.
 */
 
 package com.promptphotos.app.ui.theme

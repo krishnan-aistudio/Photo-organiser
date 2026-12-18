@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/DayGroups.kt
+================================================================
+
+PURPOSE
+Groups the date-sorted Photos and Videos grids into days, with headers "Today", "Yesterday",
+"12 Dec" (this year) or "12 Dec 2024" (other years).
+
+CONTENTS
+- DayGroup(key, label, items): key is the start of the local day.
+- DayGroups.dayStart(), label(ms, now), group(items, now): splits a sorted list into runs of the
+  same day, keeping the order. Time zone and locale can be passed in for tests.
+
+USED BY
+LibraryScreens (Photos and Videos grids), DayGroupsTest.

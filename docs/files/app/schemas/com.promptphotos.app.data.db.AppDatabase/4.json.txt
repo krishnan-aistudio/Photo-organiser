@@ -1,0 +1,14 @@
+FILE: app/schemas/com.promptphotos.app.data.db.AppDatabase/4.json
+=================================================================
+
+PURPOSE
+Room's generated description of photo database version 4 (version 3 plus video_info and
+video_playback for videos). Generated at build time; do not edit by hand. JSON has no comments, so
+it is documented here.
+
+CONTENTS
+16 tables: media_item, album, album_media, scan_history, cleanup_event, media_category, doc_info,
+view_history, favourite, the five Smart Categories tables, video_info, video_playback.
+
+USED BY
+MigrationTest (checks the migrations against it); AppDatabase.kt.

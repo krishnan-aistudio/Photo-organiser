@@ -1,0 +1,14 @@
+FILE: app/src/test/java/com/promptphotos/app/SmartAccuracyTest.kt
+=================================================================
+
+PURPOSE
+Accuracy check for Smart Categories on a labelled set of realistic pictures.
+
+CONTENTS
+Each sample (screenshots of Indian apps and sites, forwards, documents, camera photos) lists the
+categories it must get and the ones that are also fine. Look-alikes (shopping pages, chats, news,
+app screens) must not land in ID, Bills, Medical or Tickets. Prints every miss and wrong category
+and fails if any sample is wrong. Add a sample here when fixing a wrong category.
+
+USED BY
+Run by ./gradlew testDebugUnitTest and the build workflow.

@@ -38,7 +38,9 @@ object IdUnlock {
      * a short message when the phone has no screen lock or verification failed.
      */
     fun unlock(ctx: Context, title: String = "Show ID numbers", onResult: (Boolean, String?) -> Unit) {
+        // BiometricPrompt needs a FragmentActivity (MainActivity is one).
         val activity = ctx.findActivity() as? FragmentActivity ?: return onResult(false, "Can't ask for unlock here")
+        // No fingerprint, face or screen lock set up: nothing can verify the user, so refuse.
         if (BiometricManager.from(activity).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
             return onResult(false, "Set a screen lock (fingerprint, pattern or PIN) first")
         }
@@ -47,6 +49,7 @@ object IdUnlock {
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = onResult(true, null)
                 override fun onAuthenticationError(code: Int, msg: CharSequence) {
+                    // The user backing out is not an error to show: give no message for it.
                     val cancelled = code == BiometricPrompt.ERROR_USER_CANCELED || code == BiometricPrompt.ERROR_CANCELED ||
                         code == BiometricPrompt.ERROR_NEGATIVE_BUTTON
                     onResult(false, if (cancelled) null else msg.toString())
@@ -65,6 +68,7 @@ object IdUnlock {
     fun copy(ctx: Context, text: String, sensitive: Boolean) {
         val clip = ClipData.newPlainText("Text in photo", text)
         if (sensitive) {
+            // Android 13 named the extra; before that the same string key is honoured by some phones.
             val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
             clip.description.extras = PersistableBundle().apply { putBoolean(key, true) }
         }
@@ -77,6 +81,7 @@ object IdUnlock {
 fun SecureWindow() {
     val window = LocalContext.current.findActivity()?.window
     DisposableEffect(window) {
+        // Turned on while shown, and off again when the composable leaves the screen.
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }

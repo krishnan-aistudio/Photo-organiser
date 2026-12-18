@@ -1,0 +1,12 @@
+FILE: app/src/test/java/com/promptphotos/app/IndicTextTest.kt
+=============================================================
+
+PURPOSE
+JVM unit tests for domain/IndicText.
+
+CONTENTS
+Packs are pinned with size and SHA-256; only Indian-script words are kept; merge order; script
+detection for the language tag (TextLanguage); packs run only for lines ML Kit couldn't read clearly.
+
+USED BY
+Run by ./gradlew testDebugUnitTest and the build workflow.

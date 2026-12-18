@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocText.kt
+============================================================
+
+PURPOSE
+Which files count as documents, and reading the text of office files and plain text. Word, Excel,
+PowerPoint and OpenDocument files are zip files of XML, so the text is taken out with Java's zip
+reader and no extra library. Pure Kotlin, unit tested.
+
+CONTENTS
+- DocKind: PDF, Word, Excel, Slides, Text.
+- DocText: ext(), kindOf() (null = not a document), mimeOf() (for Open and Share), isZipOffice(),
+  isPlain(), readPlain() (first 64 KB), readZipOffice() (only the parts that hold words: Word body,
+  headers and footers; Excel shared strings and sheet names; PowerPoint slides; OpenDocument
+  content.xml; each part capped at 2 MB), xmlText() (tags out, paragraph/row ends become line
+  breaks, XML entities decoded), tidy() (single spaces, no empty lines, at most MAX_TEXT 6000
+  characters). Old binary .doc/.xls/.ppt are listed but sorted by name and folder only.
+
+USED BY
+DocReader, DocAccess (kindOf while walking), DocsModel, DocsScreens, DocOrganiserTest.

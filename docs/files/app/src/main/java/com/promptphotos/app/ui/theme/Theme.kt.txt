@@ -2,11 +2,22 @@ FILE: app/src/main/java/com/promptphotos/app/ui/theme/Theme.kt
 ==============================================================
 
 PURPOSE
-The app's look: electric blue and cyan brand colours, light grey background, white cards and navy text.
+The app's look. Four theme modes: follow the phone, light, dark, and frosted glass (the default),
+which looks like a phone's quick settings panel: see-through grey panels, white text, bright blue
+for active things.
 
 CONTENTS
-Brand colour constants (also chart colours and gradients), light and dark Material 3 colour schemes,
-rounded shapes, typography, and AppTheme(mode) which applies them (system / light / dark).
+Brand colour constants (also chart colours and gradients); light, dark and glass Material 3 colour
+schemes; ThemeMode (SYSTEM 0, LIGHT 1, DARK 2, GLASS 3); LocalGlass (true while glass is on); Glass
+colours (Fill, FloatingFill for bars over photos, Blue, edge gradients); rounded shapes; typography;
+AppTheme(mode), which applies them, sets the status and navigation bar icon colours and, in glass,
+draws the soft gradient backdrop behind everything.
+
+GOTCHA
+In glass the scheme's background is transparent and surface is translucent. A full-screen cover
+(viewer, lock screen) must use surfaceContainerLowest, or what is underneath shows through. There is
+no real blur; the glass effect is translucency over the backdrop.
 
 USED BY
-MainActivity (wraps the whole UI) and every screen through MaterialTheme and Brand.
+MainActivity (wraps the whole UI with the mode from Prefs), SettingsScreens (theme picker) and every
+screen through MaterialTheme, Brand, Glass and LocalGlass.

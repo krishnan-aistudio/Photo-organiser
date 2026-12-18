@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/FullscreenPhoto.kt
+=============================================================================
+
+PURPOSE
+The full-screen photo viewer used by the photo screen, Clean up and Compare.
+
+CONTENTS
+- FullscreenPhoto(uri, name, onClose): edge-to-edge dialog on black. Pinch or double-tap to zoom
+  (1x to 5x, double-tap 2.5x), drag to pan when zoomed, swipe down past 120 dp to close (the
+  background fades as it goes), close button and back gesture. Decodes at up to 4096 px. Test tags
+  fullscreenPhoto and fullscreenClose.
+
+USED BY
+AppRoot (shows it for vm.viewing; locked photos show IdLockedScreen instead).

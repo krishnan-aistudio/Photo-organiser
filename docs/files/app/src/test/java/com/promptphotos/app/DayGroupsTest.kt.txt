@@ -1,0 +1,11 @@
+FILE: app/src/test/java/com/promptphotos/app/DayGroupsTest.kt
+=============================================================
+
+PURPOSE
+JVM unit tests for domain/DayGroups.
+
+CONTENTS
+Day labels (Today, Yesterday, this year, other years); splitting a sorted list into days; empty list.
+
+USED BY
+Run by ./gradlew testDebugUnitTest and the build workflow.

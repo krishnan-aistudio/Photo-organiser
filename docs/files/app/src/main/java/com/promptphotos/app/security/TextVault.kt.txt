@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/security/TextVault.kt
+==================================================================
+
+PURPOSE
+Encrypts text that holds ID numbers before it is saved, with an AES-256-GCM key in the Android
+Keystore. The key never leaves the phone's secure hardware, so a copy of the database holds only
+ciphertext.
+
+CONTENTS
+- seal(plain): "vault1:" + Base64(12-byte IV + ciphertext), or null if the Keystore fails.
+- open(s): plain text (unsealed values come back as they are), or null if it can't be decrypted.
+- isSealed(s); key() makes the key "gallery_organiser_id_text_v1" on first use.
+
+USED BY
+Library (photo text), DocScanWorker and DocsModel (document text).

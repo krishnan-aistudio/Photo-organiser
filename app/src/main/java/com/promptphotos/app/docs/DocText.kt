@@ -16,6 +16,7 @@ enum class DocKind(val label: String) {
     PDF("PDF"), WORD("Word"), EXCEL("Excel"), SLIDES("Slides"), TEXT("Text");
 }
 
+/** File-type rules and text extraction for documents (pure Kotlin). */
 object DocText {
     /** Text kept per file: enough to sort it and search it, small enough for the database. */
     const val MAX_TEXT = 6000
@@ -64,6 +65,7 @@ object DocText {
 
     /** Reads up to [MAX_TEXT] characters of a plain text file. */
     fun readPlain(input: InputStream): String {
+        // Only the first 64 KB is read: tidy() keeps MAX_TEXT characters anyway.
         val buf = ByteArray(64 * 1024)
         var n = 0
         while (n < buf.size) {
@@ -85,6 +87,7 @@ object DocText {
             while (out.length < MAX_TEXT) {
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory || !wanted(e, entry.name)) continue
+                // Each XML part is capped at 2 MB so a huge spreadsheet can't use up memory.
                 val xml = readCapped(zip, 2 * 1024 * 1024)
                 if (out.isNotEmpty()) out.append('\n')
                 out.append(xmlText(xml))
@@ -116,12 +119,14 @@ object DocText {
 
     /** Paragraph, row and slide ends that become line breaks. */
     private val BREAKS = Regex("</(w:p|a:p|text:p|text:h|si|table:table-row|row)>|<(w:br|w:tab|text:tab|text:line-break)[^>]*/?>|<sheet [^>]*name=\"([^\"]*)\"[^>]*/>")
+    /** Any XML tag, removed after the breaks are put in. */
     private val TAGS = Regex("<[^>]+>")
 
     /** Words of an XML part: tags out, breaks kept, the five XML entities decoded. Sheet names kept. */
     fun xmlText(xml: String): String {
         val withBreaks = BREAKS.replace(xml) { m -> m.groupValues[3].takeIf { it.isNotEmpty() }?.let { " $it\n" } ?: "\n" }
         return TAGS.replace(withBreaks, "")
+            // &amp; last, so "&amp;lt;" becomes "&lt;" and not "<".
             .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
     }
 

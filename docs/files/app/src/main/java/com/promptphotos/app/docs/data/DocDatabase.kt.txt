@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/data/DocDatabase.kt
+=====================================================================
+
+PURPOSE
+The Document Organiser's own Room database, documents.db, kept apart from the photo index so the
+two scans never touch each other's data. Files themselves are never copied or moved.
+
+CONTENTS
+- DocFileEntity (table doc_file): path (key), name, folder, size, modified, text (sealed for locked
+  categories), readVersion, categories (comma separated keys), reasons, rulesVersion, manual.
+- DocFileDao: observeAll() (live, newest first), all(), get(), upsert(), delete(paths),
+  deleteUnder(prefix) (a removed picked folder or file), setManual(), resetAll().
+- DocDatabase.get(): one shared instance. fallbackToDestructiveMigration: the index can be rebuilt
+  from the files, so a schema change may start fresh. No exported schema.
+
+USED BY
+DocScanWorker, DocsModel.

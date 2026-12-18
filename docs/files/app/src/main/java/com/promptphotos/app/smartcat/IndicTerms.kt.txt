@@ -1,0 +1,17 @@
+FILE: app/src/main/java/com/promptphotos/app/smartcat/IndicTerms.kt
+===================================================================
+
+PURPOSE
+Smart Categories words in Indian languages other than Malayalam (Malayalam sits with the English
+terms in SmartClassifier), for News, Bills, Tickets, ID & Personal Documents, Medical and wishes
+forwards.
+
+CONTENTS
+- IndicTerms.GROUPS: (category key, weight, words). Keys with a dot are sub-categories, e.g.
+  "news.breaking", "bills.electricity", "tickets.trains". Weights: W 0.45 ordinary word, S 0.8
+  strong phrase, L 0.3 supporting word that needs other evidence, M 0.35 medical.
+- "w:" before a word means it must stand alone (Hindi "बिल" bill, not inside "बिल्डिंग"); other
+  words also match inside longer words, which suits Tamil, Telugu and Kannada endings.
+
+USED BY
+SmartClassifier (adds the groups to its text rules).

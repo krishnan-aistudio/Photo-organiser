@@ -31,7 +31,10 @@ object IndicTerms {
     /** Medical words (the English rules use 0.35 too). */
     private const val M = 0.35f
 
-    /** Category key → (weight, words) groups. */
+    /**
+     * Category key → (weight, words) groups. A key like "news.breaking" is a sub-category
+     * (the part after the dot). SmartClassifier adds these to its text rules.
+     */
     val GROUPS: List<Triple<String, Float, List<String>>> = listOf(
         // ---- News: "news", "breaking news" and the like
         Triple(NEWS, W, listOf(

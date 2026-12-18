@@ -1,0 +1,21 @@
+FILE: app/src/main/java/com/promptphotos/app/docs/DocClassifier.kt
+==================================================================
+
+PURPOSE
+The Document Organiser's categories and the keyword rules that sort a document into them. Pure
+Kotlin, on the phone, unit tested in DocOrganiserTest.
+
+CONTENTS
+- DocCategory: Finance, Bills, Tax, Insurance, Education, Work, Medical (locked), ID (locked), Legal,
+  Travel, Manuals, Other. key is what the database saves.
+- DocResult: the categories of one file and the words that matched; explain() gives the "Why this
+  category?" lines.
+- DocClassifier.classify(name, folder, text): scores each category from weighted keywords. Text is
+  normalised (lower case, letters and digits, single spaces) and words match whole words only.
+  Words in the file name or folder count double. ID wins alone when its score is at least 6 and at
+  least half the best other score. Otherwise up to 2 categories with score >= 3 and at least half
+  the best. Nothing matching gives Other.
+- VERSION: bump when the rules change; every document is sorted again without being read again.
+
+USED BY
+DocScanWorker, DocsModel/DocsScreens (DocCategory), DocOrganiserTest.

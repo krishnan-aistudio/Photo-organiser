@@ -20,6 +20,7 @@ import android.provider.OpenableColumns
 import androidx.core.content.ContextCompat
 import java.io.File
 
+/** Which kind of document access this phone uses, and whether the app has it. */
 object DocAccess {
     /** True on Android 10, where the storage permission covers documents and the whole storage is read. */
     fun usesStoragePermission(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
@@ -48,6 +49,7 @@ object DocAccess {
 
 /** Folders and files the user picked (Android 11+), with the read access Android keeps for them. */
 object DocSources {
+    /** SharedPreferences file and key that hold the picks, one "uri<TAB>d|f<TAB>label" line each. */
     private const val PREFS = "doc_sources"
     private const val KEY = "sources"
 
@@ -56,6 +58,7 @@ object DocSources {
 
     /** Every pick whose access Android still holds. */
     fun all(ctx: Context): List<Source> {
+        // A pick is dropped when Android no longer holds its access (e.g. the folder was deleted).
         val held = ctx.contentResolver.persistedUriPermissions.filter { it.isReadPermission }.mapTo(HashSet()) { it.uri.toString() }
         return saved(ctx).filter { it.uri in held }
     }
@@ -65,9 +68,11 @@ object DocSources {
         try {
             ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) {
+            // Android refused to keep the access: nothing is saved.
             return
         }
         val label = if (isFolder) folderLabel(uri) else displayName(ctx, uri) ?: "File"
+        // Replace an earlier pick of the same uri rather than listing it twice.
         val list = saved(ctx).filter { it.uri != uri.toString() } + Source(uri.toString(), isFolder, label)
         write(ctx, list)
     }
@@ -97,12 +102,14 @@ object DocSources {
         null
     }
 
+    /** Every saved pick, sorted by label, whether or not Android still holds its access. */
     private fun saved(ctx: Context): List<Source> =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY, emptySet()).orEmpty().mapNotNull { line ->
             val parts = line.split('\t')
             if (parts.size == 3) Source(parts[0], parts[1] == "d", parts[2]) else null
         }.sortedBy { it.label.lowercase() }
 
+    /** Saves [list] as the picks (tabs in labels become spaces so the line format stays intact). */
     private fun write(ctx: Context, list: List<Source>) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putStringSet(KEY, list.mapTo(HashSet()) { "${it.uri}\t${if (it.isFolder) "d" else "f"}\t${it.label.replace('\t', ' ')}" })
@@ -127,6 +134,7 @@ object DocFinder {
     fun findAll(ctx: Context, stop: () -> Boolean): List<Found>? {
         if (DocAccess.usesStoragePermission()) {
             val root = DocAccess.root()
+            // listFiles() is null when storage can't be read (permission revoked): report failure.
             if (root.listFiles() == null) return null
             return find(root, stop)
         }
@@ -134,6 +142,7 @@ object DocFinder {
         for (s in DocSources.all(ctx)) {
             if (stop()) break
             val uri = Uri.parse(s.uri)
+            // One folder that can't be listed fails the whole scan, so its documents aren't treated as deleted.
             if (s.isFolder) out += findInTree(ctx, uri, s.label, stop) ?: return null
             else fileInfo(ctx, uri)?.let { out += it }
         }
@@ -147,18 +156,20 @@ object DocFinder {
     fun find(root: File, stop: () -> Boolean = { false }): List<Found> {
         val out = ArrayList<Found>()
         val rootPath = root.absolutePath.trimEnd('/')
+        /** Depth-first walk; stops at the depth and file limits or when the worker is stopped. */
         fun walk(dir: File, depth: Int) {
             if (depth > MAX_DEPTH || out.size >= MAX_FILES || stop()) return
             val kids = dir.listFiles() ?: return
             for (f in kids) {
                 if (out.size >= MAX_FILES) return
                 val n = f.name
-                if (n.startsWith(".")) continue
+                if (n.startsWith(".")) continue // hidden files and folders
                 if (f.isDirectory) {
                     val rel = f.absolutePath.removePrefix(rootPath).trimStart('/')
                     if (rel == "Android/data" || rel == "Android/obb") continue
                     walk(f, depth + 1)
                 } else if (DocText.kindOf(n) != null && f.length() > 0) {
+                    // A document type the app can read, and not an empty file.
                     val folder = dir.absolutePath.removePrefix(rootPath).trimStart('/')
                     out += Found(f.absolutePath, n, folder, f.length(), f.lastModified())
                 }
@@ -168,6 +179,7 @@ object DocFinder {
         return out
     }
 
+    /** Columns asked of the document provider, in the order the cursor reads them (0..4). */
     private val COLUMNS = arrayOf(
         DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
         DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE,
@@ -178,12 +190,14 @@ object DocFinder {
     private fun findInTree(ctx: Context, tree: Uri, label: String, stop: () -> Boolean): List<Found>? {
         val out = ArrayList<Found>()
         val rootId = try { DocumentsContract.getTreeDocumentId(tree) } catch (_: Exception) { return null }
+        /** Set false if the picked folder itself can't be listed. A failing subfolder is only skipped. */
         var ok = true
         fun walk(docId: String, folder: String, depth: Int) {
             if (depth > MAX_DEPTH || out.size >= MAX_FILES || stop()) return
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
             val c = try { ctx.contentResolver.query(children, COLUMNS, null, null, null) } catch (_: Exception) { null }
             if (c == null) { if (depth == 0) ok = false; return }
+            // Subfolders are walked after the cursor is closed, so only one cursor is open at a time.
             val subfolders = ArrayList<Pair<String, String>>()
             c.use {
                 while (it.moveToNext() && out.size < MAX_FILES) {
