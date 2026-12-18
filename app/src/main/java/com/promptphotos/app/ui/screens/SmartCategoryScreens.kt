@@ -897,7 +897,12 @@ fun SmartCategorySection(vm: AppViewModel, p: Photo) {
                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (tops.isEmpty()) {
-            Text("Unclassified", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Already in an album category (Food, Screenshots...)? Then it isn't unclassified.
+            val albumCats = remember(p) { m.albumCategories(p) }
+            Text(
+                if (albumCats.isEmpty()) "Unclassified" else "In " + albumCats.joinToString(", ") { it.title },
+                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         } else {
             Text(
                 "Primary: ${tops.first().name}" + if (tops.size > 1) " · Also: " + tops.drop(1).joinToString(", ") { it.name } else "",

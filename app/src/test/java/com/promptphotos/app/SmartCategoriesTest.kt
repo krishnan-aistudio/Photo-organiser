@@ -673,4 +673,14 @@ class ScanTextCategoriesTest {
         assertTrue(SmartCatalog.PERSONAL in cats(photo("भारत सरकार\nGovernment of India\nजन्म तिथि/DOB: 12/05/1990\n2345 6789 0124\nमेरा आधार, मेरी पहचान", path = "Download/")))
     }
 
+    // Test: an image already in a category (Smart or album category) is never also in Unclassified.
+    @Test fun categorisedImagesStayOutOfUnclassified() {
+        assertTrue(SmartMembership.isUnclassified(emptySet(), processed = true) { false })
+        assertFalse(SmartMembership.isUnclassified(setOf(SmartCatalog.SPORTS), processed = true) { false })
+        assertFalse(SmartMembership.isUnclassified(emptySet(), processed = true) { true })
+        assertFalse(SmartMembership.isUnclassified(emptySet(), processed = false) { false })
+        // A category added by hand counts too.
+        val manual = SmartMembership.effective(listOf(StoredHit(SmartCatalog.SPORTS, 1f, Source.MANUAL)))
+        assertFalse(SmartMembership.isUnclassified(manual, processed = true) { false })
+    }
 }
