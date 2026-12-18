@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
+import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.SmartAlbums
 import com.promptphotos.app.video.VideoClassifier
@@ -151,7 +152,9 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
             val eff = store.effective(uri)
             val done = store.isProcessed(uri)
             if (done) processed++
-            val keys = if (eff.isEmpty() && done && store.isEnabled(SmartCatalog.UNCLASSIFIED)) setOf(SmartCatalog.UNCLASSIFIED) else eff
+            val keys = if (store.isEnabled(SmartCatalog.UNCLASSIFIED) && SmartMembership.isUnclassified(eff, done) { inAlbumCategory(p) }) {
+                setOf(SmartCatalog.UNCLASSIFIED)
+            } else eff
             for (k in keys) {
                 members.getOrPut(k) { ArrayList() } += p
                 if (isNew) recent.merge(k, 1, Int::plus)
@@ -161,6 +164,12 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
         val groups = cats.associate { c -> c.key to CategoryGroup(c, members[c.key].orEmpty(), recent[c.key] ?: 0) }
         return Computed(cats, groups, images, processed, analysed, videos, sorted.associateBy { it.media.uri })
     }
+
+    /** True if [p] is in an album category other than the catch-all "Other photos". */
+    private fun inAlbumCategory(p: Photo): Boolean = p.categories.any { it.category != Category.OTHER }
+
+    /** Album categories of an image ("Other photos" left out), e.g. for the photo screen. */
+    fun albumCategories(p: Photo): List<Category> = p.categories.map { it.category }.filter { it != Category.OTHER }.distinct()
 
     /** Effective categories of one item; videos include their live categories. */
     private fun effectiveFor(p: Photo, now: Long): Set<String> =
