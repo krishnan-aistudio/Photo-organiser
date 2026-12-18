@@ -27,6 +27,11 @@ enum class Category(val key: String, val title: String, val description: String)
     companion object {
         /** Returns null for unknown keys (e.g. a category removed in a later version). */
         fun of(key: String?): Category? = entries.firstOrNull { it.key == key }
+
+        /** Every category A to Z by title, with "Other photos" last: the order screens list them in. */
+        val alphabetical: List<Category> by lazy {
+            entries.sortedWith(compareBy<Category> { it == OTHER }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+        }
     }
 }
 

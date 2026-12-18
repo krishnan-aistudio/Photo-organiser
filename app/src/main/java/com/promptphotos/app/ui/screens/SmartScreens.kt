@@ -248,7 +248,7 @@ fun OrganisationScreen(vm: AppViewModel) {
             item { SectionTitle("Categories") }
             item {
                 AppCard {
-                    Category.entries.forEach { c ->
+                    Category.alphabetical.forEach { c ->
                         val n = s.byCategory[c] ?: 0
                         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(c.title, modifier = Modifier.weight(1f))
@@ -339,7 +339,7 @@ private fun CategoryEditor(p: Photo, onDismiss: () -> Unit, onSet: (Category, Bo
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Your choices are kept when photos are scanned again.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Category.entries.filter { it != Category.OTHER }.forEach { c ->
+                Category.alphabetical.filter { it != Category.OTHER }.forEach { c ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(checked = c in chosen, onCheckedChange = { on -> chosen = if (on) chosen + c else chosen - c })
                         Column {

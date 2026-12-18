@@ -100,16 +100,16 @@ import com.promptphotos.app.ui.theme.Brand
 /** A ready-made search: short label, the text it searches for, and its icon. */
 private data class Shortcut(val label: String, val query: String, val icon: ImageVector)
 
-/** Category tiles under "Browse", shown before the user types. */
+/** Category tiles under "Browse", shown before the user types (A to Z). */
 private val BROWSE = listOf(
-    Shortcut("Screenshots", "Screenshots", Icons.Outlined.Smartphone),
-    Shortcut("Receipts", "Receipts", Icons.Outlined.ReceiptLong),
     Shortcut("Documents", "Documents", Icons.Outlined.Description),
     Shortcut("Food", "Food", Icons.Outlined.Restaurant),
-    Shortcut("Travel", "Travel", Icons.Outlined.Place),
     Shortcut("People", "Family", Icons.Outlined.People),
-    Shortcut("Vehicles", "Cars", Icons.Outlined.DirectionsCar),
     Shortcut("Pets", "Pets", Icons.Outlined.Pets),
+    Shortcut("Receipts", "Receipts", Icons.Outlined.ReceiptLong),
+    Shortcut("Screenshots", "Screenshots", Icons.Outlined.Smartphone),
+    Shortcut("Travel", "Travel", Icons.Outlined.Place),
+    Shortcut("Vehicles", "Cars", Icons.Outlined.DirectionsCar),
 )
 
 /** Cards under "Quick searches". */
@@ -274,7 +274,7 @@ private fun Filters(vm: AppViewModel, f: SearchFilters) {
             DropdownChip(
                 label = f.category?.title ?: "Category", on = f.category != null,
                 options = listOf("Any category" to { vm.setFilters(f.copy(category = null)) }) +
-                    Category.entries.map { c -> c.title to { vm.setFilters(f.copy(category = c)) } },
+                    Category.alphabetical.map { c -> c.title to { vm.setFilters(f.copy(category = c)) } },
             )
         }
     }

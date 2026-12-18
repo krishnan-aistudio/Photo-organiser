@@ -40,7 +40,7 @@ data class SmartCategory(
     val enabled: Boolean,
     /** Keywords of a custom category. */
     val keywords: List<String>,
-    /** Display order. */
+    /** Seed position in the catalog (screens show categories A to Z instead, see [ALPHABETICAL]). */
     val sortOrder: Int,
 ) {
     /** True for top-level categories. */
@@ -49,6 +49,12 @@ data class SmartCategory(
     val isUnclassified: Boolean get() = key == SmartCatalog.UNCLASSIFIED
     /** True for video categories (built-in "vid_" or the user's "custom_vid_"). */
     val isVideo: Boolean get() = SmartCatalog.isVideoKey(key)
+
+    companion object {
+        /** Display order on every screen: A to Z by name (ignoring case), Unclassified last. */
+        val ALPHABETICAL: Comparator<SmartCategory> =
+            compareBy<SmartCategory> { it.isUnclassified }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }.thenBy { it.key }
+    }
 }
 
 /** Saved origin of an image, as the screens use it. */
@@ -159,14 +165,14 @@ class SmartCategoryStore private constructor(ctx: Context) {
                 r.id, r.categoryKey, r.name, r.description, r.icon, r.parentCategoryId?.let { idToKey[it] }, r.isSystemCategory,
                 r.isEnabled, r.keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }, r.sortOrder,
             )
-        }
+        }.sortedWith(SmartCategory.ALPHABETICAL)
         byKey = cats.associateBy { it.key }
         byId = cats.associateBy { it.id }
     }
 
     // ------------------------------------------------------------------ reading
 
-    /** All categories. */
+    /** All categories, A to Z by name with Unclassified last. */
     val categories: List<SmartCategory> get() = cats
     /** A category by key. */
     fun category(key: String): SmartCategory? = byKey[key]
