@@ -12,8 +12,8 @@ Every rule below has a label:
   reading of intent. Please confirm or correct.
 - **Open question**: the app does not settle this, or two parts of the app disagree. A product
   decision is needed.
-- **Decided, not built** (section 9 only): the product owner has answered the question, but the
-  app does not do it yet.
+- **Decided** / **Decided, not built** (section 9 only): the product owner has answered the
+  question; "not built" means the app does not do it yet.
 
 Some of the requested topics (roles, simulated identity, request visibility) come from a template
 for apps with users and servers. This app has neither, so those sections explain what stands in for
@@ -205,8 +205,8 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
 
 | # | Item | Label |
 |---|---|---|
-| 7.1 | **Document organiser (Docs tab)** (planned for the first release, see section 9) for PDF, Word, Excel, slides and text files, with Finance, Bills, Tax, Insurance, Medical (locked), ID (locked) and other groups. The code exists but the tab is hidden in the current build. | Confirmed |
-| 7.2 | **Google Drive backup** (planned for the first release, see section 9) of chosen categories and albums. The code exists but the option is hidden in Settings and has not been tested on a phone. | Confirmed |
+| 7.1 | **Document organiser (Docs tab)** (not in the first release, see section 9) for PDF, Word, Excel, slides and text files, with Finance, Bills, Tax, Insurance, Medical (locked), ID (locked) and other groups. The code exists but the tab is hidden in the current build. | Confirmed |
+| 7.2 | **Google Drive backup** (not in the first release, see section 9) of chosen categories and albums. The code exists but the option is hidden in Settings and has not been tested on a phone. | Confirmed |
 | 7.3 | **In-app update prompt.** Not in the current build. | Confirmed |
 | 7.4 | **Face recognition or grouping by person.** Not present; "People & family" comes from general labels like selfie or smile only. | Confirmed |
 | 7.5 | **Reading QR codes and barcodes.** The QR category is found from surrounding text only; codes are not decoded. | Confirmed |
@@ -231,10 +231,10 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
 
 ## 9. Decisions made by the product owner
 
-These are answers to earlier open questions. They are decisions only: none of them is built yet,
-and the sections above still describe the app as it works today.
+These are answers to earlier open questions. They are decisions only, and the sections above still
+describe the app as it works today.
 
 | # | Decision | Date | Label |
 |---|---|---|---|
 | 9.1 | The app should tell the owner about photos it could not sort. Today it tries up to three times and then stays silent. | 18 Dec 2026 | Decided, not built |
-| 9.2 | The Docs tab and Google Drive backup both come first for release. Both are hidden in the current build. | 18 Dec 2026 | Decided, not built |
+| 9.2 | Neither the Docs tab nor Google Drive backup is part of the first release. Both stay hidden, as they are in the current build. | 18 Dec 2026 | Decided |
