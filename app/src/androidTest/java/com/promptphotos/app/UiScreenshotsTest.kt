@@ -26,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -129,10 +130,8 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
-    /** Opens Albums from the round button beside the bottom bar. */
-    private fun albums() {
-        rule.onNodeWithTag("albumsButton").performClick()
-    }
+    /** Opens the Albums tab of the bottom bar. */
+    private fun albums() = tab(Tabs.ALBUMS)
 
     // Test: Walk through main screens.
     @Test fun walkThroughMainScreens() {
@@ -159,6 +158,8 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("filterDone").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
             albums(); shot("02_albums")
+            // The bottom bar has the five tabs in order; Docs stays hidden.
+            listOf(Tabs.PHOTOS, Tabs.VIDEOS, Tabs.ALBUMS, Tabs.ORGANISE, Tabs.CLEANUP).forEach { rule.onNodeWithTag("tab_$it").assertExists() }
             // The floating bar and Settings stay on the albums list and inside an album.
             rule.onNodeWithTag("bottomBar").assertExists()
             rule.onNodeWithTag("settingsButton").assertExists()
@@ -186,6 +187,9 @@ class UiScreenshotsTest {
             tab(Tabs.CLEANUP); deviceShot("06_clean")
             // Clean up lists: the eye button views a photo full screen without selecting it.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Screenshots") and hasClickAction())
+            // Scrolled just into view, the row can sit under the floating bar: scroll to the end so it clears the bar.
+            repeat(2) { rule.onAllNodes(hasScrollToNodeAction())[0].performTouchInput { swipeUp() } }
+            rule.waitForIdle()
             rule.onAllNodes(hasText("Screenshots") and hasClickAction())[0].performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
             shot("06b_clean_screenshots")
@@ -267,7 +271,13 @@ class UiScreenshotsTest {
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
             shot("13_albums_documents")
 
-            // Smart Categories: grid, one category, the photo section and the management screen.
+            // Organise: the scan card, organisation progress and the ways to organise.
+            tab(Tabs.ORGANISE)
+            rule.onNodeWithTag("organiseTab").assertExists()
+            rule.onNodeWithTag("organiseEntry").assertExists()
+            deviceShot("10_organise")
+
+            // Smart Categories (from Organise): grid, one category, the photo section and the management screen.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
             rule.onNodeWithTag("smartCategoriesEntry").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithTag("smartGrid").fetchSemanticsNodes().isNotEmpty() }

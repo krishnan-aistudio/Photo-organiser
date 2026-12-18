@@ -163,6 +163,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     if (searching) "Close search" else "Search", "${scope}Search",
                 ) { if (video) { searching = !searching; if (!searching) query = "" } else vm.push(Route.Search) }
                 if (video) RoundButton(Icons.Filled.VideoSettings, "Video Review Centre", "videosReview") { vm.push(Route.VideoReview) }
+                RoundButton(Icons.AutoMirrored.Filled.Sort, "Sort and filter", "filterButton") { vm.filterSheet = true }
                 SettingsAction(vm)
             }
         },

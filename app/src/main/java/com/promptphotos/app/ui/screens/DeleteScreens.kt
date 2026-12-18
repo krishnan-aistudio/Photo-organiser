@@ -224,7 +224,7 @@ fun ReceiptScreen(vm: AppViewModel) {
                 Banner("Changed your mind? Restore them from Clean up → Recycle bin for about 30 days.", Brand.Blue)
             }
             Button(onClick = { vm.pop() }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(26.dp)) { Text("Done") }
-            OutlinedButton(onClick = { vm.startScan(); vm.home(com.promptphotos.app.Tabs.CLEANUP) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp)) {
+            OutlinedButton(onClick = { vm.startScan(); vm.home(com.promptphotos.app.Tabs.ORGANISE) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp)) {
                 Text("Rescan library")
             }
         }

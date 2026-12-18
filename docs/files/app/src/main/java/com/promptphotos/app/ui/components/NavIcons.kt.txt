@@ -1,0 +1,12 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/NavIcons.kt
+=======================================================================
+
+PURPOSE
+Line icons for bottom bar tabs that Material doesn't have, drawn as vector strokes, no image files.
+
+CONTENTS
+- NavIcons.Albums: folder with a heart, for the Albums tab.
+- NavIcons.Organise: four-point sparkle with a small ring, for the Organise tab.
+
+USED BY
+FloatingNavBar (AppRoot.kt).

@@ -20,7 +20,7 @@ CHANGED IN 2.3 (Smart Gallery)
 Shows the Gallery, video player and Video Review Centre screens.
 
 VERSION 2.4
-Floating pill bottom bar: Photos, Videos, Clean up, with round Albums and sort-and-filter buttons beside it (Settings is the round button at the top right of each tab). Hosts the shared DeleteMediaDialog and the
+Floating rounded bottom bar: Photos, Videos, Albums, Organise, Clean up (Settings, and sort and filter on Photos/Videos, are round buttons at the top right of each tab). Hosts the shared DeleteMediaDialog and the
 feedback snackbar for every screen; maps Route.Search and Route.Albums.
 
 SCROLL POSITION ON BACK (2026-12)

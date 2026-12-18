@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums screen, opened from the round button beside the bottom bar (links to Organise with a prompt, Smart Categories and the Gallery;
+  Album screens: the Albums tab of the bottom bar (a link to the Gallery;
   phone folders such as Camera, Screenshots, WhatsApp and Downloads; your own albums; smart,
   category and document albums, all as compact tiles with photo and video counts), one album's
   photos and videos with sorting and the app-wide selection (select, share, delete, remove from
@@ -27,6 +27,8 @@ import com.promptphotos.app.ui.components.TileShareButton
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.MoreVert
 import com.promptphotos.app.ui.components.SettingsAction
+import com.promptphotos.app.ui.components.LargeTitleHeader
+import com.promptphotos.app.ui.components.RoundButton
 import com.promptphotos.app.ui.components.SelectionAction
 import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
@@ -122,9 +124,9 @@ import com.promptphotos.app.ui.theme.Brand
 
 // ------------------------------------------------------------------ Albums screen
 
-/** Albums (opened from the round button beside the bottom bar): compact links, then phone folders, your albums and smart albums as small tiles. */
+/** The Albums tab: a link to all media, then phone folders, your albums and smart albums as small tiles. */
 @Composable
-fun AlbumsScreen(vm: AppViewModel) {
+fun AlbumsTab(vm: AppViewModel) {
     var creating by remember { mutableStateOf(false) }
     var allFolders by rememberSaveable { mutableStateOf(false) }
     val notScanned = vm.photos.isNotEmpty() && vm.photos.none { it.info != null }
@@ -132,16 +134,15 @@ fun AlbumsScreen(vm: AppViewModel) {
     val byUri = remember(vm.photos) { vm.photos.associateBy { it.media.uri } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        // Title bar with a "New album" button.
+        // Large title with "New album" and Settings buttons.
         topBar = {
-            BackTopBar("Albums", { vm.pop() }) {
-                IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album") }
+            LargeTitleHeader("Albums") {
+                RoundButton(Icons.Filled.Add, "New album", "newAlbum") { creating = true }
                 SettingsAction(vm)
-                Spacer(Modifier.width(8.dp))
             }
         },
     ) { pad ->
-      BoxWithConstraints(Modifier.fillMaxSize().padding(pad)) {
+      BoxWithConstraints(Modifier.fillMaxSize().padding(top = pad.calculateTopPadding())) {
         val cols = SmartGridLayout.columns((maxWidth - 32.dp).value)
         LazyVerticalGrid(
             columns = GridCells.Fixed(cols),
@@ -152,8 +153,6 @@ fun AlbumsScreen(vm: AppViewModel) {
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AlbumLink(Icons.Filled.AutoAwesome, Brand.Blue, "Organise with a prompt", "Type what you want", "organiseEntry") { vm.push(Route.Organise) }
-                    AlbumLink(Icons.Filled.Category, Brand.Purple, "Smart Categories", "Sorted by topic", "smartCategoriesEntry") { vm.push(Route.SmartCategories) }
                     AlbumLink(Icons.Filled.PhotoLibrary, Brand.Cyan, "All media", "Photos and videos", "galleryEntry") { vm.push(Route.Gallery(0)) }
                 }
             }
