@@ -26,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -186,6 +187,9 @@ class UiScreenshotsTest {
             tab(Tabs.CLEANUP); deviceShot("06_clean")
             // Clean up lists: the eye button views a photo full screen without selecting it.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Screenshots") and hasClickAction())
+            // Scrolled just into view, the row can sit under the floating bar: scroll to the end so it clears the bar.
+            repeat(2) { rule.onAllNodes(hasScrollToNodeAction())[0].performTouchInput { swipeUp() } }
+            rule.waitForIdle()
             rule.onAllNodes(hasText("Screenshots") and hasClickAction())[0].performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
             shot("06b_clean_screenshots")
