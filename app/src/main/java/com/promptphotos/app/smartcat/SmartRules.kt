@@ -51,6 +51,15 @@ object SmartMembership {
     }
 
     /**
+     * True if an image belongs in Unclassified: it has been sorted, is in no Smart Category, and
+     * is not already in one of the album categories (Food, Screenshots, Receipts...; the
+     * catch-all "Other photos" doesn't count). An image that is in a category somewhere is
+     * never also shown as unclassified.
+     */
+    fun isUnclassified(effective: Set<String>, processed: Boolean, inAlbumCategory: () -> Boolean): Boolean =
+        processed && effective.isEmpty() && !inAlbumCategory()
+
+    /**
      * Rows to write when the user sets categories on images by hand: [add] keys become manual,
      * [remove] keys become "removed" (and so do their subcategories, so nothing stays half-assigned).
      */
