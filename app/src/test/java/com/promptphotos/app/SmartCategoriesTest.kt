@@ -360,10 +360,15 @@ class NewSmartCategoriesTest {
         assertTrue("${SmartCatalog.MEDICAL}.lab_reports" in lab)
         // One health word in a news poster is not enough.
         assertTrue(SmartCatalog.MEDICAL !in cats("New hospital opens in Kochi"))
-        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.MEDICAL))
-        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey("${SmartCatalog.MEDICAL}.lab_reports"))
-        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.PERSONAL))
-        assertFalse(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.BILLS))
+        val locked = com.promptphotos.app.data.Prefs.DEFAULT_LOCKED
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.MEDICAL, locked))
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey("${SmartCatalog.MEDICAL}.lab_reports", locked))
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.PERSONAL, locked))
+        assertFalse(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.BILLS, locked))
+        // Any category can be locked by the user, and unlocked again.
+        assertTrue(com.promptphotos.app.ui.screens.IdLock.isPrivateKey("${SmartCatalog.BILLS}.electricity", locked + SmartCatalog.BILLS))
+        assertFalse(com.promptphotos.app.ui.screens.IdLock.isPrivateKey(SmartCatalog.MEDICAL, locked - SmartCatalog.MEDICAL))
+        assertFalse(com.promptphotos.app.ui.screens.IdLock.isPrivateKey("${SmartCatalog.MEDICAL}x", locked))
     }
 
     // Test: Flight, train, bus and movie tickets.

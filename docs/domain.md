@@ -45,7 +45,7 @@ free space safely.
 |---|---|---|
 | 2.1 | There is one role: the phone's owner. There are no accounts, no sign-in, no admins and no other users. | Confirmed |
 | 2.2 | There is no simulated or demo identity. The app treats whoever holds the unlocked phone as the owner. | Confirmed |
-| 2.3 | The only identity check is Android's own fingerprint, face, pattern or PIN prompt, used before showing locked categories and identity numbers (see section 4). The app does not store its own password. | Confirmed |
+| 2.3 | Locked categories open with the method the owner picks in Settings → Locked categories: fingerprint (or face, or the phone's own screen lock), or a pattern or password set in the app. Only a salted hash of the app's pattern or password is stored. Identity numbers still use Android's own prompt (see section 4). | Confirmed |
 | 2.4 | A Google sign-in exists only for the Google Drive backup, which is switched off in the current build (see section 7). | Confirmed |
 | 2.5 | Two phones never share data. Each install keeps its own private database on that phone. | Confirmed |
 | 2.6 | Should a shared phone (family tablet) ever need more than one person's view, or is single-owner the permanent model? | Open question |
@@ -117,12 +117,12 @@ owner sees, and what is held back.
 
 | # | Statement | Label |
 |---|---|---|
-| 4.13 | ID & Personal Documents and Medical are locked. Opening either, any of their subcategories, or one of their photos from anywhere (Photos, search, albums, full screen) first asks for fingerprint, face, pattern or PIN. Until then only a lock shows: no photo and no text. | Confirmed |
+| 4.13 | The owner chooses which Smart Categories are locked (any top-level category, their own included); ID & Personal Documents and Medical are locked until they change it. Opening a locked category, any of its subcategories, or one of its photos from anywhere (Photos, search, albums, full screen) first asks to unlock. Until then only a lock shows: no photo and no text. The Locked categories page is itself behind the lock while anything is locked. | Confirmed |
 | 4.14 | A photo whose text holds an identity number is treated as private even before it is sorted into ID & Personal Documents. | Confirmed |
 | 4.15 | Once unlocked, private content stays open until the app goes to the background, then locks again. | Confirmed |
 | 4.16 | While private content is on screen, it cannot be captured in screenshots, screen recordings or the Recents view. | Confirmed |
 | 4.17 | Identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) are shown masked to the last four characters. The full text is kept encrypted on the phone and shown only after unlocking. Copied text is marked sensitive so Android hides it in the clipboard preview. | Confirmed |
-| 4.18 | If the phone has no screen lock, private content cannot be unlocked, and the owner is told to set one. | Confirmed |
+| 4.18 | With fingerprint chosen and no screen lock on the phone, private content cannot be unlocked, and the owner is told to set one. With the app's pattern or password, five wrong tries start a wait of 30 seconds that doubles with each further wrong try, up to 15 minutes. "Forgot? Use phone lock" always opens it with the phone's own lock. | Confirmed |
 | 4.19 | The app does not read numbers from identity documents into document details (merchant, amount and so on). | Inference |
 
 ## 5. Status values and what happens at each
@@ -223,8 +223,7 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
    newer 27 Smart Categories overlap (for example Travel, Food, Documents, Screenshots in both). Which
    one is the product's official sorting, and should the other be retired?
 2. **Single owner.** Is "whoever holds the unlocked phone is the owner" the permanent model?
-3. **Lock scope.** Only ID & Personal Documents and Medical are locked. Should Bills, Finance or
-   custom categories be lockable too?
+3. **Lock scope.** Answered, see 9.3.
 4. **Recycle bin on Android 10.** Is permanent-only deletion acceptable for those phones?
 5. **Ads.** Banners appear only on Albums and Storage insights. Is that the final placement?
 6. **Support email.** Which address should replace the public issue page before release?
@@ -238,3 +237,4 @@ describe the app as it works today.
 |---|---|---|---|
 | 9.1 | The app should tell the owner about photos it could not sort. Today it tries up to three times and then stays silent. | 18 Dec 2026 | Decided, not built |
 | 9.2 | Neither the Docs tab nor Google Drive backup is part of the first release. Both stay hidden, as they are in the current build. | 18 Dec 2026 | Decided |
+| 9.3 | The owner can lock any category and choose to unlock with fingerprint, a pattern or a password. | 18 Dec 2026 | Decided, built (see 2.3, 4.13) |

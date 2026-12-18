@@ -85,6 +85,31 @@ class Prefs(ctx: Context) {
         get() = p.getLong("textLangsAddedAt", 0L)
         set(v) = p.edit().putLong("textLangsAddedAt", v).apply()
 
+    /** Top-level Smart Categories behind the lock. Until the user changes it: ID & Personal Documents and Medical. */
+    var lockedCategories: Set<String>
+        get() = p.getStringSet("lockedCats", null)?.toSet() ?: DEFAULT_LOCKED
+        set(v) = p.edit().putStringSet("lockedCats", v).apply()
+
+    /** How locked categories open (LockMethod id): 0 fingerprint, 1 the app's pattern, 2 the app's password. */
+    var lockMethod: Int
+        get() = p.getInt("lockMethod", 0)
+        set(v) = p.edit().putInt("lockMethod", v).apply()
+
+    /** Salted hash of the app's own pattern or password (LockSecret.hash); empty when none is set. */
+    var lockSecret: String
+        get() = p.getString("lockSecret", "") ?: ""
+        set(v) = p.edit().putString("lockSecret", v).apply()
+
+    /** Wrong pattern/password tries in a row. */
+    var lockFails: Int
+        get() = p.getInt("lockFails", 0)
+        set(v) = p.edit().putInt("lockFails", v).apply()
+
+    /** Time (ms) of the last wrong try, for the wait after too many. */
+    var lockFailedAt: Long
+        get() = p.getLong("lockFailedAt", 0L)
+        set(v) = p.edit().putLong("lockFailedAt", v).apply()
+
     /** Last searches, newest first. Kept only on this phone. */
     var recentSearches: List<String>
         get() = try {
@@ -112,6 +137,8 @@ class Prefs(ctx: Context) {
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"
         const val MAX_RECENT_SEARCHES = 10
+        /** Categories locked until the user picks their own. */
+        val DEFAULT_LOCKED = setOf(com.promptphotos.app.smartcat.SmartCatalog.PERSONAL, com.promptphotos.app.smartcat.SmartCatalog.MEDICAL)
     }
 }
 
