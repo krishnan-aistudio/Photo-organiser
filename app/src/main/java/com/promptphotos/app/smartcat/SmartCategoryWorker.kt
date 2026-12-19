@@ -26,6 +26,7 @@ import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.work.ScanTiming
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -85,6 +86,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             /** Images sorted at the same time; reading file metadata is mostly waiting on storage. */
             val workers = ScanWorker.parallelism(ctx)
             var done = 0
+            val started = System.currentTimeMillis()
             for (chunk in todo.chunked(BATCH)) {
                 if (isStopped) break
                 // The batch is split between the workers; each saved batch is still one transaction.
@@ -98,6 +100,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 setProgress(workDataOf(DONE to done, TOTAL to todo.size))
                 tryForeground(done, todo.size)
             }
+            prefs.lastSortTiming = "$done photos in ${ScanTiming.duration(System.currentTimeMillis() - started)}"
             Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

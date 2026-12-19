@@ -149,6 +149,11 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 val done = AtomicInteger(0)
                 val analysedCount = AtomicInteger(0)
                 val errorCount = AtomicInteger(0)
+                /** Time spent in each step, shown on the scan card afterwards. */
+                val timing = ScanTiming()
+                val started = System.currentTimeMillis()
+                /** Threads each worker's picture model may use: the cores left over by the workers, at most 2. */
+                val modelThreads = (Runtime.getRuntime().availableProcessors() / workers).coerceIn(1, 2)
                 coroutineScope {
                     /** Progress, notification and saves, from one place, while the workers run. */
                     val ticker = launch {
@@ -166,7 +171,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     (1..workers).map {
                         launch {
                             /** Each worker has its own ML Kit clients and Tesseract reader (Tesseract isn't thread-safe). */
-                            val analyzer = Analyzer(ctx, visual)
+                            val analyzer = Analyzer(ctx, visual, timing, modelThreads)
                             try {
                                 while (true) {
                                     if (isStopped) throw CancellationException()
@@ -214,6 +219,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 }
                 analysed += analysedCount.get()
                 errors += errorCount.get()
+                timing.photos.set(done.get())
+                if (done.get() > 0) prefs.lastScanTiming = timing.summary(System.currentTimeMillis() - started, workers)
                 // A worker that saw Stop only ends itself; end the scan here too.
                 if (isStopped) throw CancellationException()
                 report(STAGE_ANALYSE, todo.size, todo.size)

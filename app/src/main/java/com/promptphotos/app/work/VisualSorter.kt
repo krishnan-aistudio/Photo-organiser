@@ -85,13 +85,13 @@ object VisualSorter {
      * A matcher for one scan worker, or null if the model isn't on the phone or can't start.
      * Not thread-safe: one per worker, closed with [Matcher.close].
      */
-    fun matcher(ctx: Context): Matcher? {
+    fun matcher(ctx: Context, threads: Int = 1): Matcher? {
         val f = file(ctx)
         val table = prompts(ctx) ?: return null
         if (!f.isFile) return null
         return try {
-            // One thread each: the scan already runs 2 to 4 workers side by side.
-            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table)
+            // The scan runs 2 to 4 workers side by side; it says how many threads each one's model may use.
+            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(threads.coerceIn(1, 4))), table)
         } catch (_: Throwable) {
             null
         }

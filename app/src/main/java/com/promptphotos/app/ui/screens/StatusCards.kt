@@ -144,6 +144,9 @@ fun ScanCard(vm: AppViewModel) {
                         else -> "Up to date."
                     }
                     Text(note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // How long the last analysis and sort took, so slow steps can be seen.
+                    if (vm.lastScanTiming.isNotEmpty()) Text("Analysis: ${vm.lastScanTiming}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("scanTiming"))
+                    if (vm.lastSortTiming.isNotEmpty()) Text("Sorting: ${vm.lastSortTiming}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(onClick = { vm.startScan() }, enabled = vm.media.isNotEmpty()) {
                     Text(if (last == null) "Scan" else "Scan now")
