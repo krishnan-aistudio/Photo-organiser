@@ -146,6 +146,14 @@ class SearchAndAlbumsTest {
         assertEquals(SmartAlbums.ALL.size, albums.size)
     }
 
+    // Test: screenshot types are chips inside the one Screenshots album, never separate tiles.
+    @Test fun screenshotTypesLiveInsideScreenshots() {
+        val kids = SmartAlbums.children("screenshots")
+        assertEquals(ScreenshotType.entries.map { "shot_${it.key}" }, kids.map { it.key })
+        assertEquals(ScreenshotType.entries.map { it.title }, kids.map { it.chip })
+        assertTrue(SmartAlbums.ALL.filter { it.parent == null }.none { it.key.startsWith("shot_") })
+    }
+
     // Test: Gallery favourites count.
     @Test fun galleryFavouritesCount() {
         val fav = Photo(Fx.media(9).copy(isFavorite = true), null)

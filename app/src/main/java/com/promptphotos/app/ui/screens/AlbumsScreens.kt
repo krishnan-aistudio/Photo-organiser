@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -199,7 +200,7 @@ fun AlbumsTab(vm: AppViewModel) {
             }
             smartGroup(vm, "Smart Albums", AlbumGroup.SMART, hideEmpty = false)
             smartGroup(vm, "Categories", AlbumGroup.CATEGORY, hideEmpty = true)
-            smartGroup(vm, "Documents & screenshots", AlbumGroup.DOCUMENTS, hideEmpty = true)
+            smartGroup(vm, "Documents", AlbumGroup.DOCUMENTS, hideEmpty = true)
             // Ad banner (only after consent).
             item(span = { GridItemSpan(maxLineSpan) }) { BannerAd() }
         }
@@ -218,9 +219,12 @@ fun countLabel(photos: Int, videos: Int): String = when {
     else -> "${"%,d".format(photos)} · ${plural(videos, "video")}"
 }
 
-/** One group of smart albums as compact tiles. Empty category albums are hidden to keep the list short. */
+/**
+ * One group of smart albums as compact tiles. Empty category albums are hidden to keep the list short.
+ * Albums with a parent (screenshot types) are chips inside that album, not tiles here.
+ */
 private fun LazyGridScope.smartGroup(vm: AppViewModel, title: String, group: AlbumGroup, hideEmpty: Boolean) {
-    val albums = SmartAlbums.ALL.filter { it.group == group }.filter { !hideEmpty || vm.smartItems(it.key).isNotEmpty() }
+    val albums = SmartAlbums.ALL.filter { it.group == group && it.parent == null }.filter { !hideEmpty || vm.smartItems(it.key).isNotEmpty() }
     if (albums.isEmpty()) return
     item(span = { GridItemSpan(maxLineSpan) }, key = "title_${group.name}") { SectionTitle(title) }
     items(albums, key = { "smart_" + it.key }) { sa ->
@@ -328,12 +332,14 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
     var albumMenu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Chip picked inside a smart album that has sub-albums (Screenshots: Payments, Chats...); null = All.
+    var sub by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = "album:" + when (ref) { is AlbumRef.Smart -> "s:${ref.key}"; is AlbumRef.User -> "u:${ref.id}"; is AlbumRef.Folder -> "f:${ref.key}" }
 
     val (title, _, raw) = when (ref) {
         is AlbumRef.Smart -> {
             val sa = SmartAlbums.byKey(ref.key)
-            Triple(sa?.name ?: "Album", sa?.description ?: "", vm.smartItems(ref.key))
+            Triple(sa?.name ?: "Album", sa?.description ?: "", vm.smartItems(sub ?: ref.key))
         }
         is AlbumRef.User -> {
             val al = vm.albums.firstOrNull { it.id == ref.id }
@@ -404,6 +410,18 @@ fun AlbumDetailScreen(vm: AppViewModel, ref: AlbumRef) {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val subs = (ref as? AlbumRef.Smart)?.let { r -> SmartAlbums.children(r.key).filter { vm.smartItems(it.key).isNotEmpty() } }.orEmpty()
+            if (subs.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                    item { FilterChip(selected = sub == null, onClick = { sub = null }, label = { Text("All") }, modifier = Modifier.testTag("sub_all")) }
+                    items(subs, key = { it.key }) { c ->
+                        FilterChip(
+                            selected = sub == c.key, onClick = { sub = if (sub == c.key) null else c.key },
+                            label = { Text("${c.chip} ${vm.smartItems(c.key).size}") }, modifier = Modifier.testTag("sub_${c.key}"),
+                        )
+                    }
+                }
+            }
             sort?.let { s ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(
