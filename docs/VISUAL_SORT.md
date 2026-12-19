@@ -69,6 +69,12 @@ sports, a temple, an event, a place, a selfie, a gadget or a wallpaper, at share
 
 A paper bill on a dinner table is still read through its "Receipt" label. Reading text on request is unchanged.
 
+Words read from a plain photo also no longer decide the picture categories (Food, Nature, Sports,
+Religious, Events, Travel, Technology, Selfies, Wallpapers): a "cricket" T-shirt in a food photo
+isn't Sports. The words still decide the text categories (bills, ID cards, tickets, documents,
+medical, news...). On pictures that aren't plain photos, words count for every category as before,
+because there the text is the content: recipe cards, menus, match scorecards and tour posters. Rules v9.
+
 ## More categories (prompts v2, 2026-12-19)
 
 Version 2 of the prompts adds 12 groups, so the model covers 20 categories. They were tested on 900 more
