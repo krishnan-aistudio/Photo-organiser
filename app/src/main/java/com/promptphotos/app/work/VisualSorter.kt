@@ -104,18 +104,22 @@ object VisualSorter {
         private val input = ByteBuffer.allocateDirect(side * side * 3 * 4).order(ByteOrder.nativeOrder())
         private val output = Array(1) { FloatArray(table.dim) }
         private val pixels = IntArray(side * side)
+        private val rgb = FloatArray(side * side * 3)
 
         /** Scores stored for this picture ([VisualSort.toStored]); null if the model failed. */
         fun match(bmp: Bitmap): List<Pair<String, Float>>? = try {
             val crop = centreCrop(bmp)
             crop.getPixels(pixels, 0, side, 0, 0, side, side)
             if (crop !== bmp) crop.recycle()
-            input.rewind()
+            // Filled as one array and copied in one go (150,000 single writes into the buffer were slow).
+            var j = 0
             for (p in pixels) {
-                input.putFloat(((p shr 16) and 0xFF).toFloat())
-                input.putFloat(((p shr 8) and 0xFF).toFloat())
-                input.putFloat((p and 0xFF).toFloat())
+                rgb[j++] = ((p shr 16) and 0xFF).toFloat()
+                rgb[j++] = ((p shr 8) and 0xFF).toFloat()
+                rgb[j++] = (p and 0xFF).toFloat()
             }
+            input.rewind()
+            input.asFloatBuffer().put(rgb)
             input.rewind()
             tflite.run(input, output)
             VisualSort.toStored(VisualSort.scores(VisualSort.normalise(output[0]), table))
