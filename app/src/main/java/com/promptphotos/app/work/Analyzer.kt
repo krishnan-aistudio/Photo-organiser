@@ -35,7 +35,7 @@ import java.security.MessageDigest
  * (never the full-size file): ML Kit labels and text (offline, free), a look-alike
  * fingerprint and a sharpness estimate. Photos never leave the phone.
  */
-class Analyzer(ctx: Context, visual: Boolean = false) {
+class Analyzer(ctx: Context, useVisual: Boolean = false) {
     /** Application context for the content resolver. */
     private val app = ctx.applicationContext
     /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
@@ -48,8 +48,8 @@ class Analyzer(ctx: Context, visual: Boolean = false) {
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
     /** The picture model, if "Better photo sorting" is on and its model is on the phone. Opened on first use. */
-    private val matcherLazy = lazy { if (visual) VisualSorter.matcher(app) else null }
-    private val matcher by matcherLazy
+    private val matcherLazy: Lazy<VisualSorter.Matcher?> = lazy { if (useVisual) VisualSorter.matcher(app) else null }
+    private val matcher: VisualSorter.Matcher? by matcherLazy
 
     /**
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
