@@ -34,8 +34,8 @@ android {
         applicationId = "com.promptphotos.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
-        versionName = "2.5"
+        versionCode = 9
+        versionName = "2.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
@@ -95,7 +95,13 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // LiteRT 2.x (picture model) ships Kotlin metadata from a newer compiler; only its Java API is used.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
+    // This lint check crashes on the newer lifecycle library that LiteRT 2.x brings in (a lint bug, not an app error).
+    lint { disable += "NullSafeMutableLiveData" }
     // Compose and the generated BuildConfig class.
     buildFeatures {
         compose = true
@@ -150,7 +156,7 @@ dependencies {
     // Indian languages: Tesseract, with language packs downloaded only when turned on in Settings.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     // "Better photo sorting": runs the optional picture model (downloaded only when turned on in Settings).
-    implementation("com.google.ai.edge.litert:litert:1.4.2")
+    implementation("com.google.ai.edge.litert:litert:2.3.0")
     // Camera / software / XMP tags for the Smart Categories provenance check
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Built-in video player

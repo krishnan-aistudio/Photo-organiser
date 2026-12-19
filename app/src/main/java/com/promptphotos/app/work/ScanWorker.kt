@@ -108,6 +108,12 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var groups = 0
         var bytes = 0L
         var organised = 0
+        /** Speed details for this scan (Insights → Scan history). */
+        val timer = ScanTimer()
+        val scanStart = System.currentTimeMillis()
+        var analyseMs = 0L
+        var workersUsed = 0
+        var visualOn = false
         try {
             /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)
@@ -123,7 +129,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 // Stopping the job (user pressed Stop or Android stopped it) ends the scan cleanly.
                 if (isStopped) throw CancellationException()
                 /** Streams the file through SHA-256 (64 KB at a time). */
-                val sha = Analyzer.sha256(ctx.contentResolver, Uri.parse(m.uri))
+                val sha = timer.time(ScanStep.COPIES) { Analyzer.sha256(ctx.contentResolver, Uri.parse(m.uri)) }
                 if (sha != null) { lib.putSha(m, sha); hashed++ } else errors++
                 val done = i + 1
                 if (done % 10 == 0 || done == toHash.size) report(STAGE_COPIES, done, toHash.size)
@@ -139,11 +145,14 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val readAgainBefore = prefs.textLangsAddedAt
             /** "Better photo sorting": the picture model looks at every photo once (new ones during their analysis). */
             val visual = prefs.visualSort && VisualSorter.installed(ctx)
+            visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
                 /** Photos are analysed several at a time: decoding, labelling and text reading overlap. */
                 val workers = parallelism(ctx).coerceAtMost(todo.size)
+                workersUsed = workers
+                val analyseStart = System.currentTimeMillis()
                 /** Next photo to hand out, photos finished, failures. */
                 val next = AtomicInteger(0)
                 val done = AtomicInteger(0)
@@ -166,7 +175,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     (1..workers).map {
                         launch {
                             /** Each worker has its own ML Kit clients and Tesseract reader (Tesseract isn't thread-safe). */
-                            val analyzer = Analyzer(ctx, visual)
+                            val analyzer = Analyzer(ctx, visual, timer)
                             try {
                                 while (true) {
                                     if (isStopped) throw CancellationException()
@@ -201,7 +210,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                             val text = analyzer.deepText(m)
                                             lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
                                         }
-                                        organiseItem(lib, m)
+                                        timer.time(ScanStep.ORGANISE) { organiseItem(lib, m) }
                                     }
                                     done.incrementAndGet()
                                 }
@@ -212,6 +221,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     }.joinAll()
                     ticker.cancel()
                 }
+                analyseMs = System.currentTimeMillis() - analyseStart
                 analysed += analysedCount.get()
                 errors += errorCount.get()
                 // A worker that saw Stop only ends itself; end the scan here too.
@@ -227,7 +237,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 // No image is read here, so no ML Kit models are opened.
                 for ((i, m) in toOrganise.withIndex()) {
                     if (isStopped) throw CancellationException()
-                    organiseItem(lib, m)
+                    timer.time(ScanStep.ORGANISE) { organiseItem(lib, m) }
                     organised++
                     val done = i + 1
                     if (done % 20 == 0 || done == toOrganise.size) report(STAGE_ORGANISE, done, toOrganise.size)
@@ -257,6 +267,13 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                         groupsFound = groups, bytesIdentified = bytes,
                     )
                 )
+                try {
+                    ScanTimingReport.save(ctx, ScanTimingReport(
+                        scanId = scanId, analysed = analysed, analyseMs = analyseMs,
+                        totalMs = System.currentTimeMillis() - scanStart, workers = workersUsed,
+                        cores = Runtime.getRuntime().availableProcessors(), visual = visualOn, steps = timer.totals(),
+                    ))
+                } catch (_: Exception) { /* speed details are optional */ }
             }
         }
         // Smart Categories build on this scan's labels and text; sort any new or changed images next.
