@@ -1,8 +1,8 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums tab of the bottom bar (a link to the Gallery;
-  phone folders such as Camera, Screenshots, WhatsApp and Downloads; your own albums; smart,
-  category and document albums, all as compact tiles with photo and video counts), one album's
+  Album screens: the Albums tab of the bottom bar (a link to the Gallery; two sections: phone
+  folders such as Camera, Screenshots, WhatsApp and Downloads, then Smart Categories; your own
+  albums after them once you have any; all as compact tiles with photo and video counts), one album's
   photos and videos with sorting and the app-wide selection (select, share, delete, remove from
   album), picking photos for an album, adding photos to an album, and "Organise with a prompt".
 */
@@ -14,7 +14,6 @@ package com.promptphotos.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,7 +107,6 @@ import com.promptphotos.app.Route
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.Album
 import com.promptphotos.app.domain.Photo
-import com.promptphotos.app.domain.AlbumGroup
 import com.promptphotos.app.domain.AlbumSort
 import com.promptphotos.app.domain.SmartAlbums
 import com.promptphotos.app.domain.formatBytes
@@ -133,6 +131,9 @@ fun AlbumsTab(vm: AppViewModel) {
     val notScanned = vm.photos.isNotEmpty() && vm.photos.none { it.info != null }
     val folders = remember(vm.photos) { DeviceAlbums.build(vm.photos) }
     val byUri = remember(vm.photos) { vm.photos.associateBy { it.media.uri } }
+    val smart = smartModel(vm)
+    /** Photo Smart Categories that have photos, A to Z (the model keeps them sorted). */
+    val cats = smart.categories.filter { it.isTop && it.enabled && !it.isVideo && (smart.groups[it.key]?.items?.size ?: 0) > 0 }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Large title with "New album" and Settings buttons.
@@ -175,17 +176,30 @@ fun AlbumsTab(vm: AppViewModel) {
                 }
             }
 
-            // ---- your albums
+            // ---- Smart Categories (the same ones as in Organise), A to Z, only those with photos
             item(span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("My Albums") {
-                    IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, contentDescription = "New album", tint = MaterialTheme.colorScheme.primary) }
+                SectionTitle("Smart categories") {
+                    TextButton(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCatsAll")) {
+                        Text(if (cats.size > cols * 3) "View all ${cats.size}" else "Open")
+                    }
                 }
             }
-            if (vm.albums.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                AppCard(onClick = { creating = true }, padding = 12.dp) {
-                    Text("No albums yet", fontWeight = FontWeight.Bold)
+            if (notScanned) item(span = { GridItemSpan(maxLineSpan) }) {
+                Banner("Scan photos to fill smart categories.", Brand.Blue)
+            } else if (cats.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("Categories fill in after the photo scan.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(cats.take(cols * 3), key = { "cat_" + it.key }) { c ->
+                val list = smart.groups[c.key]?.items.orEmpty()
+                // Locked categories (ID, Medical...) show no photo until unlocked.
+                val hidden = !vm.idUnlocked && vm.lockedCategories.any { c.key == it || c.key.startsWith("$it.") }
+                CompactAlbumTile(c.name, plural(list.size, "photo"), if (hidden) null else list.firstOrNull(), "albumcat_${c.key}", share = if (hidden) emptyList() else list) {
+                    vm.push(Route.SmartCategoryDetail(c.key))
                 }
             }
+
+            // ---- your own albums (only once you have made one; + at the top makes one)
+            if (vm.albums.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("My Albums") }
             items(vm.albums, key = { "user_" + it.id }) { al ->
                 val members = vm.albumLinks[al.id].orEmpty().mapNotNull { byUri[it] }
                 val v = members.count { it.media.isVideo }
@@ -193,14 +207,6 @@ fun AlbumsTab(vm: AppViewModel) {
                     vm.push(Route.AlbumDetail(AlbumRef.User(al.id)))
                 }
             }
-
-            // ---- automatic albums
-            if (notScanned) item(span = { GridItemSpan(maxLineSpan) }) {
-                Banner("Scan photos to fill smart albums.", Brand.Blue)
-            }
-            smartGroup(vm, "Smart Albums", AlbumGroup.SMART, hideEmpty = false)
-            smartGroup(vm, "Categories", AlbumGroup.CATEGORY, hideEmpty = true)
-            smartGroup(vm, "Documents", AlbumGroup.DOCUMENTS, hideEmpty = true)
             // Ad banner (only after consent).
             item(span = { GridItemSpan(maxLineSpan) }) { BannerAd() }
         }
@@ -217,23 +223,6 @@ fun countLabel(photos: Int, videos: Int): String = when {
     videos == 0 -> plural(photos, "photo")
     photos == 0 -> plural(videos, "video")
     else -> "${"%,d".format(photos)} · ${plural(videos, "video")}"
-}
-
-/**
- * One group of smart albums as compact tiles. Empty category albums are hidden to keep the list short.
- * Albums with a parent (screenshot types) are chips inside that album, not tiles here.
- */
-private fun LazyGridScope.smartGroup(vm: AppViewModel, title: String, group: AlbumGroup, hideEmpty: Boolean) {
-    val albums = SmartAlbums.ALL.filter { it.group == group && it.parent == null }.filter { !hideEmpty || vm.smartItems(it.key).isNotEmpty() }
-    if (albums.isEmpty()) return
-    item(span = { GridItemSpan(maxLineSpan) }, key = "title_${group.name}") { SectionTitle(title) }
-    items(albums, key = { "smart_" + it.key }) { sa ->
-        val list = vm.smartItems(sa.key)
-        val v = list.count { it.media.isVideo }
-        CompactAlbumTile(sa.name, countLabel(list.size - v, v), list.firstOrNull(), "smart_${sa.key}", share = list) {
-            vm.push(Route.AlbumDetail(AlbumRef.Smart(sa.key)))
-        }
-    }
 }
 
 /** A compact link row (icon, title, one line) used at the top of the Albums screen. */

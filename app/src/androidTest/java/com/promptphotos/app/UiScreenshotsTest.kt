@@ -268,13 +268,9 @@ class UiScreenshotsTest {
 
             albums()
             // The albums list is lazy: scroll the list itself until the section is composed.
-            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smart_screenshots"))
-            shot("13_albums_documents")
-            // Screenshot types are chips inside the one Screenshots album, not separate albums.
-            rule.onAllNodesWithTag("smart_screenshots")[0].performClick()
-            rule.onNodeWithTag("albumGrid").assertExists()
-            shot("13b_screenshots_album")
-            back()
+            // Two sections: folders on the phone, then Smart Categories.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCatsAll"))
+            shot("13_albums_smart_categories")
 
             // Organise: the scan card, organisation progress and the ways to organise.
             tab(Tabs.ORGANISE)
