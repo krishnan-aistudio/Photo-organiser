@@ -26,6 +26,9 @@ import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.permissions.MediaAccess
+import com.promptphotos.app.work.ScanStep
+import com.promptphotos.app.work.ScanTimer
+import com.promptphotos.app.work.ScanTimingReport
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -84,13 +87,15 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 
             /** Images sorted at the same time; reading file metadata is mostly waiting on storage. */
             val workers = ScanWorker.parallelism(ctx)
+            /** Time spent per step, added to the latest scan's speed details. */
+            val timer = ScanTimer()
             var done = 0
             for (chunk in todo.chunked(BATCH)) {
                 if (isStopped) break
                 // The batch is split between the workers; each saved batch is still one transaction.
                 val batch = coroutineScope {
                     chunk.chunked((chunk.size + workers - 1) / workers).map { slice ->
-                        async { slice.map { m -> process(ctx, lib, store, m, custom, useLabels) } }
+                        async { slice.map { m -> process(ctx, lib, store, m, custom, useLabels, timer) } }
                     }.awaitAll().flatten()
                 }
                 store.saveBatch(batch, rules)
@@ -98,6 +103,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 setProgress(workDataOf(DONE to done, TOTAL to todo.size))
                 tryForeground(done, todo.size)
             }
+            try { ScanTimingReport.addToLatest(ctx, timer) } catch (_: Exception) { /* optional */ }
             Result.success()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -106,7 +112,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
     }
 
     /** Processes one image: origin (re-read only if needed) + classification. */
-    private fun process(ctx: Context, lib: Library, store: SmartCategoryStore, m: MediaItem, custom: List<CustomRule>, useLabels: Boolean): Processed {
+    private fun process(ctx: Context, lib: Library, store: SmartCategoryStore, m: MediaItem, custom: List<CustomRule>, useLabels: Boolean, timer: ScanTimer): Processed {
         /** The image with its scan results. */
         val photo = lib.photo(m)
         /** Stamp of the current scan results. */
@@ -121,11 +127,11 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val origin: OriginResult = if (originFresh) {
             OriginResult(saved!!.type, saved.status, saved.confidence, saved.evidence, saved.generator)
         } else {
-            MetadataReader.read(ctx, m)?.let { (signals, exif) -> OriginAnalyser.analyse(signals, exif, m.name, m.relPath + "/" + m.bucket) }
+            timer.time(ScanStep.METADATA) { MetadataReader.read(ctx, m) }?.let { (signals, exif) -> OriginAnalyser.analyse(signals, exif, m.name, m.relPath + "/" + m.bucket) }
                 ?: return Processed(m.uri, m.contentStamp, stamp, null, null, failed = true)
         }
         /** Sort the image. */
-        val result = SmartClassifier.classify(photo, origin, custom, useLabels)
+        val result = timer.time(ScanStep.SMART) { SmartClassifier.classify(photo, origin, custom, useLabels) }
         return Processed(m.uri, m.contentStamp, stamp, result, if (originFresh) null else origin)
     }
 

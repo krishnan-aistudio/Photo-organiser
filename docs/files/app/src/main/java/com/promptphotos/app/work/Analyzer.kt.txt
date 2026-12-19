@@ -13,6 +13,7 @@ WHAT IT DOES
   copy), turned upright; visualOnly() asks for it already scaled to the picture model's 224 px.
 - sha256(): streams a file through SHA-256 in 64 KB chunks for exact-copy detection.
 - cleanText(), grey(), dHash(): helpers.
+- With a ScanTimer (from ScanWorker) every step is timed for the scan speed details (ScanTiming.kt).
 
 USED BY
 ScanWorker.

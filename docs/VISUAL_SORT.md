@@ -127,7 +127,7 @@ Locked categories are included as well (user rule 2026-12-19: the model runs on 
 
 - Download: 41 MB once, only when turned on. APK: the TFLite runtime (`com.google.ai.edge.litert`)
   adds a few MB; the model is not in the APK.
-- Speed: 9 ms per photo (LiteRT 2.4) and 27 ms (TFLite 2.17) on one desktop CPU core. Phones are
+- Speed: 9 ms per photo (LiteRT 2.4) and 27 ms (TFLite 2.17) on one desktop CPU core; the app uses LiteRT 2.x for this reason. Phones are
   slower; expect roughly 50 to 150 ms per photo on one core, against about 360 ms per photo for the
   whole scan today. Each scan worker uses one thread, so 2 to 4 photos are matched side by side.
 - Turning it on makes the next scan match every photo once (only the thumbnail, no labels or text

@@ -39,7 +39,7 @@ import java.security.MessageDigest
  * (never the full-size file): ML Kit labels and text (offline, free), a look-alike
  * fingerprint and a sharpness estimate. Photos never leave the phone.
  */
-class Analyzer(ctx: Context, useVisual: Boolean = false) {
+class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: ScanTimer? = null) {
     /** Application context for the content resolver. */
     private val app = ctx.applicationContext
     /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
@@ -67,18 +67,22 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
         val bmp = loadThumbnail(item) ?: return null
         return try {
             val image = InputImage.fromBitmap(bmp, 0)
-            val labels = try {
-                labeler.process(image).await().map { it.text to it.confidence }
-            } catch (_: Exception) { emptyList() }
+            val labels = timer.timed(ScanStep.LABELS) {
+                try {
+                    labeler.process(image).await().map { it.text to it.confidence }
+                } catch (_: Exception) { emptyList() }
+            }
             /** Picture-model scores ("Better photo sorting"), before any text is read. */
-            val visual = if (item.isVideo) emptyList() else matcher?.match(bmp).orEmpty()
+            val visual = if (item.isVideo) emptyList() else timer.timed(ScanStep.MODEL) { matcher?.match(bmp).orEmpty() }
             /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
             val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first }, visual)
-            val text = if (item.isVideo || !wantText) "" else try {
-                cleanText(textRecognizer.process(image).await().text)
-            } catch (_: Exception) { "" }
+            val text = if (item.isVideo || !wantText) "" else timer.timed(ScanStep.QUICK_TEXT) {
+                try {
+                    cleanText(textRecognizer.process(image).await().text)
+                } catch (_: Exception) { "" }
+            }
             if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
-            else {
+            else timer.timed(ScanStep.PIXELS) {
                 val grey = grey(bmp)
                 val (bright, clipped) = ImageQuality.brightness(grey.first)
                 IndexInfo(
@@ -102,7 +106,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
         val m = matcher ?: return null
         // Decoded straight to the model's size: a much smaller picture to decode and scale.
         val bmp = loadThumbnail(item, shortSide = VisualSort.INPUT) ?: return null
-        return try { m.match(bmp) } finally { bmp.recycle() }
+        return try { timer.timed(ScanStep.MODEL) { m.match(bmp) } } finally { bmp.recycle() }
     }
 
     /** For items scanned by an older version: add only the fingerprints, keep labels and text. */
@@ -125,7 +129,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
         if (item.isVideo) return null
         val bmp = loadThumbnail(item) ?: return null
         return try {
-            cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text)
+            timer.timed(ScanStep.QUICK_TEXT) { cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text) }
         } catch (_: Exception) {
             null
         } finally {
@@ -141,15 +145,15 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
     suspend fun deepText(item: MediaItem): String? {
         if (item.isVideo) return null
         /** Larger copy for a better text read. */
-        val bmp = loadLarge(item) ?: return null
+        val bmp = timer.timed(ScanStep.LARGE_PICTURE) { loadLarge(item) } ?: return null
         return try {
             val image = InputImage.fromBitmap(bmp, 0)
-            val read = textRecognizer.process(image).await()
+            val read = timer.timed(ScanStep.LARGE_TEXT) { textRecognizer.process(image).await() }
             // The language packs the user turned on; only their Indian-script words are added. Tesseract is
             // the slowest step by far, so it only runs when ML Kit saw a line it couldn't read clearly
             // (ML Kit marks lines of any script, and Indian scripts get a low confidence).
             val lines = read.textBlocks.flatMap { b -> b.lines.map { it.text to it.confidence } }
-            val packs = if (indic == null || !IndicText.worthPackRead(lines)) "" else indic?.read(bmp).orEmpty()
+            val packs = if (indic == null || !IndicText.worthPackRead(lines)) "" else timer.timed(ScanStep.INDIAN_TEXT) { indic?.read(bmp).orEmpty() }
             cleanText(IndicText.merge(read.text, packs))
         } catch (_: Exception) {
             null
@@ -188,7 +192,10 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
      * so the pixels can be read cost time on every photo. With [shortSide] the picture is also scaled down
      * while decoding, so its shorter side is that many pixels (the picture model only needs 224).
      */
-    private fun loadThumbnail(item: MediaItem, shortSide: Int = 0): Bitmap? {
+    private fun loadThumbnail(item: MediaItem, shortSide: Int = 0): Bitmap? = timer.timed(ScanStep.THUMB) { loadThumbnailUntimed(item, shortSide) }
+
+    /** [loadThumbnail] without timing. */
+    private fun loadThumbnailUntimed(item: MediaItem, shortSide: Int): Bitmap? {
         val uri = Uri.parse(item.uri)
         return try {
             decodeThumbnail(uri, shortSide)
