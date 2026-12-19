@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ImageSearch
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -205,6 +206,9 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
                 checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
+            // ML Kit label rules (the older way of sorting by what is in the picture).
+            SettingRow(Icons.AutoMirrored.Outlined.Label, "Old label sorting", "set_labelSorting", "ml kit labels smart categories sorting",
+                checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
         if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(

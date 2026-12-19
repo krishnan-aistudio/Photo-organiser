@@ -114,6 +114,20 @@ class VisualSortTest {
         assertTrue(SmartCatalog.TECH in topOf(listOf("Laptop" to .95f, "Computer" to .9f), VisualSort.toStored(listOf("other" to 0.8f))))
     }
 
+    // Test: With Old label sorting off, ML Kit labels decide nothing; text and the picture model still count.
+    @Test fun labelSortingOff() {
+        val m = MediaItem(1, "content://media/external/images/media/1", "IMG_1.jpg", "DCIM/Camera/", "Camera", 1L, "image/jpeg", 4000, 3000, 1000)
+        fun topOf(labels: List<Pair<String, Float>>, text: String, visual: List<Pair<String, Float>>, useLabels: Boolean) =
+            SmartMembership.effective(SmartClassifier.classify(Photo(m, IndexInfo(labels, text, 1L, 0L, 500.0, visual = visual)), useLabels = useLabels).hits.map { StoredHit(it.key, it.confidence, it.source) })
+                .filterTo(HashSet()) { '.' !in it }
+        val food = listOf("Food" to .95f, "Cuisine" to .9f, "Dish" to .85f)
+        assertTrue(SmartCatalog.FOOD in topOf(food, "", emptyList(), true))
+        assertFalse(SmartCatalog.FOOD in topOf(food, "", emptyList(), false))
+        assertFalse(SmartCatalog.TECH in topOf(listOf("Laptop" to .95f, "Computer" to .9f), "", emptyList(), false))
+        assertTrue(SmartCatalog.FOOD in topOf(food, "", VisualSort.toStored(listOf("food" to 0.85f)), false))
+        assertTrue(SmartCatalog.FOOD in topOf(emptyList(), "Chicken biryani recipe\nIngredients\n2 tbsp oil", emptyList(), false))
+    }
+
     // Test: The picture model never puts a photo in a locked category (ID, Medical).
     @Test fun neverLockedCategories() {
         for (g in table.groups) {

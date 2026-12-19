@@ -28,6 +28,8 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
 - Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
   religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
   it doesn't cover (gadgets, QR codes, boards, documents, selfies, maps).
+- Settings → **Old label sorting** (on by default) turns the ML Kit label rules off for every
+  category; text, folders, file details and the picture model still count. Switching it re-sorts.
 
 ## Accuracy (618 labelled real photos)
 

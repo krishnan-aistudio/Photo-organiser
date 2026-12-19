@@ -73,7 +73,9 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
-            val rules = store.rulesStamp()
+            /** Settings → Old label sorting; turning it off or on re-sorts every image (no image is read again). */
+            val useLabels = prefs.labelSorting
+            val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.
             val custom = store.customRules().filter { !SmartCatalog.isVideoKey(it.key) }
             val todo = scoped.filter { needs(lib, store, it, rules) }
@@ -88,7 +90,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 // The batch is split between the workers; each saved batch is still one transaction.
                 val batch = coroutineScope {
                     chunk.chunked((chunk.size + workers - 1) / workers).map { slice ->
-                        async { slice.map { m -> process(ctx, lib, store, m, custom) } }
+                        async { slice.map { m -> process(ctx, lib, store, m, custom, useLabels) } }
                     }.awaitAll().flatten()
                 }
                 store.saveBatch(batch, rules)
@@ -104,7 +106,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
     }
 
     /** Processes one image: origin (re-read only if needed) + classification. */
-    private fun process(ctx: Context, lib: Library, store: SmartCategoryStore, m: MediaItem, custom: List<CustomRule>): Processed {
+    private fun process(ctx: Context, lib: Library, store: SmartCategoryStore, m: MediaItem, custom: List<CustomRule>, useLabels: Boolean): Processed {
         /** The image with its scan results. */
         val photo = lib.photo(m)
         /** Stamp of the current scan results. */
@@ -123,7 +125,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 ?: return Processed(m.uri, m.contentStamp, stamp, null, null, failed = true)
         }
         /** Sort the image. */
-        val result = SmartClassifier.classify(photo, origin, custom)
+        val result = SmartClassifier.classify(photo, origin, custom, useLabels)
         return Processed(m.uri, m.contentStamp, stamp, result, if (originFresh) null else origin)
     }
 

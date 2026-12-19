@@ -558,8 +558,11 @@ object SmartClassifier {
         operator fun get(key: String) = scores[key] ?: 0f
     }
 
-    /** Classifies one image. Videos are not classified. */
-    fun classify(p: Photo, origin: OriginResult = OriginResult.UNKNOWN, custom: List<CustomRule> = emptyList()): SmartResult {
+    /**
+     * Classifies one image. Videos are not classified. With [useLabels] false (Settings → Old label
+     * sorting off) the ML Kit label rules are skipped; text, folders, file details and the picture model still count.
+     */
+    fun classify(p: Photo, origin: OriginResult = OriginResult.UNKNOWN, custom: List<CustomRule> = emptyList(), useLabels: Boolean = true): SmartResult {
         /** The MediaStore item. */
         val m = p.media
         if (m.isVideo) return SmartResult(emptyList(), emptyList(), null, null)
@@ -572,7 +575,7 @@ object SmartClassifier {
         /** Words of the text as a set. */
         val tokens = norm.split(' ').filter { it.isNotEmpty() }.toHashSet()
         /** Labels with at least 50% confidence. */
-        val labels = p.info?.labels.orEmpty().filter { it.second >= 0.5f }.associate { it.first.lowercase() to it.second }
+        val labels = if (!useLabels) emptyMap() else p.info?.labels.orEmpty().filter { it.second >= 0.5f }.associate { it.first.lowercase() to it.second }
         /** Categories found by the existing organiser. */
         val existing = p.categories.associate { it.category to it.confidence }
         /** Number of letters (text-heavy or not). */
@@ -603,7 +606,7 @@ object SmartClassifier {
 
         // 2. on-device labels
         // Once the picture model has looked at the photo, it decides the categories it covers (user rule 2026-12-19).
-        val seen = VisualSort.done(p.info?.visual.orEmpty())
+        val seen = VisualSort.done(p.info?.visual.orEmpty()) || !useLabels
         for ((key, weights) in if (seen) LABELS_UNCOVERED else LABELS) for ((label, conf) in labels) weights[label]?.let { ev.add(key, conf * it, reason = "label: $label") }
 
         // 3. what the existing organiser found (categories, documents, screenshots, folders)
