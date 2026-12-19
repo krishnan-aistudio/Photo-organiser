@@ -28,6 +28,7 @@ import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.domain.StoredState
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.report
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -169,8 +170,12 @@ class Library private constructor(ctx: Context) {
         val base = withMeta(old, m)
         /** "fresh" = new or changed file: its categories and larger text read must be redone. */
         val fresh = old == null || old.indexedAt == 0L || IndexPolicy.changed(state(old)!!, m) || old.indexedAt != info.indexedAt
+        // Picture-model scores of an unchanged file are kept when this analysis ran without the model.
+        val keepVisual = info.visual.isEmpty() && old != null && old.indexedAt != 0L && !IndexPolicy.changed(state(old)!!, m)
+        val visual = if (keepVisual) infos[m.uri]?.visual.orEmpty() else info.visual
+        val stored = if (visual === info.visual) info else info.copy(visual = visual)
         rows[m.uri] = base.copy(
-            labels = LabelCodec.encode(info.labels),
+            labels = LabelCodec.encode(info.labels + visual),
             ocrText = info.text,
             perceptualHash = info.dhash,
             sharpness = info.sharpness,
@@ -183,7 +188,20 @@ class Library private constructor(ctx: Context) {
             smartVersion = if (fresh) 0 else base.smartVersion,
             deepTextAt = if (fresh) 0 else base.deepTextAt,
         )
-        infos[m.uri] = info
+        infos[m.uri] = stored
+        dirty += m.uri
+    }
+
+    /** True if "Better photo sorting" still has to look at this analysed photo (see VisualSort). */
+    fun needsVisual(m: MediaItem): Boolean =
+        !m.isVideo && !needsIndex(m) && infos[m.uri]?.let { !VisualSort.done(it.visual) } == true
+
+    /** Saves the picture-model scores of one analysed photo, next to its ML Kit labels. */
+    fun putVisual(m: MediaItem, visual: List<Pair<String, Float>>) {
+        val r = rows[m.uri] ?: return
+        val info = infos[m.uri] ?: return
+        rows[m.uri] = r.copy(labels = LabelCodec.encode(info.labels + visual))
+        infos[m.uri] = info.copy(visual = visual)
         dirty += m.uri
     }
 
@@ -386,7 +404,9 @@ class Library private constructor(ctx: Context) {
     /** Database row -> IndexInfo (null if never analysed). */
     private fun toInfo(e: MediaItemEntity): IndexInfo? =
         if (e.indexedAt == 0L) null
-        else IndexInfo(LabelCodec.decode(e.labels), e.ocrText, e.indexedAt, e.perceptualHash, e.sharpness, e.brightness, e.clipped)
+        else VisualSort.split(LabelCodec.decode(e.labels)).let { (labels, visual) ->
+            IndexInfo(labels, e.ocrText, e.indexedAt, e.perceptualHash, e.sharpness, e.brightness, e.clipped, visual)
+        }
 
     /** Singleton access and conversion helpers between database rows and domain objects. */
     companion object {

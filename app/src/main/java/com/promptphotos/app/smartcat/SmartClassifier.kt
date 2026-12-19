@@ -11,6 +11,7 @@ import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.DocType
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.ScreenshotType
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.smartcat.SmartCatalog.ADS
 import com.promptphotos.app.smartcat.SmartCatalog.BILLS
 import com.promptphotos.app.smartcat.SmartCatalog.EVENTS
@@ -101,7 +102,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 5
+    const val VERSION = 6
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -687,7 +688,9 @@ object SmartClassifier {
         }
 
         // 5b. Nature & Scenery, Selfies, Events and Notes from labels (own function: keeps classify small enough to be compiled)
-        photoRules(ev, labels, m, path, origin, isShot, !isShot && !docLike && letters < 40, letters)
+        val photoLike = !isShot && !docLike && letters < 40
+        visualRules(ev, p.info?.visual.orEmpty(), photoLike)
+        photoRules(ev, labels, m, path, origin, isShot, photoLike, letters)
         // 6. AI generated: from provenance only, never from looks
         if (origin.isAi) {
             val c = origin.confidence
@@ -917,6 +920,34 @@ object SmartClassifier {
         val festival = SmartCatalog.subsOf(FESTIVALS).maxOfOrNull { ev[it.key] } ?: 0f
         if (festival >= SHOW_AT && letters >= 5 && origin.type != OriginType.CAMERA) ev.add("$FORWARDS.wishes", festival * 0.85f)
     }
+
+    /**
+     * "Better photo sorting": what the optional picture model saw (VisualSort). A strong match on a
+     * photo with little text counts on its own; a weaker one, or any match on a screenshot or a
+     * picture full of text, is a hint that needs a second sign. Never used for locked categories.
+     */
+    private fun visualRules(ev: Evidence, visual: List<Pair<String, Float>>, photoLike: Boolean) {
+        val (group, share) = VisualSort.best(visual) ?: return
+        val key = VISUAL_KEYS[group] ?: return
+        if (share < VISUAL_HINT) return
+        val strong = photoLike && share >= VISUAL_STRONG && group !in VISUAL_HINT_ONLY
+        ev.add(key, if (strong) VISUAL_W else W, reason = "looks like: $group")
+        if (strong && key == FOOD) ev.add("$FOOD.photos", VISUAL_W)
+    }
+
+    /** Picture-model groups and the category each points to (the "other" group points nowhere). */
+    private val VISUAL_KEYS = mapOf(
+        "food" to FOOD, "nature" to NATURE, "sports" to SPORTS, "religious" to RELIGIOUS, "events" to EVENTS,
+        "travel" to TRAVEL, "notes" to NOTES, "bills" to "$DOCUMENTS.receipts",
+    )
+    /** Groups that are only ever a hint: paper and boards are better told apart by their text. */
+    private val VISUAL_HINT_ONLY = setOf("notes", "bills")
+    /** Picture-model share for a hint (94% right on the test photos, docs/VISUAL_SORT.md). */
+    private const val VISUAL_HINT = 0.5f
+    /** Share that counts on its own (99% right on the test photos). */
+    private const val VISUAL_STRONG = 0.7f
+    /** Weight of a strong picture-model match: shown on its own (above SHOW_AT). */
+    private const val VISUAL_W = 0.7f
 
     /** Nature & Scenery, Selfies and Events from labels on photos with little text; Notes from labels. */
     private fun photoRules(

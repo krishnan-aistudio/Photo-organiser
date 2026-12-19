@@ -1,0 +1,142 @@
+/*
+  FILE OVERVIEW
+  "Better photo sorting" (the optional picture model): the prompt table in the assets, the scores,
+  how they are stored next to the ML Kit labels, how Smart Categories uses them, and the accuracy
+  on 618 labelled real photos (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
+*/
+
+package com.promptphotos.app
+
+import com.promptphotos.app.data.LabelCodec
+import com.promptphotos.app.domain.IndexInfo
+import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.PromptTable
+import com.promptphotos.app.domain.VisualSort
+import com.promptphotos.app.smartcat.SmartCatalog
+import com.promptphotos.app.smartcat.SmartClassifier
+import com.promptphotos.app.smartcat.SmartMembership
+import com.promptphotos.app.smartcat.StoredHit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.util.Base64
+
+/** Tests of the picture-model part of Smart Categories. */
+class VisualSortTest {
+    /** The prompt table shipped in the app. */
+    private val table: PromptTable = PromptTable.parse(File("src/main/assets/${VisualSort.PROMPTS_ASSET}").readBytes())!!
+
+    /** Mean of one group's prompt vectors, normalised: a picture that is exactly that group. */
+    private fun groupVector(group: String): FloatArray {
+        val g = table.groups.indexOf(group)
+        val v = FloatArray(table.dim)
+        table.owner.forEachIndexed { i, o -> if (o == g) for (d in 0 until table.dim) v[d] += table.vectors[i * table.dim + d] }
+        return VisualSort.normalise(v)
+    }
+
+    /** Top-level categories of a photo with these picture-model scores. */
+    private fun top(visual: List<Pair<String, Float>>, path: String = "DCIM/Camera/", name: String = "IMG_20261201_101010.jpg", text: String = ""): Set<String> {
+        val m = MediaItem(1, "content://media/external/images/media/1", name, path, path.trimEnd('/').substringAfterLast('/'), 1L, "image/jpeg", 4000, 3000, 1000)
+        val p = Photo(m, IndexInfo(emptyList(), text, 1L, 0L, 500.0, visual = visual))
+        return SmartMembership.effective(SmartClassifier.classify(p).hits.map { StoredHit(it.key, it.confidence, it.source) })
+            .filterTo(HashSet()) { '.' !in it }
+    }
+
+    // Test: The prompt table in the assets has every group the classifier uses, with unit-length vectors.
+    @Test fun promptTableLoads() {
+        assertEquals(512, table.dim)
+        assertTrue(table.groups.containsAll(listOf("food", "nature", "sports", "religious", "events", "bills", "notes", "travel", "other")))
+        for (i in table.owner.indices) {
+            var len = 0f
+            for (d in 0 until table.dim) len += table.vectors[i * table.dim + d].let { it * it }
+            assertEquals(1f, len, 1e-3f)
+        }
+    }
+
+    // Test: A picture that matches the food prompts scores food first; shares add up to at most 1.
+    @Test fun scoresPickTheMatchingGroup() {
+        for (g in listOf("food", "nature", "sports", "religious")) {
+            val s = VisualSort.scores(groupVector(g), table)
+            assertEquals(g, s.first().first)
+            assertTrue(s.sumOf { it.second.toDouble() } <= 1.0001)
+        }
+    }
+
+    // Test: Scores are stored next to ML Kit labels and come back apart; the done mark is kept.
+    @Test fun storedScoresSplitFromLabels() {
+        val labels = listOf("Food" to 0.9f, "Plate" to 0.7f)
+        val visual = VisualSort.toStored(listOf("food" to 0.83f, "other" to 0.21f))
+        val (back, vis) = VisualSort.split(LabelCodec.decode(LabelCodec.encode(labels + visual)))
+        assertEquals(labels, back)
+        assertTrue(VisualSort.done(vis))
+        assertEquals(0.83f, VisualSort.share(vis, "food"), 1e-6f)
+        assertEquals("food" to 0.83f, VisualSort.best(vis))
+        assertFalse(VisualSort.done(emptyList()))
+    }
+
+    // Test: A strong match on a camera photo is shown on its own; a weaker one is only a hint.
+    @Test fun strongMatchShowsWeakIsHint() {
+        assertTrue(SmartCatalog.FOOD in top(VisualSort.toStored(listOf("food" to 0.85f))))
+        assertTrue(SmartCatalog.NATURE in top(VisualSort.toStored(listOf("nature" to 0.9f))))
+        assertTrue(SmartCatalog.SPORTS in top(VisualSort.toStored(listOf("sports" to 0.75f))))
+        assertFalse(SmartCatalog.FOOD in top(VisualSort.toStored(listOf("food" to 0.6f))))
+        assertTrue(top(VisualSort.toStored(listOf("other" to 0.9f))).none { it == SmartCatalog.FOOD || it == SmartCatalog.NATURE })
+    }
+
+    // Test: On screenshots and text-heavy pictures, and for receipts and boards, the model is only a hint.
+    @Test fun hintOnlyForScreenshotsAndPaper() {
+        val shot = top(VisualSort.toStored(listOf("food" to 0.9f)), path = "Pictures/Screenshots/", name = "Screenshot_20261201-101010_Chrome.jpg")
+        assertFalse(SmartCatalog.FOOD in shot)
+        assertFalse(SmartCatalog.DOCUMENTS in top(VisualSort.toStored(listOf("bills" to 0.95f))))
+        assertFalse(SmartCatalog.NOTES in top(VisualSort.toStored(listOf("notes" to 0.95f))))
+    }
+
+    // Test: The picture model never puts a photo in a locked category (ID, Medical).
+    @Test fun neverLockedCategories() {
+        for (g in table.groups) {
+            val got = top(VisualSort.toStored(listOf(g to 0.99f)))
+            assertFalse(SmartCatalog.PERSONAL in got)
+            assertFalse(SmartCatalog.MEDICAL in got)
+        }
+    }
+
+    /** One labelled real photo: its group(s), the groups that are also fine, and its picture embedding. */
+    private class Labelled(val name: String, val must: Set<String>, val ok: Set<String>, val embedding: FloatArray)
+
+    /** The 618 labelled photos (food, receipts, scenery, sports, places, temples, everyday photos, app screenshots). */
+    private val labelled: List<Labelled> by lazy {
+        javaClass.classLoader!!.getResource("visual-eval.tsv")!!.readText().lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { line ->
+            val (name, must, ok, b64) = line.split('\t')
+            val bytes = Base64.getDecoder().decode(b64)
+            Labelled(name, must.split(',').filter { it.isNotEmpty() }.toSet(), ok.split(',').filter { it.isNotEmpty() }.toSet(),
+                VisualSort.normalise(FloatArray(bytes.size) { bytes[it].toFloat() }))
+        }
+    }
+
+    /** (right, wrong, found, should be found) at a share threshold, as in docs/VISUAL_SORT.md. */
+    private fun accuracy(at: Float): IntArray {
+        val r = IntArray(4)
+        for (p in labelled) {
+            val best = VisualSort.best(VisualSort.toStored(VisualSort.scores(p.embedding, table)))?.takeIf { it.second >= at }?.first
+            if (p.must.isNotEmpty()) { r[3]++; if (best in p.must) r[2]++ }
+            if (best != null) { if (best in p.must || best in p.ok) r[0]++ else r[1]++ }
+        }
+        return r
+    }
+
+    // Test: Accuracy on the labelled photos stays where it was measured (hint 94%, strong 99% right).
+    @Test fun accuracyOnLabelledPhotos() {
+        assertEquals(618, labelled.size)
+        val hint = accuracy(0.5f)
+        val strong = accuracy(0.7f)
+        val line = { r: IntArray -> "right ${r[0]}, wrong ${r[1]}, found ${r[2]} of ${r[3]}" }
+        println("hint (0.5): ${line(hint)}\nstrong (0.7): ${line(strong)}")
+        assertNotNull(hint)
+        assertTrue(line(hint), hint[0] >= 0.92 * (hint[0] + hint[1]) && hint[2] >= 0.72 * hint[3])
+        assertTrue(line(strong), strong[0] >= 0.97 * (strong[0] + strong[1]) && strong[2] >= 0.6 * strong[3])
+    }
+}
