@@ -324,7 +324,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
 private fun FloatingNavBar(vm: AppViewModel, modifier: Modifier = Modifier, inAlbum: Boolean = false) {
     val glass = LocalGlass.current
     val shape = RoundedCornerShape(28.dp)
-    val accent = if (glass) Glass.Blue else MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.primary
     Row(
         modifier.navigationBarsPadding().widthIn(max = 560.dp).fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 10.dp)

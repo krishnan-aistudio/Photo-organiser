@@ -268,8 +268,9 @@ class UiScreenshotsTest {
 
             albums()
             // The albums list is lazy: scroll the list itself until the section is composed.
-            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Documents & screenshots"))
-            shot("13_albums_documents")
+            // Two sections: folders on the phone, then Smart Categories.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCatsAll"))
+            shot("13_albums_smart_categories")
 
             // Organise: the scan card, organisation progress and the ways to organise.
             tab(Tabs.ORGANISE)

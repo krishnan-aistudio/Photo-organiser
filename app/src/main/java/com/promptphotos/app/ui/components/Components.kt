@@ -290,7 +290,7 @@ fun BoxScope.VideoBadge(durationMs: Long) {
 /**
  * A photo you can select. Tap toggles selection, long-press opens its details, and the round
  * [onView] button views a photo full screen or plays a video.
- * Selected photos show a blue tick, the suggested keeper a green "Keep" badge.
+ * Selected photos show an accent-coloured tick, the suggested keeper a green "Keep" badge.
  */
 @Composable
 fun SelectableThumb(
@@ -305,10 +305,10 @@ fun SelectableThumb(
     /** Used to build the image request. */
     val ctx = LocalContext.current
     /** Selection colour. */
-    val blue = MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier.clip(RoundedCornerShape(10.dp))
-            .border(if (selected) 3.dp else 0.dp, if (selected) blue else Color.Transparent, RoundedCornerShape(10.dp))
+            .border(if (selected) 3.dp else 0.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(10.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .combinedClickable(onClick = onToggle, onLongClick = onOpen)
             .semantics { contentDescription = "${p.media.name}${if (selected) ", selected" else ""}" },
@@ -329,9 +329,9 @@ fun SelectableThumb(
         Icon(
             if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
             contentDescription = null,
-            tint = if (selected) blue else Color.White,
+            tint = if (selected) accent else Color.White,
             modifier = Modifier.align(Alignment.BottomEnd).padding(5.dp).size(22.dp)
-                .background(if (selected) Color.White else Color(0x33000000), CircleShape),
+                .background(if (selected) MaterialTheme.colorScheme.onPrimary else Color(0x33000000), CircleShape),
         )
         if (p.media.isVideo) VideoBadge(p.media.durationMs)
         // View (photo) or play (video) without changing the selection.
