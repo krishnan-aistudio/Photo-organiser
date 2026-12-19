@@ -38,6 +38,10 @@ data class SmartAlbum(
     val group: AlbumGroup,
     /** Order the album uses before the user picks a sort; null = newest first. */
     val naturalOrder: Boolean = false,
+    /** Key of the album this one is shown inside as a filter chip (not as its own tile); null = own tile. */
+    val parent: String? = null,
+    /** Short name for the chip inside [parent]. */
+    val chip: String = name,
     /** Builds the album's contents from all photos (sorted newest first) and the context. */
     val build: (List<Photo>, AlbumContext) -> List<Photo>,
 )
@@ -131,18 +135,24 @@ object SmartAlbums {
         SmartAlbum("social", Category.SOCIAL.title, Category.SOCIAL.description, false, AlbumGroup.CATEGORY, build = cat(Category.SOCIAL)),
         SmartAlbum("other", Category.OTHER.title, Category.OTHER.description, true, AlbumGroup.CATEGORY, build = cat(Category.OTHER)),
 
-        // ---- "Documents & screenshots" section
+        // ---- "Documents" section (screenshot types sit inside Screenshots)
         SmartAlbum("doc_bills", DocCollection.BILLS.title, DocCollection.BILLS.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.BILLS)),
         SmartAlbum("doc_invoices", DocCollection.INVOICES.title, DocCollection.INVOICES.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.INVOICES)),
         SmartAlbum("doc_tickets", DocCollection.TICKETS.title, DocCollection.TICKETS.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.TICKETS)),
         SmartAlbum("doc_identity", DocCollection.IDENTITY.title, DocCollection.IDENTITY.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.IDENTITY)),
         SmartAlbum("doc_scanned", DocCollection.SCANNED.title, DocCollection.SCANNED.description, true, AlbumGroup.DOCUMENTS, build = docs(DocCollection.SCANNED)),
-    // One album per screenshot type ("Screenshots: Payments", ...).
+    // One album per screenshot type ("Screenshots: Payments", ...), shown as chips inside Screenshots.
     ) + ScreenshotType.entries.map { t ->
-        SmartAlbum("shot_${t.key}", "Screenshots: ${t.title}", "Screenshots sorted by their text and file name.", true, AlbumGroup.DOCUMENTS) { ps, _ ->
+        SmartAlbum(
+            "shot_${t.key}", "Screenshots: ${t.title}", "Screenshots sorted by their text and file name.", true, AlbumGroup.DOCUMENTS,
+            parent = "screenshots", chip = t.title,
+        ) { ps, _ ->
             ps.filter { it.inCategory(Category.SCREENSHOTS) && it.screenshotType == t }
         }
     }
+
+    /** Albums shown as chips inside album [key], in order. */
+    fun children(key: String) = ALL.filter { it.parent == key }
 
     /** Finds an album by key. */
     fun byKey(key: String) = ALL.firstOrNull { it.key == key }
