@@ -9,6 +9,7 @@ package com.promptphotos.app.smartcat
 
 import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.DocType
+import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.domain.VisualSort
@@ -102,7 +103,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 8
+    const val VERSION = 9
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -587,9 +588,10 @@ object SmartClassifier {
         /** Evidence collector. */
         val ev = Evidence()
 
-        // 1. words and phrases in the text
+        // 1. words and phrases in the text. On a plain photo (the picture model is sure it shows food, scenery,
+        // a match...) words don't decide the picture categories (user rule 2026-12-19): only text categories.
         if (norm.isNotEmpty()) {
-            for ((key, terms) in TERMS) {
+            for ((key, terms) in if (IndexPolicy.plainPhoto(p.info?.visual.orEmpty())) TERMS_TEXT_ONLY else TERMS) {
                 val seen = HashSet<String>()
                 for (term in terms) {
                     if (term.norm in seen) continue
@@ -943,6 +945,11 @@ object SmartClassifier {
         ev.add(key, if (strong) VISUAL_W else W, reason = "looks like: ${group.replace('_', ' ')}")
         if (strong && key == FOOD) ev.add("$FOOD.photos", VISUAL_W)
     }
+
+    /** Categories decided by how a picture looks, not by its words, once the picture model is sure it is a plain photo. */
+    private val PICTURE_TOPS = setOf(FOOD, NATURE, SPORTS, RELIGIOUS, EVENTS, TRAVEL, TECH, SELFIES, WALLPAPERS)
+    /** The text rules for everything else (bills, IDs, tickets, documents, medical, news...). */
+    private val TERMS_TEXT_ONLY by lazy { TERMS.filterKeys { it.substringBefore('.') !in PICTURE_TOPS } }
 
     /** Picture-model groups and the category each points to (the "other" group points nowhere). */
     private val VISUAL_KEYS = mapOf(

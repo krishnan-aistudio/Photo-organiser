@@ -145,6 +145,18 @@ class VisualSortTest {
         assertTrue(SmartCatalog.FOOD in topOf(emptyList(), "Chicken biryani recipe\nIngredients\n2 tbsp oil", emptyList(), false))
     }
 
+    // Test: On a plain photo, words read from it don't decide picture categories (user rule 2026-12-19); they still
+    // decide text categories such as bills. Without the picture model, words count as before.
+    @Test fun wordsOnlyForTextCategories() {
+        val words = "IPL cricket match today wicket innings"
+        assertTrue(SmartCatalog.SPORTS in top(emptyList(), text = words))
+        assertFalse(SmartCatalog.SPORTS in top(VisualSort.toStored(listOf("food" to 0.9f)), text = words))
+        // Not sure it is a plain photo: words count.
+        assertTrue(SmartCatalog.SPORTS in top(VisualSort.toStored(listOf("food" to 0.6f)), text = words))
+        val bill = "TAX INVOICE\nGSTIN 32ABCDE1234F1Z5\nInvoice No 1234\nTotal amount Rs 540.00\nCGST SGST"
+        assertTrue(SmartCatalog.BILLS in top(VisualSort.toStored(listOf("food" to 0.9f)), text = bill))
+    }
+
     // Test: Locked categories (user rule 2026-12-19: the model runs on the phone, so it may help with them too).
     // An ID card look is only a hint (bank and membership cards look the same); an x-ray counts for Medical.
     @Test fun lockedCategories() {

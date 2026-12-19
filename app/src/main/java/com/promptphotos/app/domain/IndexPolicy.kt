@@ -109,7 +109,10 @@ object IndexPolicy {
      * named like a document. Camera photos of people and places are skipped. Once per file version,
      * and once more after the user adds a text language ([readAgainBefore], the time it was added).
      */
-    fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L): Boolean {
+    fun needsScanText(
+        s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L,
+        visual: List<Pair<String, Float>> = emptyList(),
+    ): Boolean {
         // Read already, unless a language pack was added since (then it is read again with it).
         if (m.isVideo || s == null || s.indexedAt == 0L || (s.deepTextAt > 0 && s.deepTextAt >= readAgainBefore) || changed(s, m)) return false
         // Any photo whose text was read before the pack was added (also one read on request) is read again.
@@ -117,6 +120,21 @@ object IndexPolicy {
         if (ScreenshotIntel.confidence(m, "") >= 0.5f) return true
         if (labels.any { it.lowercase() in TEXT_LABELS }) return true
         val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
-        return TEXT_PLACES.any { where.contains(it) }
+        if (TEXT_PLACES.any { it !in WEAK_TEXT_PLACES && where.contains(it) }) return true
+        // In a chat or download folder only: skipped when the picture model is sure it is a plain photo.
+        return TEXT_PLACES.any { where.contains(it) } && !plainPhoto(visual)
     }
+
+    /**
+     * Picture-model groups of photos that need no text read (user rule 2026-12-19: text is read for the
+     * categories that depend on it, such as bills, ID cards, tickets and documents, not for all).
+     */
+    val PICTURE_GROUPS = setOf("food", "nature", "sports", "religious", "events", "travel", "selfies", "tech", "wallpapers")
+
+    /** True if "Better photo sorting" is sure (share 0.7 or more) this is a plain photo, not paper, a card or a meme. */
+    fun plainPhoto(visual: List<Pair<String, Float>>): Boolean =
+        VisualSort.best(visual)?.let { (group, share) -> group in PICTURE_GROUPS && share >= PLAIN_PHOTO_AT } == true
+
+    /** Picture-model share above which a photo counts as plain (99% right on the test photos, docs/VISUAL_SORT.md). */
+    const val PLAIN_PHOTO_AT = 0.7f
 }

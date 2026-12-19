@@ -17,6 +17,7 @@ import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.QualityScore
 import com.promptphotos.app.domain.StorageInsights
 import com.promptphotos.app.domain.StoredState
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.brightness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -137,6 +138,24 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1), emptyList(), readAgainBefore = 10))
         assertFalse(IndexPolicy.needsScanText(null, Fx.media(1, path = "Pictures/Screenshots/"), emptyList()))
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
+    }
+
+    // Test: With Better photo sorting, a WhatsApp or Download picture the model is sure is a plain photo (food,
+    // scenery, a selfie) isn't read (user rule 2026-12-19); bills, papers, cards and memes still are, and so are
+    // screenshots, paper-like labels and document names, whatever the model says.
+    @Test fun plainPhotosInChatFoldersAreNotRead() {
+        val wa = Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/")
+        val food = VisualSort.toStored(listOf("food" to 0.9f))
+        assertFalse(IndexPolicy.needsScanText(state(), wa, emptyList(), visual = food))
+        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Download/"), emptyList(), visual = VisualSort.toStored(listOf("nature" to 0.8f))))
+        // Not sure enough, or a picture with text by nature: read.
+        assertTrue(IndexPolicy.needsScanText(state(), wa, emptyList(), visual = VisualSort.toStored(listOf("food" to 0.6f))))
+        for (g in listOf("bills", "documents", "id_cards", "medical", "memes", "wishes", "qr_codes", "other"))
+            assertTrue(g, IndexPolicy.needsScanText(state(), wa, emptyList(), visual = VisualSort.toStored(listOf(g to 0.9f))))
+        // A bill on a dinner table: the paper label still has it read.
+        assertTrue(IndexPolicy.needsScanText(state(), wa, listOf("Receipt"), visual = food))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), visual = food))
+        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Download/", name = "invoice_march.jpg"), emptyList(), visual = food))
     }
 
     // Test: Pictures that are only in a WhatsApp/Telegram/Download folder get a quick text check first.

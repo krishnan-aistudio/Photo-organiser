@@ -55,7 +55,10 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
      * "Read text" request). Returns null if the file could not be read (deleted, corrupt, no access).
      */
-    suspend fun analyse(item: MediaItem, readText: Boolean = false, readTextIf: (List<String>) -> Boolean = { false }): IndexInfo? {
+    suspend fun analyse(
+        item: MediaItem, readText: Boolean = false,
+        readTextIf: (labels: List<String>, visual: List<Pair<String, Float>>) -> Boolean = { _, _ -> false },
+    ): IndexInfo? {
         /** Thumbnail first; unreadable files return null and are counted as errors. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
@@ -63,14 +66,15 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
             val labels = try {
                 labeler.process(image).await().map { it.text to it.confidence }
             } catch (_: Exception) { emptyList() }
-            /** [readTextIf] decides from the labels (confidence 50% or more), on the same thumbnail. */
-            val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first })
+            /** Picture-model scores ("Better photo sorting"), before any text is read. */
+            val visual = if (item.isVideo) emptyList() else matcher?.match(bmp).orEmpty()
+            /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
+            val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first }, visual)
             val text = if (item.isVideo || !wantText) "" else try {
                 cleanText(textRecognizer.process(image).await().text)
             } catch (_: Exception) { "" }
             if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
             else {
-                val visual = matcher?.match(bmp).orEmpty()
                 val grey = grey(bmp)
                 val (bright, clipped) = ImageQuality.brightness(grey.first)
                 IndexInfo(
