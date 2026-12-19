@@ -85,6 +85,11 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("visualSort", false)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
 
+    /** Settings → Natural sorting: ML Kit label rules in Smart Categories. Off until the user turns it on (user rule 2026-12-19). */
+    var labelSorting: Boolean
+        get() = p.getBoolean("labelSorting", false)
+        set(v) = p.edit().putBoolean("labelSorting", v).apply()
+
     /** When a text language pack was last added; photos read before then are read again by the scan. */
     var textLangsAddedAt: Long
         get() = p.getLong("textLangsAddedAt", 0L)

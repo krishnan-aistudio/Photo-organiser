@@ -95,6 +95,39 @@ class VisualSortTest {
         assertFalse(SmartCatalog.NOTES in top(VisualSort.toStored(listOf("notes" to 0.95f))))
     }
 
+    // Test: Once the picture model has looked, ML Kit labels no longer decide food, nature, events or places (user rule
+    // 2026-12-19, after an AI rainbow poster with "Food 55%" / "Vegetable 54%" labels went to Food); other labels still count.
+    @Test fun modelReplacesOldLabelRules() {
+        val m = MediaItem(1, "content://media/external/images/media/1", "IMG_1.jpg", "DCIM/Camera/", "Camera", 1L, "image/jpeg", 4000, 3000, 1000)
+        fun topOf(labels: List<Pair<String, Float>>, visual: List<Pair<String, Float>>) =
+            SmartMembership.effective(SmartClassifier.classify(Photo(m, IndexInfo(labels, "", 1L, 0L, 500.0, visual = visual))).hits.map { StoredHit(it.key, it.confidence, it.source) })
+                .filterTo(HashSet()) { '.' !in it }
+        val food = listOf("Food" to .95f, "Cuisine" to .9f, "Dish" to .85f)
+        assertTrue(SmartCatalog.FOOD in topOf(food, emptyList()))
+        // The model looked and saw "other": the food labels no longer count.
+        assertFalse(SmartCatalog.FOOD in topOf(food, VisualSort.toStored(listOf("other" to 0.42f))))
+        val beach = listOf("Beach" to .9f, "Sea" to .85f, "Sky" to .8f)
+        assertTrue(SmartCatalog.NATURE in topOf(beach, emptyList()))
+        assertFalse(SmartCatalog.NATURE in topOf(beach, VisualSort.toStored(listOf("other" to 0.6f))))
+        assertTrue(SmartCatalog.NATURE in topOf(beach, VisualSort.toStored(listOf("nature" to 0.85f))))
+        // Labels for what the model doesn't cover still count.
+        assertTrue(SmartCatalog.TECH in topOf(listOf("Laptop" to .95f, "Computer" to .9f), VisualSort.toStored(listOf("other" to 0.8f))))
+    }
+
+    // Test: With Natural sorting off, ML Kit labels decide nothing; text and the picture model still count.
+    @Test fun labelSortingOff() {
+        val m = MediaItem(1, "content://media/external/images/media/1", "IMG_1.jpg", "DCIM/Camera/", "Camera", 1L, "image/jpeg", 4000, 3000, 1000)
+        fun topOf(labels: List<Pair<String, Float>>, text: String, visual: List<Pair<String, Float>>, useLabels: Boolean) =
+            SmartMembership.effective(SmartClassifier.classify(Photo(m, IndexInfo(labels, text, 1L, 0L, 500.0, visual = visual)), useLabels = useLabels).hits.map { StoredHit(it.key, it.confidence, it.source) })
+                .filterTo(HashSet()) { '.' !in it }
+        val food = listOf("Food" to .95f, "Cuisine" to .9f, "Dish" to .85f)
+        assertTrue(SmartCatalog.FOOD in topOf(food, "", emptyList(), true))
+        assertFalse(SmartCatalog.FOOD in topOf(food, "", emptyList(), false))
+        assertFalse(SmartCatalog.TECH in topOf(listOf("Laptop" to .95f, "Computer" to .9f), "", emptyList(), false))
+        assertTrue(SmartCatalog.FOOD in topOf(food, "", VisualSort.toStored(listOf("food" to 0.85f)), false))
+        assertTrue(SmartCatalog.FOOD in topOf(emptyList(), "Chicken biryani recipe\nIngredients\n2 tbsp oil", emptyList(), false))
+    }
+
     // Test: The picture model never puts a photo in a locked category (ID, Medical).
     @Test fun neverLockedCategories() {
         for (g in table.groups) {
