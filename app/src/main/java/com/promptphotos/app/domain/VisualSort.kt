@@ -64,7 +64,10 @@ class PromptTable(
 /** Scores, storage and the model download of "Better photo sorting". */
 object VisualSort {
     /** Bump when the model or prompts change: every photo then gets a new picture match. */
-    const val VERSION = 1
+    const val VERSION = 2
+
+    /** Bump only when [MODEL] changes: the downloaded file is kept across prompt changes. */
+    const val MODEL_VERSION = 1
 
     /** The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, in this repository's releases. */
     val MODEL = VisualModelFile(
@@ -74,7 +77,7 @@ object VisualSort {
     )
 
     /** Prompt table in the app's assets, made from the same model. */
-    const val PROMPTS_ASSET = "visual/prompts-v1.bin"
+    const val PROMPTS_ASSET = "visual/prompts-v2.bin"
 
     /** Side of the square picture the model reads. */
     const val INPUT = 224
@@ -85,8 +88,11 @@ object VisualSort {
     /** Stored scores start with this, so they never mix with ML Kit labels. */
     const val PREFIX = "@"
 
+    /** Start of the done mark of any version. */
+    private const val MARK = "${PREFIX}visual_v"
+
     /** Stored on every photo the model has looked at, even when nothing matched. */
-    const val DONE = "${PREFIX}visual_v$VERSION"
+    const val DONE = "$MARK$VERSION"
 
     /**
      * Category shares for one picture: softmax over every prompt, summed per group, keeping the
@@ -127,12 +133,15 @@ object VisualSort {
     /** True if the picture model has looked at this photo with the current version. */
     fun done(visual: List<Pair<String, Float>>): Boolean = visual.any { it.first == DONE }
 
+    /** True if the picture model has looked at this photo with any version (older scores count until the new match). */
+    fun looked(visual: List<Pair<String, Float>>): Boolean = visual.any { it.first.startsWith(MARK) }
+
     /** Share of one group ("food"), 0 if not kept. */
     fun share(visual: List<Pair<String, Float>>, group: String): Float =
         visual.firstOrNull { it.first == "$PREFIX$group" }?.second ?: 0f
 
     /** The best group other than "other", with its share, or null. */
     fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
-        visual.filter { it.first != DONE && it.first.startsWith(PREFIX) }.maxByOrNull { it.second }
+        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) }.maxByOrNull { it.second }
             ?.let { it.first.removePrefix(PREFIX) to it.second }?.takeIf { it.first != "other" }
 }
