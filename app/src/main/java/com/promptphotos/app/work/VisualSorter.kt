@@ -22,7 +22,7 @@ import java.security.MessageDigest
 /** The picture model on this phone, and matching pictures with it. */
 object VisualSorter {
     /** Where the model is kept. */
-    private fun file(ctx: Context) = File(File(ctx.applicationContext.filesDir, "visual"), "model-v${VisualSort.VERSION}.tflite")
+    private fun file(ctx: Context) = File(File(ctx.applicationContext.filesDir, "visual"), "model-v${VisualSort.MODEL_VERSION}.tflite")
 
     /** True if the model is on this phone. */
     fun installed(ctx: Context): Boolean = file(ctx).isFile

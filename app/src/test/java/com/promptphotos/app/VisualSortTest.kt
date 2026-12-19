@@ -2,7 +2,7 @@
   FILE OVERVIEW
   "Better photo sorting" (the optional picture model): the prompt table in the assets, the scores,
   how they are stored next to the ML Kit labels, how Smart Categories uses them, and the accuracy
-  on 618 labelled real photos (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
+  on 736 labelled real photos (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
 */
 
 package com.promptphotos.app
@@ -49,7 +49,7 @@ class VisualSortTest {
     // Test: The prompt table in the assets has every group the classifier uses, with unit-length vectors.
     @Test fun promptTableLoads() {
         assertEquals(512, table.dim)
-        assertTrue(table.groups.containsAll(listOf("food", "nature", "sports", "religious", "events", "bills", "notes", "travel", "other")))
+        assertTrue(table.groups.containsAll(listOf("food", "nature", "sports", "religious", "events", "bills", "notes", "travel", "tech", "memes", "selfies", "other")))
         for (i in table.owner.indices) {
             var len = 0f
             for (d in 0 until table.dim) len += table.vectors[i * table.dim + d].let { it * it }
@@ -59,7 +59,7 @@ class VisualSortTest {
 
     // Test: A picture that matches the food prompts scores food first; shares add up to at most 1.
     @Test fun scoresPickTheMatchingGroup() {
-        for (g in listOf("food", "nature", "sports", "religious")) {
+        for (g in listOf("food", "nature", "sports", "religious", "tech", "memes", "selfies")) {
             val s = VisualSort.scores(groupVector(g), table)
             assertEquals(g, s.first().first)
             assertTrue(s.sumOf { it.second.toDouble() } <= 1.0001)
@@ -76,6 +76,11 @@ class VisualSortTest {
         assertEquals(0.83f, VisualSort.share(vis, "food"), 1e-6f)
         assertEquals("food" to 0.83f, VisualSort.best(vis))
         assertFalse(VisualSort.done(emptyList()))
+        // Scores of an older version still count until the photo is matched again.
+        val older = listOf("@visual_v1" to 1f, "@food" to 0.8f)
+        assertFalse(VisualSort.done(older))
+        assertTrue(VisualSort.looked(older))
+        assertEquals("food" to 0.8f, VisualSort.best(older))
     }
 
     // Test: A strong match on a camera photo is shown on its own; a weaker one is only a hint.
@@ -93,6 +98,17 @@ class VisualSortTest {
         assertFalse(SmartCatalog.FOOD in shot)
         assertFalse(SmartCatalog.DOCUMENTS in top(VisualSort.toStored(listOf("bills" to 0.95f))))
         assertFalse(SmartCatalog.NOTES in top(VisualSort.toStored(listOf("notes" to 0.95f))))
+    }
+
+    // Test: Gadgets and memes count on their own; a meme needs no "photo-like" picture (memes carry text) but a
+    // screenshot stays a hint; selfies are only ever a hint (the model mixes them up with other photos of people).
+    @Test fun gadgetsMemesSelfies() {
+        assertTrue(SmartCatalog.TECH in top(VisualSort.toStored(listOf("tech" to 0.8f))))
+        assertFalse(SmartCatalog.TECH in top(VisualSort.toStored(listOf("tech" to 0.6f))))
+        val caption = "WHEN YOU OPEN THE FRIDGE FOR THE TENTH TIME\nAND STILL NOTHING NEW"
+        assertTrue(SmartCatalog.MEMES in top(VisualSort.toStored(listOf("memes" to 0.8f)), path = "WhatsApp/Media/WhatsApp Images/", name = "IMG-20261201-WA0001.jpg", text = caption))
+        assertFalse(SmartCatalog.MEMES in top(VisualSort.toStored(listOf("memes" to 0.8f)), path = "Pictures/Screenshots/", name = "Screenshot_20261201-101010_Chrome.jpg"))
+        assertFalse(SmartCatalog.SELFIES in top(VisualSort.toStored(listOf("selfies" to 0.95f))))
     }
 
     // Test: Once the picture model has looked, ML Kit labels no longer decide food, nature, events or places (user rule
@@ -140,7 +156,7 @@ class VisualSortTest {
     /** One labelled real photo: its group(s), the groups that are also fine, and its picture embedding. */
     private class Labelled(val name: String, val must: Set<String>, val ok: Set<String>, val embedding: FloatArray)
 
-    /** The 618 labelled photos (food, receipts, scenery, sports, places, temples, everyday photos, app screenshots). */
+    /** The 736 labelled photos (food, receipts, scenery, sports, places, temples, everyday photos, app screenshots, gadgets and everyday objects). */
     private val labelled: List<Labelled> by lazy {
         javaClass.classLoader!!.getResource("visual-eval.tsv")!!.readText().lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { line ->
             val (name, must, ok, b64) = line.split('\t')
@@ -163,7 +179,7 @@ class VisualSortTest {
 
     // Test: Accuracy on the labelled photos stays where it was measured (hint 94%, strong 99% right).
     @Test fun accuracyOnLabelledPhotos() {
-        assertEquals(618, labelled.size)
+        assertEquals(736, labelled.size)
         val hint = accuracy(0.5f)
         val strong = accuracy(0.7f)
         val line = { r: IntArray -> "right ${r[0]}, wrong ${r[1]}, found ${r[2]} of ${r[3]}" }
@@ -171,5 +187,18 @@ class VisualSortTest {
         assertNotNull(hint)
         assertTrue(line(hint), hint[0] >= 0.92 * (hint[0] + hint[1]) && hint[2] >= 0.72 * hint[3])
         assertTrue(line(strong), strong[0] >= 0.97 * (strong[0] + strong[1]) && strong[2] >= 0.6 * strong[3])
+    }
+
+    // Test: Gadgets (phones, laptops, cameras, headphones) are found and everyday objects are not called gadgets.
+    @Test fun gadgetAccuracy() {
+        val shown = labelled.filter { it.name.startsWith("cal_") }.map { p ->
+            p to VisualSort.best(VisualSort.toStored(VisualSort.scores(p.embedding, table)))?.takeIf { it.second >= 0.7f }?.first
+        }
+        val gadgets = shown.filter { "tech" in it.first.must }
+        val found = gadgets.count { it.second == "tech" }
+        val wrong = shown.count { (p, best) -> best != null && best !in p.must && best !in p.ok }
+        println("gadgets: found $found of ${gadgets.size}, wrong $wrong")
+        assertTrue(found >= 0.85 * gadgets.size)
+        assertEquals(0, wrong)
     }
 }

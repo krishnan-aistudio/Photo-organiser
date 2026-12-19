@@ -13,21 +13,23 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
   (`tools/visual/make_model.py`) and is served from this repository's release `model-tinyclip-v1`.
   The app checks its size and SHA-256 (`domain/VisualSort.kt`) before using it.
 - The text half ran once on a computer: the prompt embeddings are in
-  `app/src/main/assets/visual/prompts-v1.bin` (136 KB). The prompts are in `tools/visual/prompts.py`.
+  `app/src/main/assets/visual/prompts-v2.bin` (164 KB). The prompts are in `tools/visual/prompts.py`.
 - **Why not MobileCLIP:** Apple's MobileCLIP weights are under the Apple ML Research licence, which
   allows research only and rules out commercial products. This app shows ads, so it can't ship them.
 
 ## How it is used (`SmartClassifier.visualRules`)
 
-- The model's best group (food, nature, sports, religious, events, travel, notes, bills, or "other")
-  and its share (softmax over all 66 prompts, summed per group).
+- The model's best group (food, nature, sports, religious, events, travel, notes, bills, gadgets,
+  memes, selfies, or "other") and its share (softmax over all 80 prompts, summed per group).
 - Share 0.7 or more on a photo with little text: counts on its own (shown).
-- Share 0.5 to 0.7, any match on a screenshot or text-heavy picture, and always for notes and
-  receipts: a hint that needs a second sign (a label, words in the text).
+- Memes always carry text, so a meme match of 0.7 or more counts on its own on any picture but a
+  screenshot.
+- Share 0.5 to 0.7, any match on a screenshot or text-heavy picture, and always for notes,
+  receipts and selfies: a hint that needs a second sign (a label, words in the text, the front camera).
 - Never used for ID & Personal Documents, Medical or any other text-only category.
 - Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
   religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
-  it doesn't cover (gadgets, QR codes, boards, documents, selfies, maps).
+  it doesn't decide (gadgets, memes, selfies, QR codes, boards, documents, maps).
 - Settings → **Natural sorting** (off by default, like Better photo sorting) turns the ML Kit label rules off for every
   category; text, folders, file details and the picture model still count. Switching it re-sorts.
 
@@ -56,6 +58,26 @@ Model sizes compared (same photos, threshold 0.6):
 | ViT-39M/16 | 39 M | 90% | 73% | 137 ms |
 | **ViT-40M/32 (used)** | 40 M | 96% | 73% | 48 ms (int8 TFLite: 9 to 27 ms) |
 | ViT-61M/32 | 61 M | 96% | 70% | 81 ms |
+
+## Gadgets, memes and selfies (prompts v2, 2026-12-19)
+
+Tested on 258 more labelled pictures: 56 phones, laptops, cameras and headphones and 14 watches
+(Caltech-101), 48 everyday objects that must not be called gadgets (chairs, lamps, cups, tools),
+100 memes (Hateful Memes set) and 40 selfies (public selfie sets). Only the Caltech-101 pictures
+are in `visual-eval.tsv` (now 736 photos); the meme and selfie sets don't allow sharing derived
+files, so their numbers below come from a one-off run.
+
+| Group | Share 0.5 | Share 0.7 | Used as |
+|---|---|---|---|
+| Gadgets | 53/56 found, 0 wrong | 51/56 found, 0 wrong | Technology → Gadgets, counts alone |
+| Memes | 72/100 found, 0 wrong | 64/100 found, 0 wrong | Memes & Entertainment, counts alone |
+| Selfies | 31/40 found, 6 wrong | 16/40 found, 1 wrong | Selfies, hint only |
+
+Selfies are mixed up with other photos of people (Flickr portraits), so the front camera or a
+"selfie" label is still needed. Pets were not added: there is no Pets Smart Category. With the new
+groups the old 618 photos still score the same (all 736 at 0.5: 95% right, 77% found; at 0.7: 99%
+right, 67% found). Photos are matched again once after the update; the model file is not
+downloaded again.
 
 ## Size and speed
 
