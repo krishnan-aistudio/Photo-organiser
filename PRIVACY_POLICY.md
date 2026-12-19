@@ -23,6 +23,9 @@ the in-app copy in `ui/screens/SettingsScreens.kt`.*
 - **Text languages you turn on are downloaded.** Settings → Read text in photos → Text languages
   downloads that language's reading file (Tesseract, from GitHub). Nothing is sent; the text is
   still read on the phone.
+- **Better photo sorting, if you turn it on, is downloaded.** Settings → Better photo sorting
+  downloads a picture model (about 41 MB, from GitHub). It looks at the scan's small copy of each
+  photo on the phone; nothing is sent.
 
 ## 2. Who is responsible
 
@@ -141,7 +144,7 @@ want.
 |---|---|
 | Photos and videos (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`; `READ_EXTERNAL_STORAGE` on Android 10–12) | To find, measure and organise your media |
 | Notifications, foreground service (data sync, media processing) | To show progress while a scan, text read or Drive backup runs in the background |
-| Internet | For ads and consent, for downloading text languages you turn on, and for Google Drive backup if you turn it on (section 6) |
+| Internet | For ads and consent, for downloading text languages and the Better photo sorting model you turn on, and for Google Drive backup if you turn it on (section 6) |
 
 ## 11. Security
 

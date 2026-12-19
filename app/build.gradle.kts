@@ -149,6 +149,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Indian languages: Tesseract, with language packs downloaded only when turned on in Settings.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    // "Better photo sorting": runs the optional picture model (downloaded only when turned on in Settings).
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
     // Camera / software / XMP tags for the Smart Categories provenance check
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     // Built-in video player

@@ -1,0 +1,138 @@
+/*
+  FILE OVERVIEW
+  "Better photo sorting": an optional on-device picture model (TinyCLIP ViT-40M/32, MIT licence)
+  that matches each photo against short descriptions ("a photo of food", "a photo of a temple").
+  This file is the pure-Kotlin part: the pinned model download, the prompt table that ships in the
+  app's assets, turning one picture's embedding into category scores, and how those scores are kept
+  next to the ML Kit labels in the database. The Android part (download, TFLite) is work/VisualSorter.kt.
+*/
+
+package com.promptphotos.app.domain
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.exp
+import kotlin.math.sqrt
+
+/** One downloadable model file, checked against its SHA-256 after download. */
+data class VisualModelFile(val url: String, val bytes: Long, val sha256: String)
+
+/**
+ * The prompt table: every description's text embedding, which group it belongs to, and the
+ * model's logit scale. Made once on a computer from the model's text half (see docs/VISUAL_SORT.md),
+ * so the phone only runs the picture half.
+ */
+class PromptTable(
+    /** Group names ("food", "nature", ... and "other"), in file order. */
+    val groups: List<String>,
+    /** Group index of each prompt. */
+    val owner: IntArray,
+    /** Prompt embeddings, [owner].size rows of [dim] floats, each row L2-normalised. */
+    val vectors: FloatArray,
+    /** Embedding size (512). */
+    val dim: Int,
+    /** CLIP logit scale (exp of the learned temperature). */
+    val scale: Float,
+) {
+    /** Reading the file format written by the export script. */
+    companion object {
+        /**
+         * Little-endian: "VSP1", int version, int dim, float scale, int groups, each group as
+         * short length + UTF-8 name, int prompts, int owner per prompt, then the float vectors.
+         * Null if the bytes aren't a prompt table.
+         */
+        fun parse(bytes: ByteArray): PromptTable? = try {
+            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val magic = ByteArray(4).also { b.get(it) }
+            if (String(magic, Charsets.US_ASCII) != "VSP1") null
+            else {
+                b.int // table version
+                val dim = b.int
+                val scale = b.float
+                val groups = List(b.int) { ByteArray(b.short.toInt()).also { n -> b.get(n) }.toString(Charsets.UTF_8) }
+                val n = b.int
+                val owner = IntArray(n) { b.int }
+                val vectors = FloatArray(n * dim) { b.float }
+                if (owner.any { it !in groups.indices }) null else PromptTable(groups, owner, vectors, dim, scale)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
+
+/** Scores, storage and the model download of "Better photo sorting". */
+object VisualSort {
+    /** Bump when the model or prompts change: every photo then gets a new picture match. */
+    const val VERSION = 1
+
+    /** The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, in this repository's releases. */
+    val MODEL = VisualModelFile(
+        url = "https://github.com/krishnan-aistudio/Photo-organiser/releases/download/model-tinyclip-v1/tinyclip_vit40m32_int8.tflite",
+        bytes = 41_014_464,
+        sha256 = "c85a8a1f40c9fba89a945f77342544f49433a053fb0474dd5bc59164494939bb",
+    )
+
+    /** Prompt table in the app's assets, made from the same model. */
+    const val PROMPTS_ASSET = "visual/prompts-v1.bin"
+
+    /** Side of the square picture the model reads. */
+    const val INPUT = 224
+
+    /** Groups whose total share is below this are not kept (keeps the stored text short). */
+    const val KEEP = 0.2f
+
+    /** Stored scores start with this, so they never mix with ML Kit labels. */
+    const val PREFIX = "@"
+
+    /** Stored on every photo the model has looked at, even when nothing matched. */
+    const val DONE = "${PREFIX}visual_v$VERSION"
+
+    /**
+     * Category shares for one picture: softmax over every prompt, summed per group, keeping the
+     * groups at or above [KEEP] (the "other" group included, so a photo of a street stays "other").
+     * [embedding] must be L2-normalised, as the model returns it.
+     */
+    fun scores(embedding: FloatArray, t: PromptTable): List<Pair<String, Float>> {
+        val n = t.owner.size
+        val logits = FloatArray(n)
+        var max = Float.NEGATIVE_INFINITY
+        for (i in 0 until n) {
+            var dot = 0f
+            val off = i * t.dim
+            for (d in 0 until t.dim) dot += embedding[d] * t.vectors[off + d]
+            logits[i] = dot * t.scale
+            if (logits[i] > max) max = logits[i]
+        }
+        val share = FloatArray(t.groups.size)
+        var sum = 0f
+        for (i in 0 until n) { val e = exp(logits[i] - max); share[t.owner[i]] += e; sum += e }
+        return t.groups.indices.map { t.groups[it] to share[it] / sum }.filter { it.second >= KEEP }.sortedByDescending { it.second }
+    }
+
+    /** Scales a vector to length 1 (the model already does; this is for tests and safety). */
+    fun normalise(v: FloatArray): FloatArray {
+        val len = sqrt(v.fold(0f) { a, x -> a + x * x })
+        return if (len == 0f) v else FloatArray(v.size) { v[it] / len }
+    }
+
+    /** What is stored for one picture: the done mark plus its scores, all with [PREFIX]. */
+    fun toStored(scores: List<Pair<String, Float>>): List<Pair<String, Float>> =
+        listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s }
+
+    /** Splits the stored labels column into ML Kit labels and picture-model scores (prefix kept). */
+    fun split(all: List<Pair<String, Float>>): Pair<List<Pair<String, Float>>, List<Pair<String, Float>>> =
+        all.partition { !it.first.startsWith(PREFIX) }
+
+    /** True if the picture model has looked at this photo with the current version. */
+    fun done(visual: List<Pair<String, Float>>): Boolean = visual.any { it.first == DONE }
+
+    /** Share of one group ("food"), 0 if not kept. */
+    fun share(visual: List<Pair<String, Float>>, group: String): Float =
+        visual.firstOrNull { it.first == "$PREFIX$group" }?.second ?: 0f
+
+    /** The best group other than "other", with its share, or null. */
+    fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
+        visual.filter { it.first != DONE && it.first.startsWith(PREFIX) }.maxByOrNull { it.second }
+            ?.let { it.first.removePrefix(PREFIX) to it.second }?.takeIf { it.first != "other" }
+}
