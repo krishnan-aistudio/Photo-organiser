@@ -13,20 +13,17 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
   (`tools/visual/make_model.py`) and is served from this repository's release `model-tinyclip-v1`.
   The app checks its size and SHA-256 (`domain/VisualSort.kt`) before using it.
 - The text half ran once on a computer: the prompt embeddings are in
-  `app/src/main/assets/visual/prompts-v2.bin` (164 KB). The prompts are in `tools/visual/prompts.py`.
+  `app/src/main/assets/visual/prompts-v2.bin` (243 KB). The prompts are in `tools/visual/prompts.py`.
 - **Why not MobileCLIP:** Apple's MobileCLIP weights are under the Apple ML Research licence, which
   allows research only and rules out commercial products. This app shows ads, so it can't ship them.
 
 ## How it is used (`SmartClassifier.visualRules`)
 
-- The model's best group (food, nature, sports, religious, events, travel, notes, bills, gadgets,
-  memes, selfies, or "other") and its share (softmax over all 80 prompts, summed per group).
+- The model's best group (20 groups, see below, or "other") and its share (softmax over all 121
+  prompts, summed per group).
 - Share 0.7 or more on a photo with little text: counts on its own (shown).
-- Memes always carry text, so a meme match of 0.7 or more counts on its own on any picture but a
-  screenshot.
 - Share 0.5 to 0.7, any match on a screenshot or text-heavy picture, and always for notes,
   receipts and selfies: a hint that needs a second sign (a label, words in the text, the front camera).
-- Never used for ID & Personal Documents, Medical or any other text-only category.
 - Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
   religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
   it doesn't decide (gadgets, memes, selfies, QR codes, boards, documents, maps).
@@ -59,25 +56,53 @@ Model sizes compared (same photos, threshold 0.6):
 | **ViT-40M/32 (used)** | 40 M | 96% | 73% | 48 ms (int8 TFLite: 9 to 27 ms) |
 | ViT-61M/32 | 61 M | 96% | 70% | 81 ms |
 
-## Gadgets, memes and selfies (prompts v2, 2026-12-19)
+## More categories (prompts v2, 2026-12-19)
 
-Tested on 258 more labelled pictures: 56 phones, laptops, cameras and headphones and 14 watches
-(Caltech-101), 48 everyday objects that must not be called gadgets (chairs, lamps, cups, tools),
-100 memes (Hateful Memes set) and 40 selfies (public selfie sets). Only the Caltech-101 pictures
-are in `visual-eval.tsv` (now 736 photos); the meme and selfie sets don't allow sharing derived
-files, so their numbers below come from a one-off run.
+Version 2 of the prompts adds 12 groups, so the model covers 20 categories. They were tested on 900 more
+labelled pictures:
+- 56 phones, laptops, cameras and headphones, 14 watches and 48 everyday objects (Caltech-101).
+- 100 memes (Hateful Memes) and 40 selfies (public selfie sets).
+- 192 scanned documents (RVL-CDIP: letters, forms, reports, news articles, ads, invoices).
+- 40 charts (ChartQA) and 57 phone photos of QR codes.
+- 100 greeting and wishes cards and 25 fireworks photos.
+- 50 phone wallpapers and 40 product photos.
+- 48 Aadhaar-style cards (synthetic), 30 chest x-rays and 30 handwritten prescriptions (synthetic).
 
-| Group | Share 0.5 | Share 0.7 | Used as |
+Locked categories are included as well (user rule 2026-12-19: the model runs on the phone). Their lock works as before.
+
+| Group | Share 0.5: found, wrong | Share 0.7: found, wrong | Used as |
 |---|---|---|---|
-| Gadgets | 53/56 found, 0 wrong | 51/56 found, 0 wrong | Technology → Gadgets, counts alone |
-| Memes | 72/100 found, 0 wrong | 64/100 found, 0 wrong | Memes & Entertainment, counts alone |
-| Selfies | 31/40 found, 6 wrong | 16/40 found, 1 wrong | Selfies, hint only |
+| Gadgets | 52/56, 0 | 48/56, 0 | Technology > Gadgets, counts alone |
+| Memes | 67/100, 0 | 50/100, 0 | Memes & Entertainment, counts alone |
+| QR codes | 40/57, 0 | 36/57, 0 | QR codes > Barcodes, counts alone |
+| Documents | 65/120, 0 | 17/120, 0 | Documents, counts alone |
+| Festivals | 24/32, 0 | 16/32, 0 | Festivals & Celebrations, counts alone |
+| Wishes cards | 88/93, 1 | 35/93, 1 | Memes & Forwards > Good morning & wishes, counts alone |
+| Wallpapers | 33/50, 0 | 30/50, 0 | Wallpapers, counts alone (little text only) |
+| Medical | 30/60, 5 | 30/60, 0 | Medical, counts alone (x-rays 30/30; prescriptions are found by their words) |
+| ID cards | 48/48, 0 | 48/48, 0 | ID & Personal Documents, hint only |
+| Charts | 35/40, 1 | 23/40, 1 | Educational > Infographics, hint only |
+| News pages | 9/12, 0 | 5/12, 0 | News, hint only |
+| Selfies | 31/40, 6 | 15/40, 1 | Selfies, hint only |
 
-Selfies are mixed up with other photos of people (Flickr portraits), so the front camera or a
-"selfie" label is still needed. Pets were not added: there is no Pets Smart Category. With the new
-groups the old 618 photos still score the same (all 736 at 0.5: 95% right, 77% found; at 0.7: 99%
-right, 67% found). Photos are matched again once after the update; the model file is not
-downloaded again.
+- **Groups that carry text** (memes, documents, cards, QR codes, ID cards, medical, charts, news) count on pictures
+  full of text, but never on screenshots.
+- **ID cards stay a hint** because bank and membership cards look the same. The Aadhaar test cards are about ten
+  cards in several edits, so the 48/48 overstates it. Synthetic passports pasted on documents were mostly read as
+  documents and were left out.
+- **Not added:**
+  - Ads: 1 of 12 found.
+  - Tickets, Warranty and Politics: no labelled pictures to test on.
+  - Social Media: told apart by app and folder, not by looks.
+  - AI Generated: by rule, from provenance only, never from looks.
+  - Pets: there is no Pets Smart Category.
+- **The trade-off:** more groups split the share, so a few older ones are found less often at 0.7. Nature went from
+  43 to 40 of 75 and memes from 64 to 50, with no more wrong answers.
+- **Overall:** 98.9% right at 0.7 and 96.3% at 0.5 across all labelled pictures.
+- **What is in the test set:** `visual-eval.tsv` has 866 pictures, adding the Caltech-101 (CC BY 4.0), greeting
+  card (Apache 2.0) and chest x-ray (CC BY 4.0) embeddings. The other sets don't allow sharing derived files, so
+  their numbers come from a one-off run.
+- **Updating:** photos are matched again once after the update. The model file is not downloaded again.
 
 ## Size and speed
 

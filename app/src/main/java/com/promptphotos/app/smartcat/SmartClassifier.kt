@@ -931,16 +931,16 @@ object SmartClassifier {
     /**
      * "Better photo sorting": what the optional picture model saw (VisualSort). A strong match on a
      * photo with little text counts on its own; a weaker one, or any match on a screenshot or a
-     * picture full of text, is a hint that needs a second sign. Never used for locked categories.
+     * picture full of text, is a hint that needs a second sign. Pictures that always carry text
+     * (memes, documents, greeting cards, ID cards) only need not to be a screenshot.
      */
     private fun visualRules(ev: Evidence, visual: List<Pair<String, Float>>, photoLike: Boolean, isShot: Boolean) {
         val (group, share) = VisualSort.best(visual) ?: return
         val key = VISUAL_KEYS[group] ?: return
         if (share < VISUAL_HINT) return
-        // Memes always carry text, so they count on their own on any picture but a screenshot.
-        val looks = if (group == "memes") !isShot else photoLike
+        val looks = if (group in VISUAL_WITH_TEXT) !isShot else photoLike
         val strong = looks && share >= VISUAL_STRONG && group !in VISUAL_HINT_ONLY
-        ev.add(key, if (strong) VISUAL_W else W, reason = "looks like: $group")
+        ev.add(key, if (strong) VISUAL_W else W, reason = "looks like: ${group.replace('_', ' ')}")
         if (strong && key == FOOD) ev.add("$FOOD.photos", VISUAL_W)
     }
 
@@ -948,17 +948,23 @@ object SmartClassifier {
     private val VISUAL_KEYS = mapOf(
         "food" to FOOD, "nature" to NATURE, "sports" to SPORTS, "religious" to RELIGIOUS, "events" to EVENTS,
         "travel" to TRAVEL, "notes" to NOTES, "bills" to "$DOCUMENTS.receipts",
-        "tech" to "$TECH.gadgets", "memes" to MEMES, "selfies" to SELFIES,
+        "tech" to "$TECH.gadgets", "memes" to MEMES, "selfies" to SELFIES, "qr_codes" to "$QR.barcodes",
+        "documents" to DOCUMENTS, "charts" to "$EDUCATION.infographics", "festivals" to FESTIVALS,
+        "wishes" to "$FORWARDS.wishes", "wallpapers" to "$WALLPAPERS.mobile", "news" to NEWS,
+        "id_cards" to PERSONAL, "medical" to MEDICAL,
     )
+    /** Groups whose pictures carry text by nature: a strong match counts on any picture but a screenshot. */
+    private val VISUAL_WITH_TEXT = setOf("memes", "documents", "charts", "festivals", "wishes", "news", "id_cards", "medical", "qr_codes")
     /** Top-level categories the picture model decides once it has looked at a photo (no ML Kit label rules for them). */
     private val VISUAL_COVERED = setOf(FOOD, NATURE, SPORTS, RELIGIOUS, EVENTS, TRAVEL)
     /** The label rules still used after the picture model has looked (gadgets, QR codes, boards, documents, maps...). */
     private val LABELS_UNCOVERED by lazy { LABELS.filterKeys { it.substringBefore('.') !in VISUAL_COVERED || it == "$TRAVEL.maps" } }
     /**
-     * Groups that are only ever a hint: paper and boards are better told apart by their text, and
-     * selfies by the front camera (the model mixes them up with other photos of people).
+     * Groups that are only ever a hint: paper and boards are better told apart by their text, selfies
+     * by the front camera (the model mixes them up with other photos of people), charts and news by
+     * their topic, and ID cards by their words (a bank or membership card looks the same).
      */
-    private val VISUAL_HINT_ONLY = setOf("notes", "bills", "selfies")
+    private val VISUAL_HINT_ONLY = setOf("notes", "bills", "selfies", "charts", "news", "id_cards")
     /** Picture-model share for a hint (94% right on the test photos, docs/VISUAL_SORT.md). */
     private const val VISUAL_HINT = 0.5f
     /** Share that counts on its own (99% right on the test photos). */
