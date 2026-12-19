@@ -86,6 +86,10 @@ object IdLock {
         uri in vm.privateUris ||
             (SmartCatalog.PERSONAL in vm.lockedCategories && IdText.isSensitive(vm.photoByUri(uri)?.info?.text.orEmpty()))
 
+    /** [list] without the private photos while they are locked, so a swipe never lands on one ([current] stays). */
+    fun swipeable(vm: AppViewModel, list: List<String>, current: String): List<String> =
+        if (vm.idUnlocked) list else list.filter { it == current || !isPrivatePhoto(vm, it) }
+
     /** True if [r] shows locked content, or is the page that changes the lock. */
     fun isPrivateRoute(vm: AppViewModel, r: Route): Boolean = when (r) {
         is Route.SmartCategoryDetail -> isPrivateKey(r.key, vm.lockedCategories)

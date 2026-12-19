@@ -26,6 +26,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +52,7 @@ import org.junit.Before
 import org.junit.Rule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,6 +199,15 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenPhoto").assertExists()
             Thread.sleep(500)
             deviceShot("06c_clean_view")
+            // With more than one photo in the list, a swipe right-to-left shows the next one.
+            if (rule.onAllNodesWithTag("fullscreenPosition").fetchSemanticsNodes().isNotEmpty()) {
+                val before = rule.onNodeWithTag("fullscreenPosition").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+                rule.onNodeWithTag("fullscreenPager").performTouchInput { swipeLeft() }
+                rule.waitForIdle()
+                val after = rule.onNodeWithTag("fullscreenPosition").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+                assertNotEquals(before, after)
+                deviceShot("06e_clean_view_swiped")
+            }
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             back()
