@@ -95,7 +95,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // LiteRT 2.x (picture model) ships Kotlin metadata from a newer compiler; only its Java API is used.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
     // Compose and the generated BuildConfig class.
     buildFeatures {
         compose = true
