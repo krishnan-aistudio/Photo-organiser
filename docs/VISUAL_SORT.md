@@ -56,6 +56,19 @@ Model sizes compared (same photos, threshold 0.6):
 | **ViT-40M/32 (used)** | 40 M | 96% | 73% | 48 ms (int8 TFLite: 9 to 27 ms) |
 | ViT-61M/32 | 61 M | 96% | 70% | 81 ms |
 
+## Less text reading
+
+Text is read during scans for the categories that depend on it (bills, ID cards, tickets, documents),
+not for every picture (user rule 2026-12-19). Once the model has looked, a picture in a WhatsApp,
+Telegram or Download folder that is plainly a photo is not read. Plainly a photo means food, scenery,
+sports, a temple, an event, a place, a selfie, a gadget or a wallpaper, at share 0.7 or more
+(`IndexPolicy.plainPhoto`). These are still read, whatever the model says:
+- screenshots;
+- pictures ML Kit labels as paper, a receipt, a poster or a newspaper;
+- pictures with a document word in their folder or name (bill, invoice, ticket, Aadhaar, scan).
+
+A paper bill on a dinner table is still read through its "Receipt" label. Reading text on request is unchanged.
+
 ## More categories (prompts v2, 2026-12-19)
 
 Version 2 of the prompts adds 12 groups, so the model covers 20 categories. They were tested on 900 more

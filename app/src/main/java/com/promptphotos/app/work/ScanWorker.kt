@@ -181,7 +181,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                         // Pictures in WhatsApp/Download folders get the quick text check on this same thumbnail.
                                         val full = old == null || lib.needsFullIndex(m)
                                         val info = if (!full) analyzer.addFingerprints(m, old!!)
-                                        else analyzer.analyse(m, readTextIf = { labels -> readText && IndexPolicy.quickCheckFirst(m, labels) })
+                                        else analyzer.analyse(m, readTextIf = { labels, vis -> readText && IndexPolicy.quickCheckFirst(m, labels) && !IndexPolicy.plainPhoto(vis) })
                                         if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
                                     }
                                     // Photos analysed before the picture model was on: only the model, on the same thumbnail size.

@@ -158,6 +158,7 @@ class Library private constructor(ctx: Context) {
     /** True if the scan should read this item's text (see IndexPolicy.needsScanText). */
     fun needsScanText(m: MediaItem, readAgainBefore: Long = 0L): Boolean = IndexPolicy.needsScanText(
         state(rows[m.uri]), m, infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first }, readAgainBefore,
+        infos[m.uri]?.visual.orEmpty(),
     )
 
     /** True if the scan should check the thumbnail for text before the large read (see IndexPolicy.quickCheckFirst). */
