@@ -14,6 +14,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Point
+import android.os.Bundle
 import android.net.Uri
 import android.util.Size
 import com.google.mlkit.vision.common.InputImage
@@ -26,6 +29,7 @@ import com.promptphotos.app.domain.ImageQuality
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.brightness
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
@@ -96,7 +100,8 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
     fun visualOnly(item: MediaItem): List<Pair<String, Float>>? {
         if (item.isVideo) return null
         val m = matcher ?: return null
-        val bmp = loadThumbnail(item) ?: return null
+        // Decoded straight to the model's size: a much smaller picture to decode and scale.
+        val bmp = loadThumbnail(item, shortSide = VisualSort.INPUT) ?: return null
         return try { m.match(bmp) } finally { bmp.recycle() }
     }
 
@@ -177,17 +182,66 @@ class Analyzer(ctx: Context, useVisual: Boolean = false) {
         if (matcherLazy.isInitialized()) matcher?.close()
     }
 
-    /** Asks Android for a 720 px thumbnail (fast, cached by the system). */
-    private fun loadThumbnail(item: MediaItem): Bitmap? = try {
-        /** loadThumbnail may return a hardware bitmap; copy it so pixels can be read. */
-        val raw = app.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(720, 720), null)
-        if (raw.config == Bitmap.Config.HARDWARE) raw.copy(Bitmap.Config.ARGB_8888, false).also { raw.recycle() } else raw
-    } catch (_: Throwable) {
-        null // deleted, corrupt, or access revoked: skipped and counted as an error
+    /**
+     * Android's cached thumbnail of the photo (fast; about 720 px, never the full photo), decoded straight
+     * into normal memory. Android's own loadThumbnail decodes into graphics memory, and copying that back
+     * so the pixels can be read cost time on every photo. With [shortSide] the picture is also scaled down
+     * while decoding, so its shorter side is that many pixels (the picture model only needs 224).
+     */
+    private fun loadThumbnail(item: MediaItem, shortSide: Int = 0): Bitmap? {
+        val uri = Uri.parse(item.uri)
+        return try {
+            decodeThumbnail(uri, shortSide)
+        } catch (_: Throwable) {
+            null
+        } ?: try {
+            // Fallback: Android's own call, as before (also returns null for deleted or unreadable files).
+            val raw = app.contentResolver.loadThumbnail(uri, Size(THUMB, THUMB), null)
+            if (raw.config == Bitmap.Config.HARDWARE) raw.copy(Bitmap.Config.ARGB_8888, false).also { raw.recycle() } else raw
+        } catch (_: Throwable) {
+            null // deleted, corrupt, or access revoked: skipped and counted as an error
+        }
+    }
+
+    /** What ContentResolver.loadThumbnail does, with a software bitmap and optional scaling while decoding. */
+    private fun decodeThumbnail(uri: Uri, shortSide: Int): Bitmap? {
+        val opts = Bundle().apply { putParcelable(ContentResolver.EXTRA_SIZE, Point(THUMB, THUMB)) }
+        /** Thumbnails are stored unrotated; Android says how to turn them. */
+        var orientation = 0
+        val src = ImageDecoder.createSource {
+            val afd = app.contentResolver.openTypedAssetFile(uri, "image/*", opts, null)
+                ?: throw java.io.FileNotFoundException(uri.toString())
+            orientation = afd.extras?.getInt(EXTRA_ORIENTATION, 0) ?: 0
+            afd
+        }
+        val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val w = info.size.width
+            val h = info.size.height
+            if (shortSide > 0 && minOf(w, h) > shortSide) {
+                val scale = shortSide.toFloat() / minOf(w, h)
+                decoder.setTargetSize(maxOf(shortSide, Math.round(w * scale)), maxOf(shortSide, Math.round(h * scale)))
+            } else {
+                // Same guard as Android's: if a much larger picture comes back, sample it down.
+                val sample = maxOf(w / THUMB, h / THUMB)
+                if (sample > 1) decoder.setTargetSampleSize(sample)
+            }
+        }
+        val upright = if (orientation % 360 == 0) bmp else {
+            val m = Matrix().apply { setRotate(orientation.toFloat()) }
+            Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
+        }
+        // ML Kit and the pixel reads expect 8-bit colour (wide-colour files can decode to 16-bit).
+        return if (upright.config == Bitmap.Config.ARGB_8888) upright
+        else upright.copy(Bitmap.Config.ARGB_8888, false).also { upright.recycle() }
     }
 
     /** Shared constants and pure helpers. */
     companion object {
+        /** Thumbnail size asked from Android. */
+        const val THUMB = 720
+        /** Extra Android puts on a thumbnail: degrees to turn it upright (ContentResolver.EXTRA_ORIENTATION, hidden). */
+        private const val EXTRA_ORIENTATION = "android.content.extra.ORIENTATION"
         /** Long edge in px for the larger text read. */
         const val LARGE_EDGE = 1600
         /** Text kept per item; enough for a long receipt, small enough to keep in memory. */

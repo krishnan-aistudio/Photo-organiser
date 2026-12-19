@@ -9,6 +9,8 @@ WHAT IT DOES
   Latin script), 64-bit dHash fingerprint, sharpness (Laplacian variance) and brightness/clipping.
 - addFingerprints(): only the new measurements for items scanned by an older version.
 - deepText(): a second text read from a ~1600 px copy, so small print on receipts is legible.
+- loadThumbnail(): Android's cached thumbnail decoded straight into normal memory (no graphics-memory
+  copy), turned upright; visualOnly() asks for it already scaled to the picture model's 224 px.
 - sha256(): streams a file through SHA-256 in 64 KB chunks for exact-copy detection.
 - cleanText(), grey(), dHash(): helpers.
 

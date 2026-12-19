@@ -175,7 +175,10 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                     val m = todo[i]
                                     /** True once this run has fully analysed the picture (its thumbnail text is current). */
                                     var fresh = false
+                                    /** True once this photo is in the scan history's count. */
+                                    var counted = false
                                     if (lib.needsIndex(m)) {
+                                        counted = true
                                         /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
                                         val old = lib[m.uri]
                                         // Pictures in WhatsApp/Download folders get the quick text check on this same thumbnail.
@@ -184,8 +187,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                         else analyzer.analyse(m, readTextIf = { labels, vis -> readText && IndexPolicy.quickCheckFirst(m, labels) && !IndexPolicy.plainPhoto(vis) })
                                         if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
                                     }
-                                    // Photos analysed before the picture model was on: only the model, on the same thumbnail size.
-                                    if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it) }
+                                    // Photos analysed before the picture model was on: only the model, on a thumbnail decoded at its size.
+                                    if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it); if (!counted) analysedCount.incrementAndGet() }
                                     if (readText && lib.needsScanText(m, readAgainBefore)) {
                                         /** Text from the quick check, if this picture is only here for its folder. */
                                         val quick = if (!lib.quickCheckFirst(m)) null
