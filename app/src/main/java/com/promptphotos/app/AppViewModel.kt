@@ -720,6 +720,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ScanScheduler.setAuto(getApplication(), v)
     }
 
+    /** How long the last scan's analysis and Smart Categories sort took (empty before the first timed scan). */
+    val lastScanTiming: String get() = prefs.lastScanTiming
+    val lastSortTiming: String get() = prefs.lastSortTiming
+
     /** Read text during scans on/off. */
     var scanReadsText by mutableStateOf(prefs.scanReadsText)
         private set

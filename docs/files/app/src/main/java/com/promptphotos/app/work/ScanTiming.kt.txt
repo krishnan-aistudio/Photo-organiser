@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/work/ScanTiming.kt
+================================================================
+
+PURPOSE
+Measures where the photo analysis spends its time, so a slow scan can be fixed step by step.
+
+WHAT IT DOES
+- time(step) { ... }: adds the time of one step (loading the picture, ML Kit labels, picture model,
+  text, Indian-language packs) to a running total; safe from several scan workers at once.
+- summary(): one line such as "15000 photos in 45 min · 4 at a time · each: loading 20 ms, labels 80 ms",
+  saved in Prefs.lastScanTiming and shown on the scan card.
+- duration(): "45 min" style text, also used for the Smart Categories sort time (Prefs.lastSortTiming).
+
+USED BY
+ScanWorker (one per scan, passed to each Analyzer), SmartCategoryWorker (duration).

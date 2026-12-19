@@ -80,6 +80,16 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("scanReadsText", true)
         set(v) = p.edit().putBoolean("scanReadsText", v).apply()
 
+    /** How long the last scan's photo analysis took, per step (ScanTiming.summary); shown on the scan card. */
+    var lastScanTiming: String
+        get() = p.getString("lastScanTiming", "") ?: ""
+        set(v) = p.edit().putString("lastScanTiming", v).apply()
+
+    /** How long the last Smart Categories sort took; shown on the scan card. */
+    var lastSortTiming: String
+        get() = p.getString("lastSortTiming", "") ?: ""
+        set(v) = p.edit().putString("lastSortTiming", v).apply()
+
     /** "Better photo sorting" (the optional picture model) is on. The model file itself is in VisualSorter. */
     var visualSort: Boolean
         get() = p.getBoolean("visualSort", false)
