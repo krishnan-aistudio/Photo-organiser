@@ -920,7 +920,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** "Better photo sorting" is on and its model is on the phone. */
     var visualSort by mutableStateOf(prefs.visualSort && VisualSorter.installed(app))
         private set
-    /** Settings → Old label sorting: ML Kit label rules in Smart Categories. */
+    /** Settings → Natural sorting: ML Kit label rules in Smart Categories. */
     var labelSorting by mutableStateOf(prefs.labelSorting)
         private set
 

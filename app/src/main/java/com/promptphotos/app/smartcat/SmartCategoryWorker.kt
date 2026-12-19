@@ -73,7 +73,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
-            /** Settings → Old label sorting; turning it off or on re-sorts every image (no image is read again). */
+            /** Settings → Natural sorting; turning it off or on re-sorts every image (no image is read again). */
             val useLabels = prefs.labelSorting
             val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.

@@ -207,7 +207,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
                 checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
             // ML Kit label rules (the older way of sorting by what is in the picture).
-            SettingRow(Icons.AutoMirrored.Outlined.Label, "Old label sorting", "set_labelSorting", "ml kit labels smart categories sorting",
+            SettingRow(Icons.AutoMirrored.Outlined.Label, "Natural sorting", "set_labelSorting", "ml kit labels smart categories sorting",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
