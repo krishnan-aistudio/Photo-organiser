@@ -93,7 +93,7 @@ import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.theme.Brand
 
 /**
- * One photo or video tile. Shows a tick circle while [selecting]; a selected tile gets a blue frame
+ * One photo or video tile. Shows a tick circle while [selecting]; a selected tile gets an accent-coloured frame
  * and a filled tick. Videos show their length; [showSize] adds the file size.
  */
 @Composable
@@ -110,11 +110,11 @@ fun MediaTile(
     corner: Dp = 8.dp,
 ) {
     val ctx = LocalContext.current
-    val blue = MaterialTheme.colorScheme.primary
+    val accent = MaterialTheme.colorScheme.primary
     Box(
         modifier.clip(RoundedCornerShape(corner))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .border(if (selected) 3.dp else 0.dp, if (selected) blue else Color.Transparent, RoundedCornerShape(corner))
+            .border(if (selected) 3.dp else 0.dp, if (selected) accent else Color.Transparent, RoundedCornerShape(corner))
             .combinedClickable(
                 onClick = onClick, onLongClick = onLongClick,
                 onClickLabel = if (selecting) (if (selected) "Deselect" else "Select") else "Open",
@@ -132,7 +132,7 @@ fun MediaTile(
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        if (selected) Box(Modifier.fillMaxSize().background(blue.copy(alpha = 0.18f)))
+        if (selected) Box(Modifier.fillMaxSize().background(accent.copy(alpha = 0.18f)))
         if (p.media.isVideo) VideoBadge(durationMs)
         if (showSize) {
             Text(
@@ -145,9 +145,9 @@ fun MediaTile(
             Icon(
                 if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
                 contentDescription = null,
-                tint = if (selected) blue else Color.White,
+                tint = if (selected) accent else Color.White,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp)
-                    .background(if (selected) Color.White else Color(0x33000000), CircleShape),
+                    .background(if (selected) MaterialTheme.colorScheme.onPrimary else Color(0x33000000), CircleShape),
             )
         }
     }

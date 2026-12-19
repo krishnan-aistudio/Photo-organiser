@@ -142,10 +142,12 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         /** Notification id. */
         private const val NOTIFICATION_ID = 1002
 
-        /** Changes when the scan's labels or text for an image change. */
+        /** Changes when the scan's labels, text or picture-model scores for an image change. */
         fun inputStamp(lib: Library, m: MediaItem): String {
             val info = lib[m.uri]
-            return "${info?.indexedAt ?: 0}|${info?.text?.hashCode() ?: 0}|${if (lib.isCategorised(m.uri)) 1 else 0}"
+            // Picture-model scores only add to the stamp when there are some, so photos without them keep their stamp.
+            val visual = info?.visual?.takeIf { it.isNotEmpty() }?.let { "|${it.hashCode()}" }.orEmpty()
+            return "${info?.indexedAt ?: 0}|${info?.text?.hashCode() ?: 0}|${if (lib.isCategorised(m.uri)) 1 else 0}$visual"
         }
 
         /** True if the image has been analysed by the scan and its Smart Categories are missing or out of date. */

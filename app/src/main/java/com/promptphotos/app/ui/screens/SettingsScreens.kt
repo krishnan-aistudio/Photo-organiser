@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -92,6 +93,7 @@ import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
@@ -199,6 +201,10 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+            // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
+            SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
+                vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
+                checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
         if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(
@@ -430,7 +436,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
         "Text is read on the phone in screenshots and pictures likely to carry it (you can turn this off), and in any other photo when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
         "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on. " +
-        "Text languages you turn on are downloaded from GitHub; nothing is sent.",
+        "Text languages and Better photo sorting, if you turn them on, are downloaded from GitHub; nothing is sent.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
         "Android's small thumbnails, a larger copy (about 1600 px) to read text, and file bytes for duplicate checks (never kept). " +
         "For the Docs tab: PDF, Word, Excel, PowerPoint and text files in the folders and files you pick. " +

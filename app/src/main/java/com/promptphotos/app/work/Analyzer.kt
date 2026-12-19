@@ -4,7 +4,8 @@
   ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
   recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
   and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
-  turned on (IndicOcr). Also streaming SHA-256 for copy detection.
+  turned on (IndicOcr). With "Better photo sorting" on, the same thumbnail also goes through the
+  optional picture model (VisualSorter). Also streaming SHA-256 for copy detection.
 */
 
 package com.promptphotos.app.work
@@ -34,7 +35,7 @@ import java.security.MessageDigest
  * (never the full-size file): ML Kit labels and text (offline, free), a look-alike
  * fingerprint and a sharpness estimate. Photos never leave the phone.
  */
-class Analyzer(ctx: Context) {
+class Analyzer(ctx: Context, useVisual: Boolean = false) {
     /** Application context for the content resolver. */
     private val app = ctx.applicationContext
     /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
@@ -46,6 +47,9 @@ class Analyzer(ctx: Context) {
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
+    /** The picture model, if "Better photo sorting" is on and its model is on the phone. Opened on first use. */
+    private val matcherLazy: Lazy<VisualSorter.Matcher?> = lazy { if (useVisual) VisualSorter.matcher(app) else null }
+    private val matcher: VisualSorter.Matcher? by matcherLazy
 
     /**
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
@@ -66,18 +70,30 @@ class Analyzer(ctx: Context) {
             } catch (_: Exception) { "" }
             if (item.isVideo) IndexInfo(labels, text, System.currentTimeMillis())
             else {
+                val visual = matcher?.match(bmp).orEmpty()
                 val grey = grey(bmp)
                 val (bright, clipped) = ImageQuality.brightness(grey.first)
                 IndexInfo(
                     labels, text, System.currentTimeMillis(),
                     dhash = dHash(bmp),
                     sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third),
-                    brightness = bright, clipped = clipped,
+                    brightness = bright, clipped = clipped, visual = visual,
                 )
             }
         } finally {
             bmp.recycle()
         }
+    }
+
+    /**
+     * Only the picture model, for photos analysed before "Better photo sorting" was turned on.
+     * Null if the file can't be read or the model isn't available.
+     */
+    fun visualOnly(item: MediaItem): List<Pair<String, Float>>? {
+        if (item.isVideo) return null
+        val m = matcher ?: return null
+        val bmp = loadThumbnail(item) ?: return null
+        return try { m.match(bmp) } finally { bmp.recycle() }
     }
 
     /** For items scanned by an older version: add only the fingerprints, keep labels and text. */
@@ -154,6 +170,7 @@ class Analyzer(ctx: Context) {
         labeler.close()
         textRecognizer.close()
         if (indicLazy.isInitialized()) indic?.close()
+        if (matcherLazy.isInitialized()) matcher?.close()
     }
 
     /** Asks Android for a 720 px thumbnail (fast, cached by the system). */

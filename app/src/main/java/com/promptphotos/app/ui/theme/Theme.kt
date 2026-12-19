@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-/** Gallery Organiser design system: electric blue, cyan, light grey background, white cards, navy text. */
+/** Gallery Organiser design system: blue brand mark, teal accent, light grey background, white cards, navy text. */
 object Brand {
-    /** Primary brand blue. */
+    /** Brand blue (logo, splash and charts). */
     val Blue = Color(0xFF1677F2)
     /** Darker blue for gradients and contrast. */
     val BlueDeep = Color(0xFF0B3FB0)
@@ -57,6 +57,10 @@ object Brand {
     val Amber = Color(0xFFF5A524)
     /** Accent purple. */
     val Purple = Color(0xFF8B5CF6)
+    /** Accent for buttons, links and selected items in the light theme: deep teal, readable on white. */
+    val Teal = Color(0xFF0F766E)
+    /** Accent in the dark theme: bright teal, readable on navy. */
+    val TealBright = Color(0xFF2DD4BF)
 
     // Chart colours (photos, videos, screenshots, other, free)
     val ChartPhotos = Blue
@@ -77,10 +81,10 @@ object Brand {
 
 /** Light colour scheme (the default design). */
 private val Light = lightColorScheme(
-    primary = Brand.Blue,
+    primary = Brand.Teal,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE3EEFF),
-    onPrimaryContainer = Brand.BlueDeep,
+    primaryContainer = Color(0xFFD5F5EE),
+    onPrimaryContainer = Color(0xFF064E46),
     secondary = Brand.Cyan,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFFDDF6FC),
@@ -102,10 +106,10 @@ private val Light = lightColorScheme(
 
 /** Dark colour scheme. */
 private val Dark = darkColorScheme(
-    primary = Color(0xFF5AA2FF),
-    onPrimary = Color(0xFF00214F),
-    primaryContainer = Color(0xFF14336B),
-    onPrimaryContainer = Color(0xFFD7E5FF),
+    primary = Brand.TealBright,
+    onPrimary = Color(0xFF003731),
+    primaryContainer = Color(0xFF0E4F48),
+    onPrimaryContainer = Color(0xFFC9F7EE),
     secondary = Brand.Cyan,
     onSecondary = Color(0xFF00363F),
     background = Color(0xFF0B1224),
@@ -131,7 +135,7 @@ object ThemeMode {
     const val LIGHT = 1
     /** Dark. */
     const val DARK = 2
-    /** Frosted glass (the default): see-through grey panels over a soft blurred backdrop, blue accents. */
+    /** Frosted glass (the default): see-through grey panels over a soft blurred backdrop, mint accents. */
     const val GLASS = 3
 }
 
@@ -144,8 +148,8 @@ object Glass {
     val Fill = Color(0x2EFFFFFF)
     /** Fill for bars and buttons that float over photos: darker and less see-through, so they stay readable. */
     val FloatingFill = Color(0xEB4E4F55)
-    /** Bright blue for the active state (like a switched-on tile). */
-    val Blue = Color(0xFF1E8CFF)
+    /** Pale mint for text, icons and the active state: light enough to read on the grey glass (blue was not). */
+    val Accent = Color(0xFF7DF0C8)
     /** Edge of a panel: brighter at the top, like light catching the glass. */
     val edge = Brush.verticalGradient(listOf(Color(0x66FFFFFF), Color(0x14FFFFFF)))
     /** Thin edge colour for round buttons and bars. */
@@ -154,9 +158,9 @@ object Glass {
 
 /** Frosted glass colour scheme: white text over see-through panels. The backdrop is drawn by [AppTheme]. */
 private val GlassScheme = darkColorScheme(
-    primary = Glass.Blue,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2A6FD6),
+    primary = Glass.Accent,
+    onPrimary = Color(0xFF06302A),
+    primaryContainer = Color(0xFF1F7A6C),
     onPrimaryContainer = Color.White,
     secondary = Color(0xFF7FD4FF),
     onSecondary = Color(0xFF00334A),
@@ -178,7 +182,7 @@ private val GlassScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF606167),
     inverseSurface = Color(0xFFF2F2F5),
     inverseOnSurface = Color(0xFF2A2B30),
-    inversePrimary = Color(0xFF0B5FD0),
+    inversePrimary = Brand.Teal,
     outline = Color(0x59FFFFFF),
     outlineVariant = Color(0x33FFFFFF),
     error = Color(0xFFFF6B6F),

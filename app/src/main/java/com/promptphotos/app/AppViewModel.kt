@@ -70,6 +70,7 @@ import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.IndicOcr
+import com.promptphotos.app.work.VisualSorter
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import com.promptphotos.app.work.TextReadWorker
@@ -911,6 +912,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (scanReadsText) ScanScheduler.runNow(app)
                 showFeedback("${lang.title} added")
             } else showFeedback("Couldn't download ${lang.title}. Check your connection.")
+        }
+    }
+
+    // ---------- better photo sorting (optional picture model) ----------
+
+    /** "Better photo sorting" is on and its model is on the phone. */
+    var visualSort by mutableStateOf(prefs.visualSort && VisualSorter.installed(app))
+        private set
+    /** Model download progress from 0 to 1, or null when not downloading. */
+    var visualProgress by mutableStateOf<Float?>(null)
+        private set
+
+    /**
+     * Turns "Better photo sorting" on (downloads the picture model, then the next scan, started here,
+     * looks at every photo once) or off (deletes the model; categories it found stay until the next re-sort).
+     */
+    fun updateVisualSort(on: Boolean) {
+        val app = getApplication<Application>()
+        if (!on) {
+            prefs.visualSort = false
+            VisualSorter.remove(app)
+            visualSort = false
+            return
+        }
+        if (visualProgress != null) return
+        if (VisualSorter.installed(app)) { prefs.visualSort = true; visualSort = true; ScanScheduler.runNow(app); return }
+        visualProgress = 0f
+        viewModelScope.launch {
+            /** Last whole percent shown, so the screen isn't redrawn for every block read. */
+            var shown = -1
+            val ok = withContext(Dispatchers.IO) {
+                VisualSorter.download(app) { f ->
+                    val pct = (f * 100).toInt()
+                    if (pct != shown) { shown = pct; viewModelScope.launch { if (visualProgress != null) visualProgress = f } }
+                }
+            }
+            visualProgress = null
+            prefs.visualSort = ok
+            visualSort = ok
+            if (ok) {
+                ScanScheduler.runNow(app)
+                showFeedback("Better photo sorting is on")
+            } else showFeedback("Couldn't download. Check your connection.")
         }
     }
 

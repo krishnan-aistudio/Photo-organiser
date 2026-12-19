@@ -137,7 +137,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val readText = prefs.scanReadsText
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
-            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) }
+            /** "Better photo sorting": the picture model looks at every photo once (new ones during their analysis). */
+            val visual = prefs.visualSort && VisualSorter.installed(ctx)
+            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
                 /** Photos are analysed several at a time: decoding, labelling and text reading overlap. */
@@ -164,7 +166,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     (1..workers).map {
                         launch {
                             /** Each worker has its own ML Kit clients and Tesseract reader (Tesseract isn't thread-safe). */
-                            val analyzer = Analyzer(ctx)
+                            val analyzer = Analyzer(ctx, visual)
                             try {
                                 while (true) {
                                     if (isStopped) throw CancellationException()
@@ -182,6 +184,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                         else analyzer.analyse(m, readTextIf = { labels -> readText && IndexPolicy.quickCheckFirst(m, labels) })
                                         if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
                                     }
+                                    // Photos analysed before the picture model was on: only the model, on the same thumbnail size.
+                                    if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it) }
                                     if (readText && lib.needsScanText(m, readAgainBefore)) {
                                         /** Text from the quick check, if this picture is only here for its folder. */
                                         val quick = if (!lib.quickCheckFirst(m)) null
