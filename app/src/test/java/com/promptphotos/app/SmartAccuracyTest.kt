@@ -169,6 +169,10 @@ class SmartAccuracyTest {
             Sample("rainbow poster", "മഴവില്ലിന് ഏഴ് നിറങ്ങൾ എങ്ങനെ വരുന്നു", setOf(NATURE), ok = setOf(EDUCATION),
                 path = "Download/", file = "1000028702.png", w = 941, h = 1672,
                 labels = listOf("Sky" to .92f, "Cloud" to .88f, "Rainbow" to .8f, "Leaf" to .75f, "Plant" to .7f, "Vegetable" to .7f, "Fruit" to .62f)),
+            // User's miss 2026-12-19: AI rainbow poster (boy in a raincoat, wet leaves) went to Food from weak food labels.
+            Sample("rainbow poster with weak food labels", "", setOf(), ok = setOf(NATURE, FORWARDS, MEMES, EDUCATION),
+                path = "Download/", file = "rainbow.png", w = 941, h = 1672,
+                labels = listOf("Outerwear" to .9f, "Poster" to .86f, "Jacket" to .81f, "Sky" to .77f, "Food" to .55f, "Vegetable" to .54f, "Leisure" to .5f)),
             Sample("biryani photo", "", setOf(FOOD), path = CAMERA, file = "IMG_7.jpg", w = 4000, h = 3000,
                 labels = listOf("Food" to .95f, "Cuisine" to .9f, "Dish" to .85f, "Tableware" to .7f)),
             Sample("beach photo", "", setOf(NATURE), ok = setOf(TRAVEL), path = CAMERA, file = "IMG_8.jpg", w = 4000, h = 3000,

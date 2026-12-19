@@ -102,7 +102,7 @@ data class CustomRule(val key: String, val keywords: List<String>)
  */
 object SmartClassifier {
     /** Bump when the rules change; the worker then re-sorts every image (no image is read again). */
-    const val VERSION = 6
+    const val VERSION = 7
     /** Stored with every result. */
     const val MODEL_VERSION = "smartcat-rules-$VERSION+mlkit-labels"
 
@@ -602,11 +602,13 @@ object SmartClassifier {
         }
 
         // 2. on-device labels
-        for ((key, weights) in LABELS) for ((label, conf) in labels) weights[label]?.let { ev.add(key, conf * it, reason = "label: $label") }
+        // Once the picture model has looked at the photo, it decides the categories it covers (user rule 2026-12-19).
+        val seen = VisualSort.done(p.info?.visual.orEmpty())
+        for ((key, weights) in if (seen) LABELS_UNCOVERED else LABELS) for ((label, conf) in labels) weights[label]?.let { ev.add(key, conf * it, reason = "label: $label") }
 
         // 3. what the existing organiser found (categories, documents, screenshots, folders)
         val path = (m.relPath + "/" + m.bucket).lowercase()
-        legacyRules(ev, existing, p.docType, isShot, labels)
+        legacyRules(ev, existing, p.docType, isShot, labels, seen)
         if (isShot) when (p.screenshotType) {
             ScreenshotType.PAYMENT -> ev.add("$FINANCE.banking", 0.65f, reason = "payment screenshot")
             ScreenshotType.SHOPPING -> ev.add("$ADS.shopping", 0.6f, reason = "shopping screenshot")
@@ -690,7 +692,7 @@ object SmartClassifier {
         // 5b. Nature & Scenery, Selfies, Events and Notes from labels (own function: keeps classify small enough to be compiled)
         val photoLike = !isShot && !docLike && letters < 40
         visualRules(ev, p.info?.visual.orEmpty(), photoLike)
-        photoRules(ev, labels, m, path, origin, isShot, photoLike, letters)
+        photoRules(ev, labels, m, path, origin, isShot, photoLike, letters, seen)
         // 6. AI generated: from provenance only, never from looks
         if (origin.isAi) {
             val c = origin.confidence
@@ -854,7 +856,7 @@ object SmartClassifier {
      * clearer (a good-morning wish or a poster isn't a meme); "travel" and "receipt" from a screenshot
      * only through the text rules.
      */
-    private fun legacyRules(ev: Evidence, existing: Map<Category, Float>, docType: DocType?, isShot: Boolean, labels: Map<String, Float>) {
+    private fun legacyRules(ev: Evidence, existing: Map<Category, Float>, docType: DocType?, isShot: Boolean, labels: Map<String, Float>, seen: Boolean) {
         /** The text already names a topic (then it isn't "just a meme"), or a meme (then it isn't "a document"). */
         val topical = shows(ev, TEXT_TOPICS)
         val named = topical || shows(ev, listOf(MEMES))
@@ -864,9 +866,11 @@ object SmartClassifier {
         val paper = docType != null && docType != DocType.GENERAL
         // Leaves, wet leaves and green scenery get "fruit" / "vegetable" / "drink" labels; scenery wins unless a dish is seen.
         val scenery = labels.any { (l, c) -> c >= 0.6f && l in SCENERY }
-        val dish = labels.keys.any { it in DISH_LABELS }
-        if (!scenery || dish) existing[Category.FOOD]?.let { ev.add(FOOD, it * 0.95f, reason = "food photo") }
-        if (!isShot) existing[Category.TRAVEL]?.let { ev.add(TRAVEL, it * 0.9f, reason = "travel photo") }
+        // A weak "Food" label (wet leaves on a poster get "Food 55%", "Vegetable 54%") isn't a dish.
+        val dish = labels.any { (l, c) -> c >= 0.6f && l in DISH_LABELS }
+        // The old food and travel guesses come from ML Kit labels; the picture model replaces them once it has looked.
+        if (!seen && (!scenery || dish)) existing[Category.FOOD]?.let { ev.add(FOOD, it * 0.95f, reason = "food photo") }
+        if (!seen && !isShot) existing[Category.TRAVEL]?.let { ev.add(TRAVEL, it * 0.9f, reason = "travel photo") }
         // A caption over a scenery photo is a poster, not a meme.
         // On its own (a caption on a shared picture) it is a hint, not a meme; meme words or labels make it one.
         if (!topical && !scenery) existing[Category.MEMES]?.let { ev.add(MEMES, it * 0.75f, reason = "meme-like") }
@@ -940,6 +944,10 @@ object SmartClassifier {
         "food" to FOOD, "nature" to NATURE, "sports" to SPORTS, "religious" to RELIGIOUS, "events" to EVENTS,
         "travel" to TRAVEL, "notes" to NOTES, "bills" to "$DOCUMENTS.receipts",
     )
+    /** Top-level categories the picture model decides once it has looked at a photo (no ML Kit label rules for them). */
+    private val VISUAL_COVERED = setOf(FOOD, NATURE, SPORTS, RELIGIOUS, EVENTS, TRAVEL)
+    /** The label rules still used after the picture model has looked (gadgets, QR codes, boards, documents, maps...). */
+    private val LABELS_UNCOVERED by lazy { LABELS.filterKeys { it.substringBefore('.') !in VISUAL_COVERED || it == "$TRAVEL.maps" } }
     /** Groups that are only ever a hint: paper and boards are better told apart by their text. */
     private val VISUAL_HINT_ONLY = setOf("notes", "bills")
     /** Picture-model share for a hint (94% right on the test photos, docs/VISUAL_SORT.md). */
@@ -949,13 +957,14 @@ object SmartClassifier {
     /** Weight of a strong picture-model match: shown on its own (above SHOW_AT). */
     private const val VISUAL_W = 0.7f
 
-    /** Nature & Scenery, Selfies and Events from labels on photos with little text; Notes from labels. */
+    /** Nature & Scenery, Selfies and Events from labels on photos with little text; Notes from labels. [seen]: the picture model has looked. */
     private fun photoRules(
         ev: Evidence, labels: Map<String, Float>, m: com.promptphotos.app.domain.MediaItem, path: String, origin: OriginResult,
-        isShot: Boolean, photoLike: Boolean, letters: Int,
+        isShot: Boolean, photoLike: Boolean, letters: Int, seen: Boolean,
     ) {
         if (photoLike) {
-            for ((label, conf) in labels) SCENERY[label]?.let { (w, sub) ->
+            // Scenery and event labels are skipped once the picture model has looked (it decides those).
+            if (!seen) for ((label, conf) in labels) SCENERY[label]?.let { (w, sub) ->
                 ev.add(NATURE, conf * w, reason = "label: $label"); ev.add("$NATURE.$sub", conf * w)
             }
             // A sub-type needs the category first.
@@ -965,7 +974,7 @@ object SmartClassifier {
             if (origin.evidence.contains(OriginAnalyser.FRONT_CAMERA)) ev.add(SELFIES, 0.9f, reason = "front camera")
             if (m.name.contains("selfie", true) || path.contains("selfie")) ev.add(SELFIES, 0.8f, reason = "named selfie")
 
-            for ((label, conf) in labels) EVENT_LABELS[label]?.let { (w, sub) ->
+            if (!seen) for ((label, conf) in labels) EVENT_LABELS[label]?.let { (w, sub) ->
                 ev.add(EVENTS, conf * w, reason = "label: $label"); if (sub != null) ev.add("$EVENTS.$sub", conf * w)
             }
             if (ev[EVENTS] < SHOW_AT) listOf("birthdays", "festivals", "parties").forEach { ev.scores.remove("$EVENTS.$it") }

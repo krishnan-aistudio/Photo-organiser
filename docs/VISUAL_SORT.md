@@ -25,6 +25,9 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
 - Share 0.5 to 0.7, any match on a screenshot or text-heavy picture, and always for notes and
   receipts: a hint that needs a second sign (a label, words in the text).
 - Never used for ID & Personal Documents, Medical or any other text-only category.
+- Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
+  religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
+  it doesn't cover (gadgets, QR codes, boards, documents, selfies, maps).
 
 ## Accuracy (618 labelled real photos)
 
