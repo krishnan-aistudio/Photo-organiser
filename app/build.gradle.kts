@@ -100,6 +100,8 @@ android {
         // LiteRT 2.x (picture model) ships Kotlin metadata from a newer compiler; only its Java API is used.
         freeCompilerArgs += "-Xskip-metadata-version-check"
     }
+    // This lint check crashes on the newer lifecycle library that LiteRT 2.x brings in (a lint bug, not an app error).
+    lint { disable += "NullSafeMutableLiveData" }
     // Compose and the generated BuildConfig class.
     buildFeatures {
         compose = true
