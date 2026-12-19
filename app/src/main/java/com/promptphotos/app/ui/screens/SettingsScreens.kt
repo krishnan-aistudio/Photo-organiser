@@ -204,7 +204,7 @@ fun SettingsScreen(vm: AppViewModel) {
             // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
             SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
-                checked = vm.visualSort) { vm.setVisualSort(!vm.visualSort) },
+                checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
         if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(

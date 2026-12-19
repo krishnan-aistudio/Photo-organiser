@@ -928,7 +928,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Turns "Better photo sorting" on (downloads the picture model, then the next scan, started here,
      * looks at every photo once) or off (deletes the model; categories it found stay until the next re-sort).
      */
-    fun setVisualSort(on: Boolean) {
+    fun updateVisualSort(on: Boolean) {
         val app = getApplication<Application>()
         if (!on) {
             prefs.visualSort = false
