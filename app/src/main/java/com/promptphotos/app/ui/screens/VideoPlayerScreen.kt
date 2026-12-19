@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   The built-in video player screen (Media3 ExoPlayer via PlayerModel). Play/pause, seek back/forward
-  10 s (buttons or double-tap), a seek bar, next/previous in the list it was opened from, playback
+  10 s (buttons or double-tap), a seek bar, next/previous in the list it was opened from (buttons or a swipe left/right), playback
   speed, a volume control and volume gestures (drag on the right half), brightness gestures (drag on
   the left half), fullscreen (hides system bars), landscape/portrait switching, resume from the last
   position, and a details sheet with the video's metadata. Pauses when the app goes to the
@@ -70,6 +70,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.promptphotos.app.ui.components.swipeToNeighbour
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -187,9 +188,10 @@ fun VideoPlayerScreen(vm: AppViewModel, uri: String, playlist: List<String>) {
         )
 
         // Gestures: tap = show/hide controls; double-tap left/right = back/forward 10 s;
-        // vertical drag on the left = brightness, on the right = volume.
+        // vertical drag on the left = brightness, on the right = volume; swipe left/right = next/previous video.
         Box(
             Modifier.fillMaxSize()
+                .swipeToNeighbour(pm.hasPrevious, pm.hasNext, onPrevious = { pm.previous() }, onNext = { pm.next() })
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { controls = !controls },

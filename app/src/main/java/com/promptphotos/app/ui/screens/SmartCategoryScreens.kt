@@ -611,9 +611,13 @@ fun SmartCategoryDetailScreen(vm: AppViewModel, key: String) {
     }
 }
 
-/** Where tapping an item goes: the built-in player for videos (with the list for next/previous), details for photos. */
+/**
+ * Where tapping an item goes: the built-in player for videos, details for photos. Either way the list it
+ * was opened from comes along, so a swipe (or next/previous) moves to the item beside it.
+ */
 fun openRoute(p: Photo, list: List<Photo>): Route =
-    if (p.media.isVideo) Route.VideoPlayer(p.media.uri, list.filter { it.media.isVideo }.map { it.media.uri }) else Route.PhotoDetail(p.media.uri)
+    if (p.media.isVideo) Route.VideoPlayer(p.media.uri, list.filter { it.media.isVideo }.map { it.media.uri })
+    else Route.PhotoDetail(p.media.uri, list.filter { !it.media.isVideo }.map { it.media.uri })
 
 // ------------------------------------------------------------------ assign categories to images
 

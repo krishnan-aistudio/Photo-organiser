@@ -237,7 +237,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.Receipt -> ReceiptScreen(vm)
         Route.RecycleBin -> RecycleBinScreen(vm)
         is Route.AlbumDetail -> AlbumDetailScreen(vm, r.ref)
-        is Route.PhotoDetail -> PhotoScreen(vm, r.uri)
+        is Route.PhotoDetail -> PhotoScreen(vm, r.uri, r.list)
         Route.Organise -> OrganiseScreen(vm)
         is Route.OrganiseAlbum -> OrganiseAlbumScreen(vm, r.album)
         is Route.PickPhotos -> PickPhotosScreen(vm, r.albumId)
@@ -276,7 +276,17 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
                 return@let
             }
             if (privatePhoto) SecureWindow()
-            FullscreenPhoto(android.net.Uri.parse(u), vm.photoByUri(u)?.media?.name ?: "Photo") { vm.viewing = null }
+            // Swipes skip locked private photos; the list is fixed while the viewer is open.
+            val list = remember(vm.viewingList, vm.idUnlocked) { IdLock.swipeable(vm, vm.viewingList, u) }
+            FullscreenPhoto(
+                list, u,
+                nameOf = { vm.photoByUri(it)?.media?.name ?: "Photo" },
+                onPage = { shown ->
+                    vm.viewing = shown
+                    // Opened from a photo's page: that page follows, so closing shows the photo swiped to.
+                    (vm.stack.last() as? Route.PhotoDetail)?.let { top -> if (top.uri != shown) vm.replaceTop(top.copy(uri = shown)) }
+                },
+            ) { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.
         FeedbackSnackbar(
@@ -371,4 +381,9 @@ private fun navTab(i: Int): Pair<String, ImageVector> = when (i) {
 }
 
 /** Saved-state key for the screen at [index] in the back stack (the same route at another depth gets its own state). */
-private fun screenKey(index: Int, route: Route): String = "$index:$route"
+private fun screenKey(index: Int, route: Route): String = when (route) {
+    // Keyed by the item alone: the list it came with can be long and doesn't change the screen's state.
+    is Route.PhotoDetail -> "$index:photo:${route.uri}"
+    is Route.VideoPlayer -> "$index:video:${route.uri}"
+    else -> "$index:$route"
+}

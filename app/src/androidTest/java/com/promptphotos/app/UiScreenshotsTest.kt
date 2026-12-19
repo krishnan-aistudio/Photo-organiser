@@ -26,6 +26,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
@@ -51,6 +53,8 @@ import org.junit.Before
 import org.junit.Rule
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -197,6 +201,15 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenPhoto").assertExists()
             Thread.sleep(500)
             deviceShot("06c_clean_view")
+            // With more than one photo in the list, a swipe right-to-left shows the next one.
+            if (rule.onAllNodesWithTag("fullscreenPosition").fetchSemanticsNodes().isNotEmpty()) {
+                val before = rule.onNodeWithTag("fullscreenPosition").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+                rule.onNodeWithTag("fullscreenPager").performTouchInput { swipeLeft() }
+                rule.waitForIdle()
+                val after = rule.onNodeWithTag("fullscreenPosition").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+                assertNotEquals(before, after)
+                deviceShot("06e_clean_view_swiped")
+            }
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             back()
@@ -328,6 +341,15 @@ class UiScreenshotsTest {
             val mine = media.uris.map { it.toString() }.toSet()
             val receipt = MediaRepo.query(ctx, false).first { it.name == "po_test_receipt.jpg" && it.uri in mine }.uri
             rule.onAllNodesWithContentDescription("po_test_receipt.jpg")[0].performClick()
+            // Swiping on the photo page moves to the photo beside it in the Photos list, and back.
+            fun shown() = rule.onNodeWithTag("photoPreview").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+            fun swipe(toNext: Boolean) { rule.onNodeWithTag("photoSwipe").performTouchInput { if (toNext) swipeLeft() else swipeRight() }; rule.waitForIdle() }
+            assertEquals("po_test_receipt.jpg", shown())
+            swipe(toNext = true)
+            val wentNext = shown() != "po_test_receipt.jpg"
+            if (wentNext) { shot("29a_photo_swiped"); swipe(toNext = false) }
+            else { swipe(toNext = false); assertNotEquals("a swipe either way shows another photo", "po_test_receipt.jpg", shown()); shot("29a_photo_swiped"); swipe(toNext = true) }
+            assertEquals("po_test_receipt.jpg", shown())
             rule.onNodeWithTag("photoDelete").performClick()
             rule.onNodeWithTag("deleteName").assertTextEquals("po_test_receipt.jpg")
             deviceShot("29_delete_dialog_single")
