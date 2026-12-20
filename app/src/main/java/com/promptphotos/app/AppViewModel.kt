@@ -107,8 +107,8 @@ sealed interface Route {
     data object Receipt : Route
     /** One album (smart or user). */
     data class AlbumDetail(val ref: AlbumRef) : Route
-    /** Full preview of one photo. */
-    data class PhotoDetail(val uri: String) : Route
+    /** Full preview of one photo; swipe left/right moves through [list] (the photos it was opened from). */
+    data class PhotoDetail(val uri: String, val list: List<String> = emptyList()) : Route
     /** "Organise with a prompt". */
     data object Organise : Route
     /** One album from a prompt result. */
@@ -317,11 +317,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The photo shown full screen over any screen (null = none). */
     var viewing by mutableStateOf<String?>(null)
+    /** The photos a swipe moves through while one is full screen (the list it was opened from). */
+    var viewingList by mutableStateOf<List<String>>(emptyList())
 
-    /** View a photo full screen, or play a video ([playlist] lets the player move to the next one). */
-    fun viewOrPlay(p: Photo, playlist: List<String> = emptyList()) {
-        if (p.media.isVideo) push(Route.VideoPlayer(p.media.uri, playlist)) else viewing = p.media.uri
+    /** Show [uri] full screen; swipe left/right moves through the photos of [list]. */
+    fun view(uri: String, list: List<String> = emptyList()) {
+        viewingList = photosOnly(list)
+        viewing = uri
     }
+
+    /** View a photo full screen, or play a video ([playlist] lets swipes and next/previous move through the list). */
+    fun viewOrPlay(p: Photo, playlist: List<String> = emptyList()) {
+        if (p.media.isVideo) push(Route.VideoPlayer(p.media.uri, videosOnly(playlist))) else view(p.media.uri, playlist)
+    }
+
+    /** The photos (not videos) of [uris], in order. */
+    fun photosOnly(uris: List<String>): List<String> { val m = mediaByUri(); return uris.filter { m[it]?.isVideo == false } }
+    /** The videos of [uris], in order. */
+    fun videosOnly(uris: List<String>): List<String> { val m = mediaByUri(); return uris.filter { m[it]?.isVideo == true } }
     /** Goes back one screen (never below the main tabs). */
     fun pop() { if (stack.size > 1) stack = stack.dropLast(1) }
     /** Replaces the top screen (e.g. review -> receipt). */

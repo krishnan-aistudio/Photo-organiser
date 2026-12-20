@@ -485,7 +485,7 @@ fun PickPhotosScreen(vm: AppViewModel, albumId: Long) {
                     p, inAlbum || p.media.uri in picked, Modifier.aspectRatio(1f),
                     badge = if (inAlbum) "Added" else null,
                     onToggle = { if (!inAlbum) picked = if (p.media.uri in picked) picked - p.media.uri else picked + p.media.uri },
-                    onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                    onOpen = { vm.push(Route.PhotoDetail(p.media.uri, vm.photosOnly(all.map { it.media.uri }))) },
                 )
             }
         }
@@ -657,7 +657,7 @@ fun OrganiseAlbumScreen(vm: AppViewModel, a: Album) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(a.items, key = { it.media.uri }) { p -> Thumb(p, Modifier.aspectRatio(1f)) { vm.push(Route.PhotoDetail(p.media.uri)) } }
+            items(a.items, key = { it.media.uri }) { p -> Thumb(p, Modifier.aspectRatio(1f)) { vm.push(Route.PhotoDetail(p.media.uri, vm.photosOnly(a.items.map { it.media.uri }))) } }
         }
     }
 }

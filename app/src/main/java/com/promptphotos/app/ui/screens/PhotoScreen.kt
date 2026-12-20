@@ -108,13 +108,18 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.neighbours
+import com.promptphotos.app.ui.components.swipeToNeighbour
 import com.promptphotos.app.ui.theme.Brand
 import java.text.DateFormat
 import java.util.Date
 
-/** Full preview of one photo or video with its details. No ads on this screen. */
+/**
+ * Full preview of one photo or video with its details. No ads on this screen.
+ * Swipe left or right for the next or previous photo of [list] (the list it was opened from).
+ */
 @Composable
-fun PhotoScreen(vm: AppViewModel, uriString: String) {
+fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyList()) {
     val p = remember(uriString, vm.media, vm.analysis) { vm.photoByUri(uriString) }
     if (p == null) {
         // The photo no longer exists: go back.
@@ -129,11 +134,16 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
     val fav = vm.isFavourite(p)
     var showDetails by rememberSaveable(uriString) { mutableStateOf(false) }
     var showTools by rememberSaveable(uriString) { mutableStateOf(false) }
+    // Next/previous photo for a swipe (locked private photos are skipped).
+    val swipeList = remember(list, vm.idUnlocked) { IdLock.swipeable(vm, list, uriString) }
+    val near = neighbours(swipeList, uriString)
+    var dragX by remember { mutableFloatStateOf(0f) }
+    val goTo: (String) -> Unit = { vm.replaceTop(Route.PhotoDetail(it, list)) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar with the favourite button.
         topBar = {
-            BackTopBar(p.media.name, { vm.pop() }) {
+            BackTopBar(p.media.name, { vm.pop() }, subtitle = if (near.index >= 0 && near.size > 1) "${near.index + 1} of ${near.size}" else null) {
                 IconButton(onClick = { vm.askDelete(listOf(p.media.uri)) }, modifier = Modifier.testTag("photoDelete")) {
                     Icon(Icons.Filled.Delete, contentDescription = if (p.media.isVideo) "Delete video" else "Delete photo")
                 }
@@ -152,7 +162,13 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
         },
     ) { pad ->
         Column(
-            Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(pad)
+                .swipeToNeighbour(
+                    hasPrevious = near.previous != null, hasNext = near.next != null,
+                    onPrevious = { near.previous?.let(goTo) }, onNext = { near.next?.let(goTo) },
+                    onDrag = { dragX = it },
+                )
+                .verticalScroll(rememberScrollState()).padding(16.dp).testTag("photoSwipe"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // A screen-sized preview (at most 2048 px), never the full-resolution decode.
@@ -160,8 +176,10 @@ fun PhotoScreen(vm: AppViewModel, uriString: String) {
                 model = ImageRequest.Builder(ctx).data(uri).size(2048).build(),
                 contentDescription = p.media.name,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(16.dp))
-                    .clickable { if (p.media.isVideo) vm.push(Route.VideoPlayer(p.media.uri)) else vm.viewing = p.media.uri }
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)
+                    .graphicsLayer { translationX = dragX * 0.6f }
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { if (p.media.isVideo) vm.push(Route.VideoPlayer(p.media.uri)) else vm.view(p.media.uri, swipeList) }
                     .testTag("photoPreview"),
             )
             if (p.media.isVideo) Button(

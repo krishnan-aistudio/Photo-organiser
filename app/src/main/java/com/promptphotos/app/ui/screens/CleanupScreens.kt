@@ -287,7 +287,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
                         p, p.media.uri in vm.selection, Modifier.size(104.dp),
                         badge = if (p === g.keep) "Keep" else null,
                         onToggle = { vm.toggle(p.media.uri) },
-                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
+                        onOpen = { vm.push(Route.PhotoDetail(p.media.uri, vm.photosOnly(g.items.map { it.media.uri }))) },
                         onView = { vm.viewOrPlay(p, g.items.map { it.media.uri }) },
                     )
                     Text(formatBytes(p.media.size), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -333,7 +333,7 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
                         contentDescription = p.media.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(16.dp))
-                            .clickable { vm.viewOrPlay(p) },
+                            .clickable { vm.viewOrPlay(p, g.items.map { it.media.uri }) },
                     )
                     if (p === g.keep) Text("Suggested keep · ${g.keepReason}", color = Brand.Green, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text("${p.media.width} × ${p.media.height} · ${formatBytes(p.media.size)}", fontWeight = FontWeight.Bold)
@@ -400,8 +400,8 @@ private fun SelectGrid(
                         SelectableThumb(
                             p, p.media.uri in vm.selection, Modifier.aspectRatio(1f),
                             onToggle = { vm.toggle(p.media.uri) },
-                            onOpen = { vm.push(Route.PhotoDetail(p.media.uri)) },
-                            onView = { vm.viewOrPlay(p, items.filter { it.media.isVideo }.map { it.media.uri }) },
+                            onOpen = { vm.push(Route.PhotoDetail(p.media.uri, vm.photosOnly(items.map { it.media.uri }))) },
+                            onView = { vm.viewOrPlay(p, items.map { it.media.uri }) },
                         )
                         Text(
                             formatBytes(p.media.size) + if (p.media.isVideo && p.media.durationMs > 0) " · ${formatDuration(p.media.durationMs)}" else "",
