@@ -59,6 +59,7 @@ import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.OrganizeResult
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.SavedView
+import com.promptphotos.app.domain.ScanEta
 import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.domain.SmartAlbums
 import com.promptphotos.app.organise.Organizer
@@ -423,6 +424,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var scanDone by mutableStateOf(0)
     /** Items in this stage. */
     var scanTotal by mutableStateOf(0)
+    /** Estimated ms left in this stage, measured on this phone; null until there is enough to go on. */
+    var scanLeftMs by mutableStateOf<Long?>(null)
+        private set
+    /** Measures scan speed for [scanLeftMs]. */
+    private val scanEta = ScanEta()
 
     // ---------- organise with a prompt ----------
     var prompt by mutableStateOf("")
@@ -522,8 +528,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     scanStage = running.progress.getInt(ScanWorker.STAGE, 0)
                     scanDone = running.progress.getInt(ScanWorker.DONE, 0)
                     scanTotal = running.progress.getInt(ScanWorker.TOTAL, 0)
-                } else if (was) {
-                    refreshDevice()
+                    scanLeftMs = scanEta.update(scanStage, scanDone, scanTotal, System.currentTimeMillis())
+                } else {
+                    scanEta.reset()
+                    scanLeftMs = null
+                    if (was) refreshDevice()
                 }
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.data.db.ScanHistoryEntity
+import com.promptphotos.app.domain.ScanEta
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.permissions.Access
@@ -118,7 +119,19 @@ fun ScanCard(vm: AppViewModel) {
                 progress = { if (vm.scanTotal == 0) 0f else vm.scanDone / vm.scanTotal.toFloat() },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
             )
-            Spacer(Modifier.height(6.dp))
+            if (vm.scanTotal > 0) {
+                Spacer(Modifier.height(6.dp))
+                /** Time left in this step, measured on this phone. */
+                val left = vm.scanLeftMs
+                Text(
+                    if (left == null) "Working out time left…"
+                    else ScanEta.leftLabel(left) + " · done around " +
+                        DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(System.currentTimeMillis() + left)),
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.testTag("scanEta"),
+                )
+            }
+            Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (vm.scanTotal > 0) "${vm.scanDone} of ${vm.scanTotal} · keeps going if you leave the app" else "Starting…",
