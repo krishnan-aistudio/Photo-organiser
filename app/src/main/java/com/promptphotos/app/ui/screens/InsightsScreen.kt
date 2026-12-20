@@ -35,6 +35,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +52,8 @@ import com.promptphotos.app.Tabs
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.formatBytes
+import com.promptphotos.app.domain.formatDuration
+import com.promptphotos.app.work.ScanTimingReport
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.CategoryTile
@@ -179,6 +186,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                             if (s.errors > 0) " · ${s.errors} unreadable" else "",
                         fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    ScanSpeedDetails(s.id, s.status)
                 }
             }
             if (vm.cleanupHistory.isNotEmpty()) {
@@ -197,6 +205,39 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
             }
             // Ad banner (only after consent).
             item { BannerAd() }
+        }
+    }
+}
+
+/**
+ * Speed details of one scan: time per photo, and how long each step took (slowest first), so a slow
+ * scan shows which step is slow. Tap to open or close. Shows nothing for scans recorded before this.
+ */
+@Composable
+private fun ScanSpeedDetails(scanId: Long, status: String) {
+    val ctx = LocalContext.current
+    /** Read again when the scan finishes (or Smart Categories add their steps). */
+    val report = remember(scanId, status) { ScanTimingReport.load(ctx, scanId) } ?: return
+    var open by remember(scanId) { mutableStateOf(false) }
+    val summary = buildString {
+        if (report.analysed > 0) append("${report.perItemMs} ms per photo · ")
+        append("took ${formatDuration(report.totalMs)}")
+        append(" · ${report.workers} at a time on ${report.cores} cores")
+        if (report.visual) append(" · Better photo sorting on")
+    }
+    Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(top = 6.dp)) {
+        Text(
+            (if (open) "Speed details ▲  " else "Speed details ▼  ") + summary,
+            fontSize = 12.sp, color = Brand.Blue, fontWeight = FontWeight.SemiBold,
+        )
+        if (open) {
+            report.lines().forEach { line ->
+                Text(line, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "Steps run side by side, so their times add up to more than the scan took.",
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

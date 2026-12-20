@@ -1,0 +1,19 @@
+FILE: app/src/main/java/com/promptphotos/app/work/ScanTiming.kt
+================================================================
+
+PURPOSE
+Scan speed details. Records how long each step of a scan takes on the phone, so a slow scan can be
+traced to the step that is actually slow (measured, not guessed).
+
+CONTENTS
+- ScanStep: the timed steps (thumbnail, labels, picture model, fingerprint & sharpness, quick text
+  check, large picture, text read, Indian-language text, copy check, organise, Smart Categories).
+- ScanTimer: thread-safe totals per step (time + count); time(step) { ... } and the null-safe
+  timed(step) { ... } wrap a step.
+- ScanTimingReport: one scan's details (items, wall time, workers, cores, picture model on/off,
+  steps slowest first), stored as text in the private "scan_timing" settings file for the last 5
+  scans. addToLatest adds the Smart Categories steps that run after the scan.
+
+USED BY
+ScanWorker (creates the timer, passes it to Analyzer, saves the report), Analyzer (times each step),
+SmartCategoryWorker (adds its steps), InsightsScreen (Scan history → "Speed details").
