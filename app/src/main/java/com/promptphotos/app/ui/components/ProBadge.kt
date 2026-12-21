@@ -34,6 +34,10 @@ val PRO_FEATURES: Set<ProFeature> = setOf(
     ProFeature.LOCKED_CATEGORIES,
     ProFeature.READ_TEXT,
     ProFeature.DOCS,
+    ProFeature.SIMILAR_PHOTOS,
+    ProFeature.BLURRED_PHOTOS,
+    ProFeature.VIDEO_REVIEW,
+    ProFeature.STORAGE_INSIGHTS,
 )
 
 /** Small rounded "PRO" pill in the accent colour, shown next to a feature's title. */
