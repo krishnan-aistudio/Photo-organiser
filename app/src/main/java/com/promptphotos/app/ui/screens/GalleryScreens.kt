@@ -82,6 +82,7 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.smartcat.SmartCategoriesModel
+import com.promptphotos.app.ui.components.ProFeature
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.CategoryRow
@@ -140,7 +141,7 @@ fun VideoReviewEntryRow(vm: AppViewModel) {
     val videos = remember(vm.photos) { vm.photos.filter { it.media.isVideo } }
     CategoryRow(
         Icons.Filled.VideoLibrary, Brand.Purple, "Video Review Centre",
-        "Large, old, long, duplicate and similar videos · ${plural(videos.size, "video")}", formatBytes(videos.sumOf { it.media.size }),
+        "Large, old, long, duplicate and similar videos · ${plural(videos.size, "video")}", formatBytes(videos.sumOf { it.media.size }), pro = ProFeature.VIDEO_REVIEW.isPro,
     ) { vm.push(Route.VideoReview) }
 }
 
@@ -322,7 +323,7 @@ fun VideoReviewScreen(vm: AppViewModel) {
     val r = g.report
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar("Video Review Centre", { vm.pop() }, subtitle = "${plural(r.videos, "video")} · ${formatBytes(r.totalBytes)}") },
+        topBar = { BackTopBar("Video Review Centre", { vm.pop() }, subtitle = "${plural(r.videos, "video")} · ${formatBytes(r.totalBytes)}", pro = ProFeature.VIDEO_REVIEW.isPro) },
     ) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad).testTag("videoReview"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {

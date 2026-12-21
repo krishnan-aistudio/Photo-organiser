@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.Tabs
+import com.promptphotos.app.ui.components.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.formatBytes
@@ -87,7 +88,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar (with Back when shown as a screen).
         topBar = {
-            if (asScreen) BackTopBar("Storage Insights", { vm.pop() })
+            if (asScreen) BackTopBar("Storage Insights", { vm.pop() }, pro = ProFeature.STORAGE_INSIGHTS.isPro)
             else TopAppBar(
                 title = { Text("Storage Insights", fontWeight = FontWeight.Bold) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

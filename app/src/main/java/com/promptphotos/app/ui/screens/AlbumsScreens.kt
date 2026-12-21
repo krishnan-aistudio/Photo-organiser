@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
+import com.promptphotos.app.ui.components.ProFeature
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.ShareAllButton
 import com.promptphotos.app.ui.components.TileShareButton
@@ -178,7 +179,7 @@ fun AlbumsTab(vm: AppViewModel) {
 
             // ---- Smart Categories (the same ones as in Organise), A to Z, only those with photos
             item(span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("Smart categories") {
+                SectionTitle("Smart categories", pro = ProFeature.SMART_CATEGORIES.isPro) {
                     TextButton(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCatsAll")) {
                         Text(if (cats.size > cols * 3) "View all ${cats.size}" else "Open")
                     }
@@ -544,7 +545,7 @@ fun OrganiseScreen(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Shows how many items will be organised.
-        topBar = { BackTopBar("Organise with a prompt", { vm.pop() }, subtitle = "${vm.photos.size} items · files never move") },
+        topBar = { BackTopBar("Organise with a prompt", { vm.pop() }, subtitle = "${vm.photos.size} items · files never move", pro = ProFeature.PROMPT_ORGANISE.isPro) },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),

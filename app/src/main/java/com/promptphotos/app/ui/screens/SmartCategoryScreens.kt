@@ -145,6 +145,7 @@ import com.promptphotos.app.smartcat.SmartClassifier
 import com.promptphotos.app.smartcat.SmartTag
 import com.promptphotos.app.smartcat.ProvenanceStatus
 import com.promptphotos.app.smartcat.Source
+import com.promptphotos.app.ui.components.ProFeature
 import com.promptphotos.app.ui.components.ShareAllButton
 import com.promptphotos.app.ui.components.TileShareButton
 import com.promptphotos.app.ui.components.AppCard
@@ -265,7 +266,7 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            BackTopBar("Smart Categories", { vm.pop() }, subtitle = "${"%,d".format(m.processed)} of ${"%,d".format(m.images)} images sorted") {
+            BackTopBar("Smart Categories", { vm.pop() }, subtitle = "${"%,d".format(m.processed)} of ${"%,d".format(m.images)} images sorted", pro = ProFeature.SMART_CATEGORIES.isPro) {
                 IconButton(onClick = { vm.push(Route.SmartCategoryManage) }, modifier = Modifier.testTag("manageCategories")) {
                     Icon(Icons.Filled.Tune, contentDescription = "Manage categories")
                 }
