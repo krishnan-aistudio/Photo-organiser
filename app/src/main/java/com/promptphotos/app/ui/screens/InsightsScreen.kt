@@ -51,7 +51,6 @@ import com.promptphotos.app.Route
 import com.promptphotos.app.Tabs
 import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
-import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.work.ScanTimingReport
@@ -205,7 +204,6 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                 }
             }
             // Ad banner (only after consent).
-            item { BannerAd() }
         }
     }
 }
