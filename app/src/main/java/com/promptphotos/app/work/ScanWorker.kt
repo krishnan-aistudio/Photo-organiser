@@ -27,6 +27,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.promptphotos.app.pro.ProAccess
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
@@ -140,11 +142,13 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
             // ---- stage 2: analysis, and text in pictures likely to carry it (screenshots, paper, saved or
             // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
-            val readText = prefs.scanReadsText
+            // Pro features stop after the free trial unless Pro is bought (results already found stay).
+            val proOn = ProAccess.unlocked(ctx)
+            val readText = prefs.scanReadsText && (proOn || !ProFeature.READ_TEXT.isPro)
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
             /** "Better photo sorting": the picture model looks at every photo once (new ones during their analysis). */
-            val visual = prefs.visualSort && VisualSorter.installed(ctx)
+            val visual = prefs.visualSort && VisualSorter.installed(ctx) && (proOn || !ProFeature.VISUAL_SORT.isPro)
             visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {

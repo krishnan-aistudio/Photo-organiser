@@ -142,9 +142,12 @@ fun AppCard(
 
 /** Bold section heading with an optional action on the right (e.g. "See all"). */
 @Composable
-fun SectionTitle(title: String, modifier: Modifier = Modifier, action: (@Composable RowScope.() -> Unit)? = null) {
+fun SectionTitle(title: String, modifier: Modifier = Modifier, pro: Boolean = false, action: (@Composable RowScope.() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (pro) ProBadge(Modifier.padding(start = 8.dp))
+        }
         action?.invoke(this)
     }
 }
@@ -174,12 +177,15 @@ fun CategoryTile(
 
 /** A row-style category with chevron area, used on the Clean Up tab. */
 @Composable
-fun CategoryRow(icon: ImageVector, tint: Color, title: String, sub: String, trailing: String, onClick: () -> Unit) {
+fun CategoryRow(icon: ImageVector, tint: Color, title: String, sub: String, trailing: String, pro: Boolean = false, onClick: () -> Unit) {
     AppCard(onClick = onClick, padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconBadge(icon, tint, 44.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (pro) ProBadge(Modifier.padding(start = 8.dp))
+                }
                 Text(sub, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             }
             Text(trailing, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
@@ -354,11 +360,14 @@ fun SelectableThumb(
 
 /** Top bar with a back arrow, a title, an optional subtitle and actions. */
 @Composable
-fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
+fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, pro: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
         title = {
             Column {
-                Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f, fill = false))
+                    if (pro) ProBadge(Modifier.padding(start = 8.dp))
+                }
                 if (subtitle != null) Text(subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         },

@@ -166,7 +166,7 @@ val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 ```
 
 Release builds show real ads; debug builds and the emulator tests show Google's test ads. Set
-`adsEnabled = false` to ship without ads. Set up the
+`adsEnabled = false` to ship without ads. The banner shows until Pro is bought. Set up the
 consent message in AdMob → *Privacy & messaging*. The Play *Data safety*
 form must declare the AdMob SDK.
 

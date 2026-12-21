@@ -95,6 +95,12 @@ import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.VisualSort
+import com.promptphotos.app.ui.components.ProBadge
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.domain.plural
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
@@ -114,6 +120,9 @@ private class SettingRow(
     val keywords: String = "",
     val value: String? = null,
     val checked: Boolean? = null,
+    val pro: Boolean = false,
+    /** Pro feature after the free trial: the row shows a lock and only opens the Upgrade dialog. */
+    val proLocked: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -140,12 +149,17 @@ private fun SettingsRowView(r: SettingRow) {
     ) {
         Icon(r.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
-        Text(r.title, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(r.title, fontSize = 17.sp, modifier = Modifier.weight(1f, fill = false))
+            if (r.pro) ProBadge(Modifier.padding(start = 8.dp))
+        }
         if (r.value != null) Text(
             r.value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp),
         )
-        if (r.checked != null) {
+        if (r.proLocked) {
+            Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+        } else if (r.checked != null) {
             Spacer(Modifier.width(8.dp))
             Switch(checked = r.checked, onCheckedChange = { r.onClick() })
         } else {
@@ -189,7 +203,23 @@ fun SettingsScreen(vm: AppViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val b = vm.backup
 
+    val pro = vm.proStatus
+    /** After the trial a Pro row only opens the Upgrade dialog. */
+    fun locked(f: ProFeature) = f.isPro && !vm.proUnlocked
+    fun proTap(f: ProFeature, open: () -> Unit): () -> Unit = { if (locked(f)) vm.askUpgrade(f) else open() }
     val groups: List<List<SettingRow>> = listOf(
+        // Pro status; tapping explains Upgrade. The test switches show only while PRO_TEST_MENU is on.
+        buildList {
+            add(SettingRow(Icons.Outlined.WorkspacePremium, "Gallery Organiser Pro", "set_pro", "pro upgrade trial subscription buy",
+                when (pro.state) {
+                    ProState.PAID -> "On"
+                    ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
+                    ProState.EXPIRED -> "Trial ended"
+                }, pro = true) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
+            if (BuildConfig.PRO_TEST_MENU) add(
+                SettingRow(Icons.Outlined.Science, "Pro test switches", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
+            )
+        },
         listOf(
             SettingRow(Icons.Outlined.Folder, "Folders", "set_folders", "scan library storage",
                 if (vm.allFolders || vm.selectedFolders.isEmpty()) "Whole phone" else "${vm.selectedFolders.size} chosen") { vm.push(Route.Folders) },
@@ -201,11 +231,14 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.AutoAwesome, "Auto-organise", "set_autoOrganise", "smart categories new photos", checked = vm.autoOrganise) { vm.updateAutoOrganise(!vm.autoOrganise) },
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
-                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null,
+                pro = ProFeature.READ_TEXT.isPro, proLocked = locked(ProFeature.READ_TEXT),
+                onClick = proTap(ProFeature.READ_TEXT) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) }),
             // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
             SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
-                checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
+                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro, proLocked = locked(ProFeature.VISUAL_SORT),
+                onClick = proTap(ProFeature.VISUAL_SORT) { vm.updateVisualSort(!vm.visualSort) }),
             // ML Kit label rules (the older way of sorting by what is in the picture).
             SettingRow(Icons.AutoMirrored.Outlined.Label, "Natural sorting", "set_labelSorting", "ml kit labels smart categories sorting",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
@@ -224,7 +257,9 @@ fun SettingsScreen(vm: AppViewModel) {
         buildList {
             add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
             add(SettingRow(Icons.Outlined.Lock, "Locked categories", "set_locked", "lock private fingerprint pattern password pin hide",
-                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}") { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
+                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro,
+                proLocked = locked(ProFeature.LOCKED_CATEGORIES),
+                onClick = proTap(ProFeature.LOCKED_CATEGORIES) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) }))
             add(SettingRow(Icons.Outlined.PhotoLibrary, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
             if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
                 SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },
@@ -293,6 +328,7 @@ object SettingsPages {
     const val BACKUP = "backup"
     const val ABOUT = "about"
     const val LOCK = "lock"
+    const val PRO_TEST = "proTest"
 }
 
 /** A Settings detail page: text reading, Drive backup or About. */
@@ -302,11 +338,12 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     val title = when (page) {
         SettingsPages.TEXT -> "Read text in photos"
         SettingsPages.BACKUP -> "Google Drive backup"
+        SettingsPages.PRO_TEST -> "Pro test switches"
         else -> "About"
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar(title, { vm.pop() }) },
+        topBar = { BackTopBar(title, { vm.pop() }, pro = page == SettingsPages.TEXT && ProFeature.READ_TEXT.isPro) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
@@ -328,6 +365,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                             }
                         }
                         SettingsPages.BACKUP -> BackupSettings(vm)
+                        SettingsPages.PRO_TEST -> ProTestSwitches(vm)
                         else -> {
                             Text("Gallery Organiser", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -496,4 +534,21 @@ fun PrivacyPolicyScreen(vm: AppViewModel) {
             item { TextButton(onClick = { vm.pop() }) { Text("Done") } }
         }
     }
+}
+
+/** Test switches for the free trial and Pro, so every state can be tried without paying. */
+@Composable
+private fun ProTestSwitches(vm: AppViewModel) {
+    val s = vm.proStatus
+    Text(
+        when (s.state) {
+            ProState.PAID -> "Now: Pro (paid)"
+            ProState.TRIAL -> "Now: trial, ${plural(s.daysLeft, "day")} left"
+            ProState.EXPIRED -> "Now: trial ended, not paid"
+        },
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("proTestState"),
+    )
+    Button(onClick = { vm.proTestStartTrial() }, modifier = Modifier.fillMaxWidth().testTag("proTestTrial")) { Text("Start trial") }
+    OutlinedButton(onClick = { vm.proTestExpire() }, modifier = Modifier.fillMaxWidth().testTag("proTestExpire")) { Text("Skip to day 8 (trial ended)") }
+    OutlinedButton(onClick = { vm.proTestPaid() }, modifier = Modifier.fillMaxWidth().testTag("proTestPaid")) { Text("Pretend I paid") }
 }

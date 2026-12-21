@@ -91,6 +91,7 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.AccessActions
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.FloatingBarSpace
@@ -138,6 +139,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
                     Icons.Filled.PieChart, Brand.Green, "Storage insights",
                     "What uses space",
                     vm.storage?.let { if (it.recoverableBytes > 0) "up to " + formatBytes(it.recoverableBytes) else "" } ?: "",
+                    pro = ProFeature.STORAGE_INSIGHTS.isPro,
                 ) { vm.push(Route.Insights) }
             }
             item {
@@ -149,7 +151,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             item {
                 CategoryRow(
                     Icons.Filled.Collections, Brand.Blue, "Similar photos",
-                    plural(a.similar.size, "group"), formatBytes(a.similarBytes),
+                    plural(a.similar.size, "group"), formatBytes(a.similarBytes), pro = ProFeature.SIMILAR_PHOTOS.isPro,
                 ) { vm.openCleanup(Route.Similar) }
             }
             item {
@@ -161,7 +163,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             item {
                 CategoryRow(
                     Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred photos",
-                    "${a.blurred.size} blurred · ${a.lowSharpness.size} soft", formatBytes(a.blurredBytes),
+                    "${a.blurred.size} blurred · ${a.lowSharpness.size} soft", formatBytes(a.blurredBytes), pro = ProFeature.BLURRED_PHOTOS.isPro,
                 ) { vm.openCleanup(Route.Blurred) }
             }
             item {

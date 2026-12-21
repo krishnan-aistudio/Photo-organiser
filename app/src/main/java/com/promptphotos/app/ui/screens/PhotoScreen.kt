@@ -9,6 +9,9 @@
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.material.icons.outlined.Lock
+import com.promptphotos.app.ui.components.ProBadge
+import com.promptphotos.app.pro.ProFeature
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -236,6 +239,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
                                 Icons.Filled.TextFields,
                                 if (vm.readingText) "Reading text…" else if (read) "Read text again" else "Read text",
                                 "readText", enabled = !vm.readingText,
+                                pro = ProFeature.READ_TEXT.isPro, proLocked = ProFeature.READ_TEXT.isPro && !vm.proUnlocked,
                             ) { vm.readText(listOf(p.media.uri)) }
                         }
                         ToolRow(Icons.AutoMirrored.Filled.OpenInNew, "Open in Gallery", "openGallery") {
@@ -306,7 +310,10 @@ private fun CollapsibleHeader(icon: ImageVector, title: String, tag: String, exp
 
 /** One action in the Tools group: plain icon and label; Delete in red. */
 @Composable
-private fun ToolRow(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+private fun ToolRow(
+    icon: ImageVector, label: String, tag: String, enabled: Boolean = true, danger: Boolean = false,
+    pro: Boolean = false, proLocked: Boolean = false, onClick: () -> Unit,
+) {
     val colour = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -315,6 +322,12 @@ private fun ToolRow(icon: ImageVector, label: String, tag: String, enabled: Bool
     ) {
         Icon(icon, contentDescription = null, tint = if (danger) colour else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(16.dp))
-        Text(label, color = if (enabled) colour else colour.copy(alpha = 0.5f), fontSize = 16.sp)
+        Text(label, color = if (enabled && !proLocked) colour else colour.copy(alpha = 0.5f), fontSize = 16.sp)
+        if (pro) ProBadge(Modifier.padding(start = 8.dp))
+        // After the free trial: a lock, and a tap only opens the Upgrade dialog.
+        if (proLocked) {
+            Spacer(Modifier.weight(1f))
+            Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(20.dp))
+        }
     }
 }
