@@ -331,6 +331,10 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                         else -> {
                             Text("Gallery Organiser", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (BuildConfig.ADS_ENABLED) Text(
+                                "Ads: ${Ads.status.value}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("adStatus"),
+                            )
                             Text(TAGLINE, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

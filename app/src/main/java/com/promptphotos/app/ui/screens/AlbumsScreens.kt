@@ -104,7 +104,6 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AlbumRef
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
-import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.Album
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.AlbumSort
@@ -208,7 +207,6 @@ fun AlbumsTab(vm: AppViewModel) {
                 }
             }
             // Ad banner (only after consent).
-            item(span = { GridItemSpan(maxLineSpan) }) { BannerAd() }
         }
       }
     }
