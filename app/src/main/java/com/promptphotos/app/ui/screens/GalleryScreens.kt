@@ -354,7 +354,7 @@ fun VideoReviewScreen(vm: AppViewModel) {
 /** One review row (with a test tag). */
 @Composable
 private fun ReviewRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, sub: String, bytes: Long, tag: String, onClick: () -> Unit) {
-    Box(Modifier.testTag(tag)) { CategoryRow(icon, tint, title, sub, if (bytes > 0) formatBytes(bytes) else "", onClick) }
+    Box(Modifier.testTag(tag)) { CategoryRow(icon, tint, title, sub, if (bytes > 0) formatBytes(bytes) else "", onClick = onClick) }
 }
 
 /** One review list: a grid for single lists, or groups with a suggested keeper. Tap selects, long-press previews. */
