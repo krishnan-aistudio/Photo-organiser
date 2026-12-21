@@ -159,8 +159,8 @@ All ad settings are at the top of `app/build.gradle.kts`:
 
 ```kotlin
 val adsEnabled = true
-val admobAppId = "ca-app-pub-2027833420442132~3281830805"     // the app's AdMob app id (release)
-val bannerAdUnitId = "ca-app-pub-2027833420442132/3940306355" // the app's banner (release)
+val admobAppId = "ca-app-pub-2027833420442132~9367873376"     // the app's AdMob app id (release)
+val bannerAdUnitId = "ca-app-pub-2027833420442132/9723096596" // the app's banner (release)
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST ids (debug)
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 ```
