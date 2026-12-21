@@ -883,6 +883,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reads the text in [uris] (videos are skipped). */
     fun readText(uris: Collection<String>) {
+        if (!proAllows(ProFeature.READ_TEXT)) return
         val videos = media.filter { it.isVideo }.mapTo(HashSet()) { it.uri }
         val photos = uris.filter { it !in videos }
         if (photos.isEmpty()) return
