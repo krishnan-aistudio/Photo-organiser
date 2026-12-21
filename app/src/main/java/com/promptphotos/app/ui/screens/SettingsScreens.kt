@@ -121,6 +121,8 @@ private class SettingRow(
     val value: String? = null,
     val checked: Boolean? = null,
     val pro: Boolean = false,
+    /** Pro feature after the free trial: the row shows a lock and only opens the Upgrade dialog. */
+    val proLocked: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -155,7 +157,9 @@ private fun SettingsRowView(r: SettingRow) {
             r.value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp),
         )
-        if (r.checked != null) {
+        if (r.proLocked) {
+            Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+        } else if (r.checked != null) {
             Spacer(Modifier.width(8.dp))
             Switch(checked = r.checked, onCheckedChange = { r.onClick() })
         } else {
@@ -200,6 +204,9 @@ fun SettingsScreen(vm: AppViewModel) {
     val b = vm.backup
 
     val pro = vm.proStatus
+    /** After the trial a Pro row only opens the Upgrade dialog. */
+    fun locked(f: ProFeature) = f.isPro && !vm.proUnlocked
+    fun proTap(f: ProFeature, open: () -> Unit): () -> Unit = { if (locked(f)) vm.askUpgrade(f) else open() }
     val groups: List<List<SettingRow>> = listOf(
         // Pro status; tapping explains Upgrade. The test switches show only while PRO_TEST_MENU is on.
         buildList {
@@ -225,11 +232,13 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null,
-                pro = ProFeature.READ_TEXT.isPro) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+                pro = ProFeature.READ_TEXT.isPro, proLocked = locked(ProFeature.READ_TEXT),
+                onClick = proTap(ProFeature.READ_TEXT) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) }),
             // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
             SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
-                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { vm.updateVisualSort(!vm.visualSort) },
+                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro, proLocked = locked(ProFeature.VISUAL_SORT),
+                onClick = proTap(ProFeature.VISUAL_SORT) { vm.updateVisualSort(!vm.visualSort) }),
             // ML Kit label rules (the older way of sorting by what is in the picture).
             SettingRow(Icons.AutoMirrored.Outlined.Label, "Natural sorting", "set_labelSorting", "ml kit labels smart categories sorting",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
@@ -248,7 +257,9 @@ fun SettingsScreen(vm: AppViewModel) {
         buildList {
             add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
             add(SettingRow(Icons.Outlined.Lock, "Locked categories", "set_locked", "lock private fingerprint pattern password pin hide",
-                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
+                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro,
+                proLocked = locked(ProFeature.LOCKED_CATEGORIES),
+                onClick = proTap(ProFeature.LOCKED_CATEGORIES) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) }))
             add(SettingRow(Icons.Outlined.PhotoLibrary, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
             if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
                 SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },

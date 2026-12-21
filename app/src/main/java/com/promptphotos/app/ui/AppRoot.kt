@@ -122,6 +122,7 @@ import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
 import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.ui.screens.SettingsPages
 import com.promptphotos.app.ui.components.ProGate
 import com.promptphotos.app.ui.components.UpgradeDialog
 import androidx.compose.material.icons.outlined.Description
@@ -141,6 +142,11 @@ private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
         if (vm.lockedCategories.any { r.key == it || r.key.startsWith("$it.") }) null else ProFeature.SMART_CATEGORIES
     Route.VideoReview, is Route.VideoReviewList -> ProFeature.VIDEO_REVIEW
     is Route.DocCategory, is Route.DocFile -> ProFeature.DOCS
+    is Route.SettingsPage -> when (r.page) {
+        SettingsPages.TEXT -> ProFeature.READ_TEXT
+        SettingsPages.LOCK -> ProFeature.LOCKED_CATEGORIES
+        else -> null
+    }
     else -> null
 }
 
