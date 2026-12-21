@@ -159,12 +159,15 @@ All ad settings are at the top of `app/build.gradle.kts`:
 
 ```kotlin
 val adsEnabled = true
-val admobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST app id
-val bannerAdUnitId = "ca-app-pub-3940256099942544/9214589741" // Google TEST banner
+val admobAppId = "ca-app-pub-2027833420442132~3281830805"     // the app's AdMob app id (release)
+val bannerAdUnitId = "ca-app-pub-2027833420442132/3940306355" // the app's banner (release)
+val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST ids (debug)
+val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 ```
 
-Replace both ids with your own from the AdMob console before release, or set `adsEnabled =
-false`. Set up the consent message in AdMob → *Privacy & messaging*. The Play *Data safety*
+Release builds show real ads; debug builds and the emulator tests show Google's test ads. Set
+`adsEnabled = false` to ship without ads. Set up the
+consent message in AdMob → *Privacy & messaging*. The Play *Data safety*
 form must declare the AdMob SDK.
 
 ## Tests
