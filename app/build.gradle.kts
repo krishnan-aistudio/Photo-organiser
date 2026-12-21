@@ -15,11 +15,14 @@ plugins {
 }
 
 // ---------------------------------------------------------------- Ads configuration
-// Google's public TEST ids. Replace all three with your own AdMob ids before publishing,
-// or set ADS_ENABLED to false to ship without ads. Nothing else in the code needs changing.
+// Release builds use the app's own AdMob ids; debug builds (and the emulator tests) use Google's
+// public TEST ids so no real ads are loaded or clicked while developing. Set ADS_ENABLED to
+// false to ship without ads. Nothing else in the code needs changing.
 val adsEnabled = true
-val admobAppId = "ca-app-pub-3940256099942544~3347511713"
-val bannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+val admobAppId = "ca-app-pub-2027833420442132~3281830805"
+val bannerAdUnitId = "ca-app-pub-2027833420442132/3940306355"
+val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 
 // Android settings.
 android {
@@ -39,12 +42,10 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
-        buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
         // Settings > "Pro test switches" (start trial, end trial, act as paid). On in every build
         // until Play Billing is added, so the trial can be tried on a phone; build with
         // -PproTestMenu=false (or set it to false here) before publishing on Google Play.
         buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "true"))
-        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     // Release signing key. It is never committed: it comes from GitHub Actions secrets (environment
@@ -75,7 +76,15 @@ android {
 
     // Release build: R8 shrinking and resource shrinking.
     buildTypes {
+        // Debug: Google's test ads.
+        debug {
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerAdUnitId\"")
+            manifestPlaceholders["admobAppId"] = testAdmobAppId
+        }
         release {
+            // Release: the app's real AdMob ids.
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
+            manifestPlaceholders["admobAppId"] = admobAppId
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
