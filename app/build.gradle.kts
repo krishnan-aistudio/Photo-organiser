@@ -42,10 +42,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
-        // Settings > "Pro test switches" (start trial, end trial, act as paid). On in every build
-        // until Play Billing is added, so the trial can be tried on a phone; build with
-        // -PproTestMenu=false (or set it to false here) before publishing on Google Play.
-        buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "true"))
+        // Settings > "Pro test switches" (start trial, end trial, act as paid). Off: build with
+        // -PproTestMenu=true to bring it back for testing.
+        buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "false"))
     }
 
     // Release signing key. It is never committed: it comes from GitHub Actions secrets (environment
