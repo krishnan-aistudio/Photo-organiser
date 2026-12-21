@@ -121,11 +121,27 @@ import com.promptphotos.app.ui.screens.VideosTab
 import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.ui.components.ProGate
+import com.promptphotos.app.ui.components.UpgradeDialog
 import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
 
 /** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
+/** The Pro feature a screen belongs to, so it gets the Upgrade overlay after the trial; null for free screens. */
+private fun proFeatureOf(r: Route): ProFeature? = when (r) {
+    Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
+    Route.Blurred -> ProFeature.BLURRED_PHOTOS
+    Route.Organise -> ProFeature.PROMPT_ORGANISE
+    Route.Insights -> ProFeature.STORAGE_INSIGHTS
+    // Single category pages stay open, so photos already sorted can still be found.
+    Route.SmartCategories, Route.SmartCategoryManage -> ProFeature.SMART_CATEGORIES
+    Route.VideoReview, is Route.VideoReviewList -> ProFeature.VIDEO_REVIEW
+    is Route.DocCategory, is Route.DocFile -> ProFeature.DOCS
+    else -> null
+}
+
 fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -225,6 +241,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     // so Back returns to the same spot instead of the top. Keyed by stack position + route.
     val key = screenKey(vm.stack.lastIndex, r)
     screenStates.SaveableStateProvider(key) {
+    // Pro screens get the Upgrade overlay once the free trial is over.
+    ProGate(vm, proFeatureOf(r)) {
     when (r) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
@@ -263,6 +281,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
     }
     }
+    }
         // The floating bar stays inside an album, with Albums highlighted (hidden while selecting).
         if (vm.stack.last() is Route.AlbumDetail && vm.selectionScope == null) {
             FloatingNavBar(vm, Modifier.align(Alignment.BottomCenter), inAlbum = true)
@@ -297,6 +316,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
     // The one delete confirmation dialog (any screen).
     DeleteMediaDialog(vm)
+    // The Upgrade dialog (Pro overlay or a Pro switch after the trial).
+    UpgradeDialog(vm)
 }
 
 /**
@@ -316,7 +337,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
             Tabs.VIDEOS -> VideosTab(vm)
             Tabs.ALBUMS -> AlbumsTab(vm)
             Tabs.ORGANISE -> OrganiseTab(vm, access)
-            Tabs.DOCS -> if (Tabs.SHOW_DOCS) DocsTab(vm, access) else PhotosTab(vm)
+            Tabs.DOCS -> if (Tabs.SHOW_DOCS) ProGate(vm, ProFeature.DOCS) { DocsTab(vm, access) } else PhotosTab(vm)
             else -> CleanUpTab(vm, access)
         }
         }

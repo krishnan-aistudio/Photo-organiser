@@ -96,7 +96,11 @@ import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.ui.components.ProBadge
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.domain.plural
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
@@ -195,7 +199,20 @@ fun SettingsScreen(vm: AppViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val b = vm.backup
 
+    val pro = vm.proStatus
     val groups: List<List<SettingRow>> = listOf(
+        // Pro status; tapping explains Upgrade. The test switches show only while PRO_TEST_MENU is on.
+        buildList {
+            add(SettingRow(Icons.Outlined.WorkspacePremium, "Gallery Organiser Pro", "set_pro", "pro upgrade trial subscription buy",
+                when (pro.state) {
+                    ProState.PAID -> "On"
+                    ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
+                    ProState.EXPIRED -> "Trial ended"
+                }, pro = true) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
+            if (BuildConfig.PRO_TEST_MENU) add(
+                SettingRow(Icons.Outlined.Science, "Pro test switches", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
+            )
+        },
         listOf(
             SettingRow(Icons.Outlined.Folder, "Folders", "set_folders", "scan library storage",
                 if (vm.allFolders || vm.selectedFolders.isEmpty()) "Whole phone" else "${vm.selectedFolders.size} chosen") { vm.push(Route.Folders) },
@@ -300,6 +317,7 @@ object SettingsPages {
     const val BACKUP = "backup"
     const val ABOUT = "about"
     const val LOCK = "lock"
+    const val PRO_TEST = "proTest"
 }
 
 /** A Settings detail page: text reading, Drive backup or About. */
@@ -309,6 +327,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     val title = when (page) {
         SettingsPages.TEXT -> "Read text in photos"
         SettingsPages.BACKUP -> "Google Drive backup"
+        SettingsPages.PRO_TEST -> "Pro test switches"
         else -> "About"
     }
     Scaffold(
@@ -335,6 +354,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                             }
                         }
                         SettingsPages.BACKUP -> BackupSettings(vm)
+                        SettingsPages.PRO_TEST -> ProTestSwitches(vm)
                         else -> {
                             Text("Gallery Organiser", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -503,4 +523,21 @@ fun PrivacyPolicyScreen(vm: AppViewModel) {
             item { TextButton(onClick = { vm.pop() }) { Text("Done") } }
         }
     }
+}
+
+/** Test switches for the free trial and Pro, so every state can be tried without paying. */
+@Composable
+private fun ProTestSwitches(vm: AppViewModel) {
+    val s = vm.proStatus
+    Text(
+        when (s.state) {
+            ProState.PAID -> "Now: Pro (paid)"
+            ProState.TRIAL -> "Now: trial, ${plural(s.daysLeft, "day")} left"
+            ProState.EXPIRED -> "Now: trial ended, not paid"
+        },
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("proTestState"),
+    )
+    Button(onClick = { vm.proTestStartTrial() }, modifier = Modifier.fillMaxWidth().testTag("proTestTrial")) { Text("Start trial") }
+    OutlinedButton(onClick = { vm.proTestExpire() }, modifier = Modifier.fillMaxWidth().testTag("proTestExpire")) { Text("Skip to day 8 (trial ended)") }
+    OutlinedButton(onClick = { vm.proTestPaid() }, modifier = Modifier.fillMaxWidth().testTag("proTestPaid")) { Text("Pretend I paid") }
 }

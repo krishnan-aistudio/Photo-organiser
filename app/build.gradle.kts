@@ -40,6 +40,10 @@ android {
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
         buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
+        // Settings > "Pro test switches" (start trial, end trial, act as paid). On in every build
+        // until Play Billing is added, so the trial can be tried on a phone; build with
+        // -PproTestMenu=false (or set it to false here) before publishing on Google Play.
+        buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "true"))
         manifestPlaceholders["admobAppId"] = admobAppId
     }
 

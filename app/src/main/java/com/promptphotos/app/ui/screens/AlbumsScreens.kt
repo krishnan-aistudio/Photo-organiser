@@ -20,7 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.promptphotos.app.domain.DeviceAlbums
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.ShareAllButton
 import com.promptphotos.app.ui.components.TileShareButton

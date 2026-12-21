@@ -49,7 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.Tabs
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.domain.formatBytes

@@ -91,7 +91,7 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.AccessActions
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.FloatingBarSpace

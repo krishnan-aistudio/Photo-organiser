@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.ui.AccessActions
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.CategoryRow
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.LargeTitleHeader

@@ -145,7 +145,7 @@ import com.promptphotos.app.smartcat.SmartClassifier
 import com.promptphotos.app.smartcat.SmartTag
 import com.promptphotos.app.smartcat.ProvenanceStatus
 import com.promptphotos.app.smartcat.Source
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.ShareAllButton
 import com.promptphotos.app.ui.components.TileShareButton
 import com.promptphotos.app.ui.components.AppCard

@@ -51,7 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.security.LockMethod
 import com.promptphotos.app.security.LockSecret
-import com.promptphotos.app.ui.components.ProFeature
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.PatternPad
 import kotlinx.coroutines.launch
