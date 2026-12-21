@@ -1,8 +1,8 @@
 /*
   FILE OVERVIEW
   All advertising (AdMob) and the consent form (Google UMP), kept away from the app's logic.
-  Ad ids and the on/off switch come from build.gradle.kts. One banner sits under every screen
-  until Pro is bought (AppRoot.MainApp).
+  Ad ids and the on/off switch come from build.gradle.kts. Banners appear only on Albums and
+  Insights, never on clean-up, deletion or photo screens.
 */
 
 package com.promptphotos.app.ads
@@ -22,12 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import android.util.Log
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.MobileAds
@@ -40,7 +35,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * All advertising lives here, away from the app's logic. Ad ids come from build.gradle.kts.
  *
- * One banner under every screen until Pro is bought; no ad ever blocks a feature.
+ * Rules kept by the screens: banners only on Albums and Insights; never on the
+ * clean-up review, deletion or photo preview screens; no ad ever blocks a feature.
  */
 object Ads {
     /** Makes sure the SDK is initialised only once. */
@@ -49,8 +45,6 @@ object Ads {
     val ready = mutableStateOf(false)
     /** True when the user is in a region where a privacy-options entry point is required. */
     val privacyOptionsRequired = mutableStateOf(false)
-    /** Last banner result, shown in Settings > About so a missing ad can be explained. */
-    val status = mutableStateOf("Starting")
 
     /** Asks for consent where the law requires it (EEA/UK), then starts the ad SDK. */
     fun start(activity: Activity) {
@@ -82,7 +76,7 @@ object Ads {
     /** Initialises the Mobile Ads SDK once; banners appear when it is ready. */
     private fun initSdk(activity: Activity) {
         if (!started.compareAndSet(false, true)) return
-        MobileAds.initialize(activity.applicationContext) { ready.value = true; status.value = "Loading" }
+        MobileAds.initialize(activity.applicationContext) { ready.value = true }
     }
 
     /** Lets the user change their ad consent (Settings → Privacy). */
@@ -99,12 +93,10 @@ fun BannerAd(modifier: Modifier = Modifier) {
     /** Re-composes when the SDK becomes ready. */
     val ready by Ads.ready
     if (!ready) return
-    /** True once an ad is showing; the label waits for it so no empty strip is shown. */
-    var loaded by remember { mutableStateOf(false) }
     /** Banner width = screen width minus the screen's side padding. */
     val widthDp = LocalConfiguration.current.screenWidthDp - 32
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (loaded) Text(
+        Text(
             "Advertisement", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 2.dp),
         )
@@ -115,29 +107,11 @@ fun BannerAd(modifier: Modifier = Modifier) {
                 AdView(ctx).apply {
                     setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(ctx, widthDp))
                     adUnitId = BuildConfig.BANNER_AD_UNIT_ID
-                    val view = this
-                    /** Loads again; kept in the tag so it can be cancelled when the banner goes away. */
-                    val retry = Runnable { view.loadAd(AdRequest.Builder().build()) }
-                    tag = retry
-                    adListener = object : AdListener() {
-                        override fun onAdLoaded() { loaded = true; Ads.status.value = "Showing" }
-                        override fun onAdFailedToLoad(error: LoadAdError) {
-                            Ads.status.value = when (error.code) {
-                                AdRequest.ERROR_CODE_NO_FILL -> "No ad to show yet"
-                                AdRequest.ERROR_CODE_NETWORK_ERROR -> "No connection"
-                                AdRequest.ERROR_CODE_INVALID_REQUEST -> "Ad setup problem"
-                                else -> "Not loaded"
-                            } + " (code ${error.code})"
-                            Log.w("Ads", "Banner failed: ${error.code} ${error.message}")
-                            // New ad units often have nothing to show at first: try again in a minute.
-                            view.postDelayed(retry, 60_000)
-                        }
-                    }
                     loadAd(AdRequest.Builder().build())
                 }
             },
             // Free the ad view when it leaves the screen.
-            onRelease = { v -> (v.tag as? Runnable)?.let { v.removeCallbacks(it) }; v.destroy() },
+            onRelease = { it.destroy() },
         )
     }
 }
