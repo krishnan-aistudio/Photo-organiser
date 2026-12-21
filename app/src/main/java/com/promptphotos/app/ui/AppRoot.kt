@@ -130,13 +130,15 @@ import com.promptphotos.app.ui.components.FeedbackSnackbar
 
 /** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
 /** The Pro feature a screen belongs to, so it gets the Upgrade overlay after the trial; null for free screens. */
-private fun proFeatureOf(r: Route): ProFeature? = when (r) {
+private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
     Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
     Route.Blurred -> ProFeature.BLURRED_PHOTOS
     Route.Organise -> ProFeature.PROMPT_ORGANISE
     Route.Insights -> ProFeature.STORAGE_INSIGHTS
-    // Single category pages stay open, so photos already sorted can still be found.
-    Route.SmartCategories, Route.SmartCategoryManage -> ProFeature.SMART_CATEGORIES
+    Route.SmartCategories, Route.SmartCategoryManage, is Route.SmartCategoryAssign -> ProFeature.SMART_CATEGORIES
+    // Category pages too, except categories the user locked: those always stay reachable.
+    is Route.SmartCategoryDetail ->
+        if (vm.lockedCategories.any { r.key == it || r.key.startsWith("$it.") }) null else ProFeature.SMART_CATEGORIES
     Route.VideoReview, is Route.VideoReviewList -> ProFeature.VIDEO_REVIEW
     is Route.DocCategory, is Route.DocFile -> ProFeature.DOCS
     else -> null
@@ -242,7 +244,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     val key = screenKey(vm.stack.lastIndex, r)
     screenStates.SaveableStateProvider(key) {
     // Pro screens get the Upgrade overlay once the free trial is over.
-    ProGate(vm, proFeatureOf(r)) {
+    ProGate(vm, proFeatureOf(vm, r)) {
     when (r) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
