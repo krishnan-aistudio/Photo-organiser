@@ -19,6 +19,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -121,6 +124,8 @@ import com.promptphotos.app.ui.screens.VideosTab
 import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
+import com.promptphotos.app.ads.BannerAd
+import com.promptphotos.app.BuildConfig
 import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
@@ -214,7 +219,10 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         onDispose { }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // One ad banner under every screen; the screens above it lose the navigation-bar space it takes.
+    val showAds = BuildConfig.ADS_ENABLED
+    Column(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().weight(1f).then(if (showAds) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
     // The screen for the route on top of the stack. Locked category screens ask for unlock first.
     val r = vm.stack.last()
     val privateRoute = IdLock.isPrivateRoute(vm, r)
@@ -294,6 +302,11 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                 .padding(bottom = if (vm.stack.size == 1) FloatingBarSpace + 8.dp else 8.dp),
         )
+    }
+    if (showAds) BannerAd(
+        Modifier.background(if (LocalGlass.current) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.background)
+            .navigationBarsPadding().padding(vertical = 4.dp).testTag("adBanner"),
+    )
     }
     // The one delete confirmation dialog (any screen).
     DeleteMediaDialog(vm)
