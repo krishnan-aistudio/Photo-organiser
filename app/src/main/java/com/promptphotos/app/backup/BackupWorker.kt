@@ -2,7 +2,7 @@
   FILE OVERVIEW
   The background job that copies the chosen categories and albums to Google Drive, and the
   scheduler that runs it once a day (and on "Back up now"), on Wi-Fi only unless the user allows
-  mobile data. Each category or album gets its own folder inside "FrameSort Gallery" in My Drive.
+  mobile data. Each category or album gets its own folder inside "FrameSort" in My Drive.
 */
 
 package com.promptphotos.app.backup
@@ -87,7 +87,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         val members = targets.associate { it.first.id to it.second }
         val names = targets.associate { it.first.id to it.first.name }
 
-        // Start again with fresh folders if "FrameSort Gallery" was deleted in Drive.
+        // Start again with fresh folders if "FrameSort" was deleted in Drive.
         if (store.rootFolderId.isNotEmpty() && !drive.folderAlive(store.rootFolderId)) store.forgetDrive()
         val todo = BackupPlanner.plan(members, store.uploaded())
         if (todo.isEmpty()) return "Up to date"
@@ -136,7 +136,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
     }
 
-    /** The Drive folder of a target, created (with "FrameSort Gallery" above it) when missing. */
+    /** The Drive folder of a target, created (with "FrameSort" above it) when missing. */
     private suspend fun folderFor(
         drive: DriveClient, store: BackupStore, targetId: String, name: String,
         checked: MutableSet<String>, remade: MutableSet<String>,

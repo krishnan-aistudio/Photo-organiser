@@ -5,4 +5,4 @@ PURPOSE
 Continuous integration "Build APK" (GitHub Actions). On every push/pull request: unit tests,
 compile instrumented tests, build release APKs, upload APKs and reports as artifacts, publish a
 changed Room schema to the room-schemas branch. On main it also replaces the "latest" release with
-FrameSortGallery.apk (most phones) and FrameSortGallery-universal.apk.
+FrameSort.apk (most phones) and FrameSort-universal.apk.

@@ -95,7 +95,7 @@ object SmartAlbums {
         },
         SmartAlbum(
             "viewed", "Recently Viewed",
-            "Photos you opened in FrameSort Gallery. Views in other gallery apps can't be seen by this app.", false, AlbumGroup.SMART,
+            "Photos you opened in FrameSort. Views in other gallery apps can't be seen by this app.", false, AlbumGroup.SMART,
             naturalOrder = true,
         ) { ps, c ->
             if (c.viewed.isEmpty()) emptyList()

@@ -38,7 +38,7 @@ class BackupStore(ctx: Context) {
         get() = p.getBoolean("chargingOnly", false)
         set(v) = p.edit().putBoolean("chargingOnly", v).apply()
 
-    /** Drive id of the "FrameSort Gallery" folder, once created. */
+    /** Drive id of the "FrameSort" folder, once created. */
     var rootFolderId: String
         get() = p.getString("root", "") ?: ""
         set(v) = p.edit().putString("root", v).apply()

@@ -2,4 +2,5 @@ FILE: app/src/main/res/values/strings.xml
 =========================================
 
 PURPOSE
-Android string resources; contains the app name "FrameSort Gallery". Screen texts are in Compose code.
+Android string resources; contains the full app name "FrameSort – Gallery Organizer" and the
+short launcher name "FrameSort". Screen texts are in Compose code.

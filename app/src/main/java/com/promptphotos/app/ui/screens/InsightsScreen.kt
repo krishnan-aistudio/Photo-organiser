@@ -114,7 +114,7 @@ fun InsightsTab(vm: AppViewModel, asScreen: Boolean = false) {
                         "Photos, videos and screenshots count only what this app can see" +
                             (if (!vm.allFolders && vm.selectedFolders.isNotEmpty()) " in your chosen folders" else "") +
                             ". \"Apps & other files\" is everything else on the phone; other apps' private files can't be read. " +
-                            "FrameSort Gallery itself uses ${formatBytes(vm.appDataBytes)}.",
+                            "FrameSort itself uses ${formatBytes(vm.appDataBytes)}.",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp),
                     )
                 }

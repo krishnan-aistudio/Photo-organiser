@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Text resources. Only the app name lives here; screen text is in the Compose code.
+  Text resources. Only the app names live here; screen text is in the Compose code.
 -->
 <resources>
-    <string name="app_name">FrameSort Gallery</string>
+    <!-- Full name: Android Settings, installer. -->
+    <string name="app_name">FrameSort – Gallery Organizer</string>
+    <!-- Under the home screen icon, where the full name would be cut off. -->
+    <string name="launcher_name">FrameSort</string>
 </resources>

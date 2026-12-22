@@ -86,7 +86,7 @@ import com.promptphotos.app.ui.theme.Brand
 import com.promptphotos.app.ui.theme.Glass
 import com.promptphotos.app.ui.theme.LocalGlass
 
-/** The FrameSort Gallery mark: two stacked photo frames with a sun and hills. */
+/** The FrameSort mark: two stacked photo frames with a sun and hills. */
 @Composable
 fun AppLogo(size: Dp = 96.dp) {
     Box(
