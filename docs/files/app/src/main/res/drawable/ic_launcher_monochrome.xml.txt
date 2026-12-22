@@ -1,0 +1,6 @@
+FILE: app/src/main/res/drawable/ic_launcher_monochrome.xml
+==========================================================
+
+PURPOSE
+One-colour version of the launcher icon foreground, used by Android 13+ themed icons. The hills and
+sun are cut out of the top row so they stay visible when Android tints the icon.

@@ -3,7 +3,7 @@
   Android 12+ version of the window theme, adding the system splash screen colours and icon.
 -->
 <resources>
-    <!-- Android 12+ system splash: the app icon on brand blue, then the in-app splash takes over. -->
+    <!-- Android 12+ system splash: the app icon on brand teal, then the in-app splash takes over. -->
     <style name="Theme.GalleryOrganiser" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/brand_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

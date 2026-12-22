@@ -33,9 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-/** Gallery Organiser design system: blue brand mark, teal accent, light grey background, white cards, navy text. */
+/** FrameSort design system: teal brand mark and accent, light grey background, white cards, navy text. */
 object Brand {
-    /** Brand blue (logo, splash and charts). */
+    /** Brand blue (charts and onboarding). */
     val Blue = Color(0xFF1677F2)
     /** Darker blue for gradients and contrast. */
     val BlueDeep = Color(0xFF0B3FB0)
@@ -73,10 +73,10 @@ object Brand {
     /** Chart colour: free space. */
     val ChartFree = Color(0xFFE3E8F2)
 
-    /** Gradient for hero cards. */
-    val heroGradient = Brush.linearGradient(listOf(Color(0xFF2D9BFF), BlueDeep))
+    /** Gradient behind the logo; same colours as the launcher icon. */
+    val heroGradient = Brush.linearGradient(listOf(Color(0xFF19B8A2), Color(0xFF0B5C57)))
     /** Gradient for the splash screen. */
-    val splashGradient = Brush.verticalGradient(listOf(Color(0xFF2D9BFF), BlueDeep))
+    val splashGradient = Brush.verticalGradient(listOf(Teal, Color(0xFF0B4A46)))
 }
 
 /** Light colour scheme (the default design). */
