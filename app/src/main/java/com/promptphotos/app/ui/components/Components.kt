@@ -57,7 +57,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -86,32 +85,25 @@ import com.promptphotos.app.ui.theme.Brand
 import com.promptphotos.app.ui.theme.Glass
 import com.promptphotos.app.ui.theme.LocalGlass
 
-/** The Gallery Organiser mark: two stacked photo frames with a sun and hills. */
+/** The FrameSort mark: rows sorted long to short that form an F, with a photo in the top row. */
 @Composable
 fun AppLogo(size: Dp = 96.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size * 0.26f)).background(Brand.heroGradient),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(Modifier.size(size * 0.62f)) {
-            val w = this.size.width
-            val h = this.size.height
-            rotate(-10f) {
-                drawRoundRect(Color(0xFFBFE3FF), Offset(w * 0.02f, h * 0.10f), Size(w * 0.80f, h * 0.66f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f))
-            }
-            drawRoundRect(Color.White, Offset(w * 0.16f, h * 0.24f), Size(w * 0.82f, h * 0.68f), androidx.compose.ui.geometry.CornerRadius(w * 0.08f))
-            drawRoundRect(Brand.Blue, Offset(w * 0.21f, h * 0.30f), Size(w * 0.72f, h * 0.56f), androidx.compose.ui.geometry.CornerRadius(w * 0.04f))
-            drawCircle(Color(0xFFFFD54A), w * 0.07f, Offset(w * 0.78f, h * 0.43f))
-            val hill = androidx.compose.ui.graphics.Path().apply {
-                moveTo(w * 0.21f, h * 0.86f)
-                lineTo(w * 0.45f, h * 0.56f)
-                lineTo(w * 0.62f, h * 0.74f)
-                lineTo(w * 0.72f, h * 0.64f)
-                lineTo(w * 0.93f, h * 0.86f)
-                close()
-            }
-            drawPath(hill, Color(0xFF7CE0B0))
+    Canvas(Modifier.size(size).clip(RoundedCornerShape(size * 0.26f)).background(Brand.heroGradient)) {
+        // Same coordinates as ic_launcher_foreground.xml, whose visible area is 72 units wide starting at 18.
+        val u = this.size.width / 72f
+        fun at(x: Float, y: Float) = Offset((x - 18f) * u, (y - 18f) * u)
+        fun row(x: Float, y: Float, w: Float, h: Float) =
+            drawRoundRect(Color.White, at(x, y), Size(w * u, h * u), androidx.compose.ui.geometry.CornerRadius(4f * u))
+        row(36f, 32f, 38f, 17f)
+        row(36f, 51.5f, 28f, 11f)
+        row(36f, 65f, 13f, 12f)
+        val hills = androidx.compose.ui.graphics.Path().apply {
+            at(40f, 46f).let { moveTo(it.x, it.y) }
+            listOf(at(48.5f, 36.5f), at(54.5f, 42.9f), at(58.1f, 39.5f), at(64.5f, 46f)).forEach { lineTo(it.x, it.y) }
+            close()
         }
+        drawPath(hills, Brand.Teal)
+        drawCircle(Brand.Amber, 2.7f * u, at(66.6f, 38.4f))
     }
 }
 

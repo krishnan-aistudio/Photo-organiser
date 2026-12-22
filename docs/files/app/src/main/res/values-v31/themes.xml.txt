@@ -2,5 +2,5 @@ FILE: app/src/main/res/values-v31/themes.xml
 ============================================
 
 PURPOSE
-Same window theme for Android 12+, plus the system splash screen (deep blue background with the app
+Same window theme for Android 12+, plus the system splash screen (deep teal background with the app
 icon), after which the in-app splash takes over.

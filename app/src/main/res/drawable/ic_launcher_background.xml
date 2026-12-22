@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Launcher icon background: a vector blue gradient.
+  Launcher icon background: a vector teal gradient.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -9,8 +9,8 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
-                android:startX="0" android:startY="0" android:endX="108" android:endY="108"
-                android:startColor="#2D9BFF" android:endColor="#0B3FB0" />
+                android:startX="18" android:startY="18" android:endX="90" android:endY="90"
+                android:startColor="#19B8A2" android:endColor="#0B5C57" />
         </aapt:attr>
     </path>
 </vector>

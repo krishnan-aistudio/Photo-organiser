@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  One-colour version of the launcher icon, for Android 13+ themed icons.
+  Android tints every opaque pixel the same, so the hills and sun are holes in the top row.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF" android:fillType="evenOdd"
+        android:pathData="M40,32h30a4,4 0,0 1,4 4v9a4,4 0,0 1,-4 4h-30a4,4 0,0 1,-4 -4v-9a4,4 0,0 1,4 -4zM40,46l8.5,-9.5 6,6.4 3.6,-3.4 6.4,6.5zM63.9,38.4a2.7,2.7 0,1 1,5.4 0a2.7,2.7 0,1 1,-5.4 0z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,51.5h20a4,4 0,0 1,4 4v3a4,4 0,0 1,-4 4h-20a4,4 0,0 1,-4 -4v-3a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M40,65h5a4,4 0,0 1,4 4v4a4,4 0,0 1,-4 4h-5a4,4 0,0 1,-4 -4v-4a4,4 0,0 1,4 -4z" />
+</vector>
