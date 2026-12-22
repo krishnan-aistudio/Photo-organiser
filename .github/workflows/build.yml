@@ -76,7 +76,7 @@ jobs:
         run: |
           gradle bundleRelease --stacktrace
           cp app/build/outputs/bundle/release/app-release.aab "FrameSort-${VERSION_CODE}.aab"
-          jarsigner -verify "FrameSort-${VERSION_CODE}.aab" | grep -q "jar verified"
+          .github/scripts/check-bundle.sh "FrameSort-${VERSION_CODE}.aab" "$VERSION_CODE"
 
       # The bundle as a downloadable artifact (Actions > this run > Artifacts).
       - uses: actions/upload-artifact@v4
