@@ -89,8 +89,8 @@ fun SplashScreen(onDone: () -> Unit) {
             AppLogo(112.dp)
             Spacer(Modifier.height(20.dp))
             Row {
-                Text("Gallery ", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Organiser", color = Color(0xFF8FE6FF), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text("FrameSort ", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Gallery", color = Color(0xFF8FE6FF), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
             }
             Text("Photo & Video Cleaner", color = Color.White.copy(alpha = .9f), fontSize = 17.sp)
             Spacer(Modifier.height(18.dp))
@@ -144,8 +144,8 @@ fun OnboardingScreen(onDone: () -> Unit) {
                 Box(Modifier.height(280.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { p.art() }
                 if (i == 0) {
                     Row {
-                        Text("Gallery ", color = Brand.BlueDeep, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Organiser", color = Brand.Blue, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("FrameSort ", color = Brand.BlueDeep, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Gallery", color = Brand.Blue, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Spacer(Modifier.height(10.dp))
                 }
