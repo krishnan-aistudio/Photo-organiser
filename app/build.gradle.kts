@@ -26,15 +26,17 @@ val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 
 // Android settings.
 android {
-    // Package name used for generated code (R, BuildConfig).
+    // Package of the source code and generated classes (R, BuildConfig). Not visible to users;
+    // it stays as it was when the app id below changed.
     namespace = "com.promptphotos.app"
     // Android SDK the app is compiled against.
     compileSdk = 35
 
     // Values baked into the app.
     defaultConfig {
-        // Kept from v1 so the new version installs over the old one and keeps its scans.
-        applicationId = "com.promptphotos.app"
+        // The app's identity on phones and Google Play; it can't change after the first Play upload.
+        // Builds before the FrameSort rename used com.promptphotos.app, so Android treats them as another app.
+        applicationId = "com.framesort.gallery"
         minSdk = 29
         targetSdk = 35
         versionCode = 9

@@ -63,5 +63,5 @@ object BackupPlanner {
         name.replace(Regex("[\\p{Cntrl}/\\\\]"), " ").replace(Regex("\\s+"), " ").trim().take(100).ifEmpty { "Untitled" }
 
     /** Name of the top folder in the user's Drive. */
-    const val ROOT_FOLDER = "Gallery Organiser"
+    const val ROOT_FOLDER = "FrameSort"
 }

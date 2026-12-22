@@ -1,0 +1,9 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/BrandNameTest.kt
+================================================================================
+
+PURPOSE
+Checks the app name where people see it: "FrameSort – Gallery Organizer" in Android Settings,
+"FrameSort" under the home screen icon, and the name on the splash, welcome and About screens.
+It saves a screenshot of each (00_splash, 01_welcome, 07d_about).
+HOW TO RUN
+Instrumented tests workflow (emulator) or gradle connectedDebugAndroidTest.

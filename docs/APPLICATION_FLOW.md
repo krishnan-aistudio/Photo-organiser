@@ -1,4 +1,4 @@
-# How Gallery Organiser works: application flow
+# How FrameSort – Gallery Organizer works: application flow
 
 This document explains how the whole app fits together: what happens when it starts, how photos
 are scanned and organised, how the screens get their data, and how deleting, searching, prompts
@@ -9,7 +9,7 @@ and Smart Categories work. For what each file does, see the per-file notes in
 
 ## 1. The big picture
 
-Gallery Organiser is a single-module Android app written in Kotlin with Jetpack Compose.
+FrameSort is a single-module Android app written in Kotlin with Jetpack Compose.
 Everything is analysed **on the phone**. Photos are never uploaded, never moved and never deleted
 without the user's confirmation in Android's own dialog.
 

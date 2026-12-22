@@ -10,7 +10,7 @@ Optional backup of chosen Smart Categories and albums to the user's own Google D
   other file in the user's Drive.
 - **Categories to back up** opens a picker with the Smart Categories (top-level photo categories)
   and the user's own albums.
-- The photos in each chosen category or album are uploaded to `My Drive/Gallery Organiser/<name>/`,
+- The photos in each chosen category or album are uploaded to `My Drive/FrameSort/<name>/`,
   one folder per category or album. A photo in two chosen categories is uploaded to both folders.
 - **Photos only.** Category lists and other app data are not uploaded.
 - New photos are picked up by a daily `BackupWorker` (WorkManager), and immediately with
@@ -37,7 +37,7 @@ Google Play services recognises the app by its **package name and signing certif
 steps need your own Google account, so only you can do them.
 
 1. **Google Cloud project.** At https://console.cloud.google.com create a project (e.g.
-   "Gallery Organiser").
+   "FrameSort").
 2. **Enable the Google Drive API.** APIs & Services → Library → *Google Drive API* → Enable.
 3. **Consent screen** (Google Auth Platform):
    - *Branding*: app name, user support email, logo (optional), app home page, a **public URL of
@@ -62,7 +62,7 @@ steps need your own Google account, so only you can do them.
    When this file exists, release builds are signed with that key; otherwise they are unsigned.
    On GitHub Actions the key comes from repository secrets (RELEASE_SIGNING.md).
 5. **Android OAuth clients.** Google Auth Platform → Clients → Create client → *Android*, with
-   package name `com.promptphotos.app` and the SHA-1 of each certificate that signs builds people
+   package name `com.framesort.gallery` and the SHA-1 of each certificate that signs builds people
    install. Get a SHA-1 with
    `keytool -list -v -keystore release.jks -alias upload`.
    Make one client for each of:
