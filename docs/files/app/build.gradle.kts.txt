@@ -7,7 +7,7 @@ The app module's build configuration.
 CONTENTS
 - Plugins: Android application, Kotlin, Compose, KSP.
 - Ads configuration: ADS_ENABLED and AdMob ids (Google's test ids by default).
-- Android: package com.promptphotos.app, compile/target SDK 35, min SDK 29 (Android 10),
+- Android: app id com.framesort.gallery (source code package com.promptphotos.app), compile/target SDK 35, min SDK 29 (Android 10),
   versionCode/versionName, release signing from secrets (docs/RELEASE_SIGNING.md),
   R8 + resource shrinking for release, per-CPU APK splits plus a universal APK, Java 17.
 - KSP: Room generates Kotlin and exports schemas to app/schemas.

@@ -5,7 +5,7 @@ PURPOSE
 The background job that uploads chosen categories and albums to Drive, and its scheduler.
 
 CONTENTS
-- BackupWorker: resolves targets, plans uploads, creates Gallery Organiser/<name> folders,
+- BackupWorker: resolves targets, plans uploads, creates FrameSort/<name> folders,
   uploads with a progress notification, records each upload, reports a short result.
 - resolveTargets(): category membership from SmartCategoryStore.effective, album links from Room.
 - BackupScheduler: daily periodic job + Back up now, with Wi-Fi / charging constraints; stop, cancelAll.

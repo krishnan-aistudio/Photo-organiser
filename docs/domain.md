@@ -1,4 +1,4 @@
-# Gallery Organiser: domain guide (draft for review)
+# FrameSort – Gallery Organizer: domain guide (draft for review)
 
 *Draft written 18 December 2026 from the app as it is on the main branch today. It describes only
 what the app does now, not what is planned.*
@@ -25,7 +25,7 @@ them here rather than inventing rules.
 
 People's phones fill up with thousands of photos, screenshots, forwards and videos. They can't find
 the bill or ID card they photographed, they run out of storage, and they keep duplicate and blurry
-copies they never look at. Gallery Organiser is an Android gallery that sorts the photos and videos
+copies they never look at. FrameSort is an Android gallery that sorts the photos and videos
 already on the phone into categories, helps the owner find things by everyday words, and helps them
 free space safely.
 
