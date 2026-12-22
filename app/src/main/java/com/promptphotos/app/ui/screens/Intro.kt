@@ -139,12 +139,15 @@ fun OnboardingScreen(onDone: () -> Unit) {
             ) {
                 Spacer(Modifier.height(36.dp))
                 Box(Modifier.height(280.dp).fillMaxWidth(), contentAlignment = Alignment.Center) { p.art() }
+                // The glass theme has a dark backdrop, where the brand blues and black are hard to read.
+                val glass = LocalGlass.current
+                val scheme = MaterialTheme.colorScheme
                 if (i == 0) {
-                    Text("FrameSort", color = Brand.BlueDeep, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Gallery Organizer", color = Brand.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("FrameSort", color = if (glass) scheme.onBackground else Brand.BlueDeep, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Gallery Organizer", color = if (glass) scheme.primary else Brand.Blue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                 }
-                Text(p.title, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                Text(p.title, color = if (glass) scheme.onBackground else Color.Unspecified, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(10.dp))
                 Text(p.body, fontSize = 16.sp, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
