@@ -24,13 +24,16 @@ val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500"
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 
+// True for `gradle bundleRelease`, which makes the .aab file Google Play needs (docs/RELEASE_SIGNING.md).
+val buildingBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(":").startsWith("bundle") }
+
 // Android settings.
 android {
     // Package of the source code and generated classes (R, BuildConfig). Not visible to users;
     // it stays as it was when the app id below changed.
     namespace = "com.promptphotos.app"
     // Android SDK the app is compiled against.
-    compileSdk = 35
+    compileSdk = 36
 
     // Values baked into the app.
     defaultConfig {
@@ -38,12 +41,16 @@ android {
         // Builds before the FrameSort rename used com.promptphotos.app, so Android treats them as another app.
         applicationId = "com.framesort.gallery"
         minSdk = 29
-        targetSdk = 35
-        versionCode = 9
+        targetSdk = 36
+        // Google Play refuses a version code it has already seen, so CI passes its run number.
+        versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 9
         versionName = "2.5.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
+
+        // The bundle holds the same two chip types as the APKs below; Play sends each phone only its own.
+        if (buildingBundle) ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Release signing key. It is never committed: it comes from GitHub Actions secrets (environment
@@ -95,7 +102,8 @@ android {
     // The emulator tests pass -PuniversalApk: the x86_64 Android 10 emulator can't run ARM-only APKs.
     splits {
         abi {
-            isEnable = true
+            // Off for the bundle: Play does the splitting itself, and the two don't work together.
+            isEnable = !buildingBundle
             reset()
             include("arm64-v8a", "armeabi-v7a")
             isUniversalApk = project.hasProperty("universalApk")

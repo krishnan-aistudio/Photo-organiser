@@ -1,6 +1,6 @@
 # GitHub Actions workflow "Instrumented tests (emulator)": runs every on-device test (Room, WorkManager,
-# Compose UI, end-to-end pipelines) on Android emulators for API 29 and 34, uploads reports, and pushes
-# the UI walkthrough screenshots to the ui-screenshots-api29/34 branches.
+# Compose UI, end-to-end pipelines) on Android emulators for API 29, 34 and 36, uploads reports, and pushes
+# the UI walkthrough screenshots to the ui-screenshots-api29/34/36 branches.
 
 name: Instrumented tests (emulator)
 
@@ -21,11 +21,11 @@ on:
 jobs:
   emulator:
     runs-on: ubuntu-latest
-    # Android 10 (API 29) and Android 14 (API 34).
+    # Android 10 (API 29), Android 14 (API 34) and Android 16 (API 36, the version the app targets).
     strategy:
       fail-fast: false
       matrix:
-        api-level: [29, 34]
+        api-level: [29, 34, 36]
     steps:
       # Get the code.
       - uses: actions/checkout@v4
@@ -37,7 +37,7 @@ jobs:
       # Gradle with caching.
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
       # Hardware acceleration for the emulator.
       - name: Enable KVM
         run: |
