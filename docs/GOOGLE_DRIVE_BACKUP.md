@@ -62,7 +62,7 @@ steps need your own Google account, so only you can do them.
    When this file exists, release builds are signed with that key; otherwise they are unsigned.
    On GitHub Actions the key comes from repository secrets (RELEASE_SIGNING.md).
 5. **Android OAuth clients.** Google Auth Platform → Clients → Create client → *Android*, with
-   package name `com.promptphotos.app` and the SHA-1 of each certificate that signs builds people
+   package name `com.framesort.gallery` and the SHA-1 of each certificate that signs builds people
    install. Get a SHA-1 with
    `keytool -list -v -keystore release.jks -alias upload`.
    Make one client for each of:

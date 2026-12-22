@@ -43,6 +43,9 @@ class BrandNameTest {
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    // Test: The app id is the FrameSort one.
+    @Test fun packageName() = assertEquals("com.framesort.gallery", app.packageName)
+
     // Test: Android shows the full name for the app and the short name under its icon.
     @Test fun systemLabels() {
         val pm = app.packageManager
