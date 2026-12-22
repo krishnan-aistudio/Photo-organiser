@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
-/** Gallery Organiser design system: blue brand mark, teal accent, light grey background, white cards, navy text. */
+/** FrameSort Gallery design system: blue brand mark, teal accent, light grey background, white cards, navy text. */
 object Brand {
     /** Brand blue (logo, splash and charts). */
     val Blue = Color(0xFF1677F2)

@@ -267,7 +267,7 @@ fun PermissionScreen(access: AccessActions, onSkip: () -> Unit) {
         AppLogo(72.dp)
         Text("Allow access to your photos", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Gallery Organiser needs to read your photos and videos to find duplicates, measure storage and build albums.",
+            "FrameSort Gallery needs to read your photos and videos to find duplicates, measure storage and build albums.",
             fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Reason(Icons.Filled.Visibility, "Read only", "The app reads your photos. It only deletes when you choose files and confirm in Android's own dialog.")

@@ -1,4 +1,4 @@
-# Privacy Policy – Gallery Organiser
+# Privacy Policy – FrameSort Gallery
 
 *Last updated: 16 December 2026. This is a draft written from what the app's code does. Have it
 reviewed by a legal adviser before you publish it. The contact address below is a placeholder (the
@@ -29,7 +29,7 @@ the in-app copy in `ui/screens/SettingsScreens.kt`.*
 
 ## 2. Who is responsible
 
-Gallery Organiser is published by its developer ("we"). Contact: see section 13.
+FrameSort Gallery is published by its developer ("we"). Contact: see section 13.
 
 ## 3. What the app reads from your phone
 
@@ -58,7 +58,7 @@ your Google account's email address.
 | **Search** | Matches your words against the data above | Your last 10 searches |
 | **Organise with a prompt** | Builds albums by keywords on the phone | Albums and views you save |
 | **Recently viewed, favourites** | Records photos you open in the app and favourites you mark | The list (limited in length) |
-| **Google Drive backup** (off until you sign in and choose categories or albums) | Uploads the photos in the categories and albums you chose to a "Gallery Organiser" folder in your own Google Drive, one folder per category or album; new and edited photos are added once a day and when you tap Back up now, on Wi-Fi only unless you allow mobile data | Your Google account's email, your choices, the Drive folder ids, and a list of which photos were uploaded (so nothing is uploaded twice) |
+| **Google Drive backup** (off until you sign in and choose categories or albums) | Uploads the photos in the categories and albums you chose to a "FrameSort Gallery" folder in your own Google Drive, one folder per category or album; new and edited photos are added once a day and when you tap Back up now, on Wi-Fi only unless you allow mobile data | Your Google account's email, your choices, the Drive folder ids, and a list of which photos were uploaded (so nothing is uploaded twice) |
 | **Clean up and delete** | Suggests duplicates, similar, large and blurred items. You choose; Android asks you to confirm | A history of scans and clean-ups (counts and sizes) |
 
 Nothing in this table is sent anywhere, except the photos you choose for Google Drive backup, which
@@ -95,7 +95,7 @@ to your own Drive. Only these Google components use the internet:
    Google's own screen asks you to let the app "see, edit, create and delete only the specific
    Google Drive files you use with this app" (the `drive.file` permission). The app cannot see any
    other file in your Drive. It then uploads the original files of the photos in the categories
-   and albums you picked, with their file names, over HTTPS, into a "Gallery Organiser" folder in
+   and albums you picked, with their file names, over HTTPS, into a "FrameSort Gallery" folder in
    your Drive. Android removes the photos' GPS location tags from what it hands to the app, so
    the copies in Drive have no location. The upload goes straight from your phone to Google; we
    never receive your photos, your sign-in or your access tokens (Google Play services keeps the
@@ -115,7 +115,7 @@ We do not use analytics or crash-reporting services, and we receive none of this
 
 ## 8. Your choices and controls
 
-- **Photo access:** change or revoke it in Android Settings → Apps → Gallery Organiser → Permissions,
+- **Photo access:** change or revoke it in Android Settings → Apps → FrameSort Gallery → Permissions,
   or choose "Select photos" so the app sees only those.
 - **Folders and videos:** limit scans to chosen folders, or leave videos out (Settings).
 - **Text reading:** off unless you ask; stop it at any time in Settings → Text in photos.
