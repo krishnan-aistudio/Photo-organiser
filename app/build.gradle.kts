@@ -19,8 +19,8 @@ plugins {
 // public TEST ids so no real ads are loaded or clicked while developing. Set ADS_ENABLED to
 // false to ship without ads. Nothing else in the code needs changing.
 val adsEnabled = true
-val admobAppId = "ca-app-pub-2027833420442132~9367873376"
-val bannerAdUnitId = "ca-app-pub-2027833420442132/9723096596"
+val admobAppId = "ca-app-pub-2027833420442132~9940231787"
+val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500"
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 
