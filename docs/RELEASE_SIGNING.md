@@ -61,3 +61,22 @@ storePassword=...
 keyAlias=upload
 keyPassword=...
 ```
+
+## App bundle (.aab) for Google Play
+
+Play takes an app bundle instead of an APK. GitHub Actions makes a signed one on every push to
+`main`, or by hand on any branch:
+
+1. Open **Actions → Build APK → Run workflow**.
+2. When the run is finished, open it and download **FrameSort-play-bundle** under *Artifacts*.
+3. Unzip it and upload `FrameSort-<version code>.aab` in Play Console.
+
+The version code is the run number, so every bundle is newer than the last one, as Play requires.
+
+On your own computer, with `keystore.properties` from above, set `VERSION_CODE` to a number higher
+than the last upload and run `gradle bundleRelease`. The file is
+`app/build/outputs/bundle/release/app-release.aab`. In Android Studio the same is under
+**Build → Generate Signed App Bundle or APK**.
+
+With Play App Signing, this key is only the *upload* key and Google signs what users install. A copy
+installed from Play therefore can't update one installed from the Releases page: uninstall that first.

@@ -1,12 +1,12 @@
 /*
   FILE OVERVIEW
   Root build file: declares the Gradle plugin versions used by the app module
-  (Android Gradle Plugin 8.7.3, Kotlin 2.0.21, Compose compiler, KSP) without applying them here.
+  (Android Gradle Plugin 8.10.1, Kotlin 2.0.21, Compose compiler, KSP) without applying them here.
 */
 
 plugins {
     // Android application plugin.
-    id("com.android.application") version "8.7.3" apply false
+    id("com.android.application") version "8.10.1" apply false
     // Kotlin for Android.
     id("org.jetbrains.kotlin.android") version "2.0.21" apply false
     // Jetpack Compose compiler plugin.

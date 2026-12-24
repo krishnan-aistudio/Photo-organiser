@@ -19,6 +19,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Goes up with every run, as Google Play requires of each upload.
+      VERSION_CODE: ${{ github.run_number }}
     steps:
       # Get the code.
       - uses: actions/checkout@v4
@@ -29,10 +32,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # Gradle 8.10.2 with caching.
+      # Gradle 8.11.1 with caching.
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          gradle-version: '8.11.1'
 
       # JVM unit tests.
       - name: Unit tests
@@ -66,6 +69,22 @@ jobs:
       # Release APKs (arm64 and armv7).
       - name: Build release APKs
         run: gradle assembleRelease --stacktrace
+
+      # Signed app bundle (.aab) for Google Play. Only on main or when the workflow is started by hand.
+      - name: Build Play Store bundle
+        if: env.RELEASE_KEYSTORE_FILE != '' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        run: |
+          gradle bundleRelease --stacktrace
+          cp app/build/outputs/bundle/release/app-release.aab "FrameSort-${VERSION_CODE}.aab"
+          .github/scripts/check-bundle.sh "FrameSort-${VERSION_CODE}.aab" "$VERSION_CODE"
+
+      # The bundle as a downloadable artifact (Actions > this run > Artifacts).
+      - uses: actions/upload-artifact@v4
+        if: env.RELEASE_KEYSTORE_FILE != '' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        with:
+          name: FrameSort-play-bundle
+          path: FrameSort-*.aab
+          if-no-files-found: error
 
       # Keep the generated Room schemas as an artifact.
       - name: Room schemas

@@ -128,11 +128,11 @@ publish `FrameSort.apk` (arm64) to
 
 **Locally:**
 
-1. Install Android Studio (Ladybug or newer) with JDK 17 and Android SDK 35.
+1. Install Android Studio (Meerkat Feature Drop or newer) with JDK 17 and Android SDK 36.
 2. Open this folder and let Gradle sync.
 3. Run the `app` configuration on a phone or emulator with Android 10+.
 
-Command line (Gradle 8.10+):
+Command line (Gradle 8.11.1+):
 
 ```bash
 gradle testDebugUnitTest          # unit tests
@@ -189,7 +189,7 @@ form must declare the AdMob SDK.
 ## Development checklist
 
 **Done**
-- [x] Gradle (minSdk 29, target 35), Room via KSP, BuildConfig, R8, per-chip APKs
+- [x] Gradle (minSdk 29, target 36), Room via KSP, BuildConfig, R8, per-chip APKs
 - [x] Design system in the FrameSort blue style, new launcher icon, Android 12+ splash
 - [x] Splash, onboarding (3 pages), permission screen with limited / denied / revoked states
 - [x] Bottom navigation: Home, Albums, Clean Up, Insights
