@@ -92,6 +92,9 @@ class ManageSpaceTest {
         while (found == null && System.currentTimeMillis() < end) {
             Thread.sleep(700)
             val root = ui.rootInActiveWindow
+            // The emulator's own "Pixel Launcher isn't responding" dialog can cover Settings: tap its Wait button.
+            val wait = find(root, "Wait")
+            if (wait != null) { clickableAround(wait)?.performAction(AccessibilityNodeInfo.ACTION_CLICK); continue }
             found = find(root, text)
             if (found == null) scrollable(root)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
         }
@@ -100,10 +103,16 @@ class ManageSpaceTest {
         return found!!
     }
 
+    /** [node] itself, or the closest view around it that can be tapped. */
+    private fun clickableAround(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null && !n.isClickable) n = n.parent
+        return n
+    }
+
     /** Taps [text], or the row or button around it. */
     private fun tap(text: String) {
-        var n: AccessibilityNodeInfo? = waitFor(text)
-        while (n != null && !n.isClickable) n = n.parent
+        val n = clickableAround(waitFor(text))
         assertNotNull("\"$text\" can be tapped", n)
         n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
