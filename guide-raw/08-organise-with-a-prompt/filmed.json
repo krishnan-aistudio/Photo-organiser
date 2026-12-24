@@ -1,0 +1,51 @@
+[
+ [
+  [
+   "tab",
+   "Organise"
+  ],
+  [
+   "tap",
+   "Organise with a prompt"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Group by trip or event"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Organise"
+  ],
+  [
+   "wait",
+   2
+  ],
+  [
+   "scroll",
+   0.6
+  ]
+ ],
+ [
+  [
+   "result"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Save as album"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]

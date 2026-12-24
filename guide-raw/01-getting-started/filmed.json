@@ -1,0 +1,62 @@
+[
+ [
+  [
+   "tap",
+   "Next"
+  ],
+  [
+   "tap",
+   "Next"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Get Started"
+  ],
+  [
+   "find",
+   "Allow access"
+  ],
+  [
+   "tap",
+   "Allow access"
+  ]
+ ],
+ [
+  [
+   "allow"
+  ]
+ ],
+ [
+  [
+   "wait",
+   2
+  ],
+  [
+   "tab",
+   "Organise"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Scan"
+  ],
+  [
+   "wait",
+   3
+  ]
+ ],
+ [
+  [
+   "until",
+   "Up to date.",
+   170
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]
