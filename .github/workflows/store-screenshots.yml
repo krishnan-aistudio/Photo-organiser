@@ -20,6 +20,10 @@ jobs:
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [tablet]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -55,11 +59,15 @@ jobs:
           ram-size: 4096M
           heap-size: 512M
           disk-size: 12000M
-          script: .github/scripts/store-screenshots.sh
+          script: .github/scripts/store-screenshots.sh ${{ matrix.group }}
       - name: Commit the raw pictures
         if: always() && hashFiles('store-raw/**') != ''
         run: |
-          rm -rf tools/store/raw && mkdir -p tools/store/raw && cp -r store-raw/. tools/store/raw/
+          mkdir -p tools/store/raw && cp -r store-raw/. tools/store/raw/
           git add tools/store/raw
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Raw store screenshots for ${GITHUB_SHA::7}"
-          git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Raw ${{ matrix.group }} store screenshots for ${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5; do
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

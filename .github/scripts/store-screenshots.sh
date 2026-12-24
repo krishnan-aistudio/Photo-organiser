@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the emulator: puts the sample library on it, then captures the Google Play screens at each
-# size Play asks for (phone 9:16; foldable outer 10:16, inner 1:1 and inner 4:3 landscape).
+# size Play asks for (phone 9:16; foldable outer 10:16, inner 1:1 and inner 4:3 landscape; 7-inch
+# tablet 9:16 and 10-inch tablet 16:9). Usage: store-screenshots.sh phone|foldable|tablet
 set -uo pipefail
 APP=com.framesort.gallery
 adb push -a store-library/. /sdcard/ >/dev/null
@@ -24,10 +25,16 @@ capture() { # name size density
   adb shell am instrument -w -e class com.promptphotos.app.StoreScreenshotsTest -e storeShots "$1" $APP.test/androidx.test.runner.AndroidJUnitRunner | tee "/tmp/$1.log"
   grep -q "^OK" "/tmp/$1.log" || status=1
 }
-capture phone 1080x1920 400
-capture fold_outer 1080x1728 400
-capture fold_square 2160x2160 420
-adb shell wm size 2208x1656; capture fold_landscape 2208x1656 400
+case "$1" in
+  phone) capture phone 1080x1920 400 ;;
+  foldable)
+    capture fold_outer 1080x1728 400
+    capture fold_square 2160x2160 420
+    capture fold_landscape 2208x1656 400 ;;
+  tablet)
+    capture tablet_7 1440x2560 380    # about 606 x 1078 dp
+    capture tablet_10 2560x1440 288 ;; # about 1422 x 800 dp
+esac
 rm -rf store-raw; adb pull "/sdcard/Android/data/$APP/files/store" store-raw
 adb logcat -d -t 400 '*:E' | tail -40
 exit $status
