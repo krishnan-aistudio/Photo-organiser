@@ -274,7 +274,7 @@ GUIDES = [
         steps=[
             dict(say="Open Settings, and find Better photo sorting. It is off at first.", title="Open *Settings*", where="Settings",
                  do=[("tap", "Settings"), ("find", "Better photo sorting"), ("wait", 1)]),
-            dict(say="Switch it on. A small file is downloaded once, so use Wi-Fi if you can.", title="Switch it *on*", where="Settings > Better photo sorting",
+            dict(say="Switch it on. It downloads about 40 megabytes once, so use Wi-Fi if you can.", title="Switch it *on*", where="Settings > Better photo sorting",
                  do=[("tap", "Better photo sorting"), ("wait", 4)]),
             dict(say="FrameSort then scans your photos again. All of this happens on your phone.", title="Let it *scan*", where="Organise",
                  do=[("until_gone", "%", 120), ("back",), ("tab", "Organise"), ("until", "Up to date.", 170)]),
