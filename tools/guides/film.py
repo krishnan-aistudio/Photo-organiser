@@ -220,7 +220,7 @@ for g in mine:
     try: film(g); (out / g["id"] / "filmed.json").write_text(script(g)); print("filmed", g["id"], flush=True)
     except Exception as e:
         traceback.print_exc(); bad.append(f"{g['id']}: {e}")
-        here = out / g["id"]; shutil.rmtree(here, ignore_errors=True); here.mkdir(parents=True)
+        here = out / g["id"]; here.mkdir(parents=True, exist_ok=True)
         (here / "failed.txt").write_text(repr(e))
         (here / "failed.png").write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
         (here / "failed.xml").write_text(adb("exec-out", "cat", "/sdcard/ui.xml"))

@@ -253,7 +253,9 @@ def plan(i):
         if e["kind"] in ("tap", "hold", "scroll", "swipe") : taps.append((t + e["t"] + off - a, e))
         frames += list(np.linspace(a, b, n)); t += l
         n = int(round(t * FPS)) + int(round(after * FPS)) - len(frames)
-        frames += [b] * max(n, 0); t += after
+        # "settle": hold the finished screen, not the one still loading right after the last tap.
+        done = k == len(parts) - 1 and g["steps"][i].get("settle")
+        frames += [limit if done else b] * max(n, 0); t += after
     return dict(frames=[int(round(f * FPS)) for f in frames], taps=taps, voice=voice, lead=lead, line=g["steps"][i]["say"])
 
 def talk(line, lead, tail):
