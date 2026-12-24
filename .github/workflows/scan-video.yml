@@ -1,0 +1,74 @@
+# GitHub Actions workflow "Scan video": films the real app scanning in the background on an emulator,
+# with public-domain sample photos and ads switched off, for Google Play's foreground service
+# declaration. Commits the raw recordings to the branch it ran on (scan-video-raw).
+
+name: Scan video
+
+permissions:
+  contents: write
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-72yqpj]
+    paths: ['.github/workflows/scan-video.yml', '.github/scripts/scan-video.sh', 'tools/store/more_photos.py']
+
+jobs:
+  film:
+    # Never commits to main.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Android 15 and newer use the media processing service type; older versions use data sync.
+          - { api: 36, name: media-processing }
+          - { api: 34, name: data-sync }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the sample library
+        run: |
+          python3 -m pip install -q pillow
+          python3 tools/store/make_library.py store-library
+          python3 tools/store/more_photos.py store-library 900
+      - name: Build the app without ads
+        run: |
+          sed -i 's/^val adsEnabled = true/val adsEnabled = false/' app/build.gradle.kts
+          grep -q '^val adsEnabled = false' app/build.gradle.kts
+          gradle assembleDebug -PuniversalApk
+          git checkout app/build.gradle.kts
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 12000M
+          script: .github/scripts/scan-video.sh ${{ matrix.name }}
+      - name: Commit the raw recording
+        if: always() && hashFiles('scan-video-raw/**') != ''
+        run: |
+          git add scan-video-raw
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Raw ${{ matrix.name }} scan video for ${GITHUB_SHA::7}"
+          for i in 1 2 3 4 5; do
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
