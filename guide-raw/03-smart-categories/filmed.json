@@ -1,0 +1,69 @@
+[
+ [
+  [
+   "tab",
+   "Organise"
+  ],
+  [
+   "tap",
+   "Smart Categories"
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ],
+  [
+   "scroll",
+   0.35
+  ],
+  [
+   "scroll",
+   -0.5
+  ]
+ ],
+ [
+  [
+   "tap",
+   "~Bills & Invoices"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "electricity_bill.jpg"
+  ],
+  [
+   "find",
+   "Details"
+  ],
+  [
+   "tap",
+   "Details"
+  ],
+  [
+   "find",
+   "Smart Categories"
+  ],
+  [
+   "near",
+   "Change",
+   "Smart Categories"
+  ]
+ ],
+ [
+  [
+   "check",
+   "Documents"
+  ],
+  [
+   "tap",
+   "Save"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]

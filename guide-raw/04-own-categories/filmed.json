@@ -1,0 +1,70 @@
+[
+ [
+  [
+   "tab",
+   "Organise"
+  ],
+  [
+   "tap",
+   "Smart Categories"
+  ],
+  [
+   "tap",
+   "Manage categories"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "New"
+  ],
+  [
+   "tap",
+   "Name"
+  ],
+  [
+   "type",
+   "Goa trip"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "~Keywords, comma"
+  ],
+  [
+   "type",
+   "goa, viewpoint, beach resort"
+  ],
+  [
+   "hide"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Create"
+  ],
+  [
+   "wait",
+   6
+  ]
+ ],
+ [
+  [
+   "back"
+  ],
+  [
+   "tap",
+   "View all"
+  ],
+  [
+   "find",
+   "~Goa trip"
+  ],
+  [
+   "tap",
+   "~Goa trip"
+  ]
+ ]
+]
