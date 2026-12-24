@@ -41,6 +41,8 @@ for n in E.parse("/tmp/ui.xml").iter("node"):
 P
 )
     [ -n "$p" ] && { echo "$p"; return 0; }
+    # A slow emulator may say another app isn't responding; tap Wait and look again.
+    [ "$1" != Wait ] && grep -q 'text="Wait"' /tmp/ui.xml && adb shell input tap 320 1109
     sleep 3
   done
   echo "not on screen: $1" >&2; cp /tmp/ui.xml "$OUT/$NAME-missing.xml"

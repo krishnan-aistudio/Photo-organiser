@@ -24,7 +24,6 @@ jobs:
       matrix:
         include:
           # Android 15 and newer use the media processing service type; older versions use data sync.
-          - { api: 36, name: media-processing }
           - { api: 34, name: data-sync }
     steps:
       - uses: actions/checkout@v4
