@@ -30,6 +30,10 @@ class ManageSpaceTest {
     private val ui: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
     private val outDir = File(ctx.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
 
+    // Test: The manifest names a class that exists (Settings greys the button out when it doesn't).
+    @Test fun manifestNamesTheScreen() =
+        assertEquals(ManageSpaceActivity::class.java.name, ctx.applicationInfo.manageSpaceActivityName)
+
     // Test: Settings -> app -> Storage -> Clear storage opens our screen, and data survives clearing there.
     @Test fun clearStorageKeepsData() = runBlocking {
         val albums = AppDatabase.get(ctx).albums()
