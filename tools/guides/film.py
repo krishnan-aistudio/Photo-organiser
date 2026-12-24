@@ -175,6 +175,7 @@ def tidy_status_bar():
 
 def ready():
     """Past the welcome pages, scanned and sorted, off film."""
+    for p in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO", "POST_NOTIFICATIONS"): sh(f"pm grant {APP} android.permission.{p}")
     launch()
     if any(f[0] == "Skip" for f in screen()): do(("tap", "Skip")); time.sleep(5)
     if not any(f[0] == "Clean-up" for f in screen()): time.sleep(5)
@@ -225,7 +226,6 @@ for g in mine:
         (here / "failed.png").write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
         (here / "failed.xml").write_text(adb("exec-out", "cat", "/sdcard/ui.xml"))
     if g.get("fresh"):
-        if bad: sh(f"pm grant {APP} android.permission.READ_MEDIA_IMAGES"); sh(f"pm grant {APP} android.permission.READ_MEDIA_VIDEO")
         ready()
     if g.get("pin"): sh("locksettings clear --old 1234")
 print("\n".join(bad) or "all filmed")
