@@ -1,0 +1,65 @@
+# GitHub Actions workflow "Store screenshots": captures the Google Play listing screens from the real app
+# on an emulator, with a sample library of public-domain photos and ads switched off, and commits the
+# raw pictures to the branch it ran on (tools/store/raw).
+
+name: Store screenshots
+
+permissions:
+  contents: write
+
+# By hand, or when the capture code changes on the branch it is developed on.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y6ogtg]
+    paths: ['.github/workflows/store-screenshots.yml', '.github/scripts/store-screenshots.sh', 'tools/store/make_library.py', 'tools/store/photos.json', 'app/src/androidTest/java/com/promptphotos/app/StoreScreenshotsTest.kt']
+
+jobs:
+  capture:
+    # Never commits to main.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build the sample library
+        run: |
+          python3 -m pip install -q pillow
+          python3 tools/store/make_library.py store-library
+      # Store pictures must not show ads: off for this build only.
+      - name: Build the app without ads
+        run: |
+          sed -i 's/^val adsEnabled = true/val adsEnabled = false/' app/build.gradle.kts
+          grep -q '^val adsEnabled = false' app/build.gradle.kts
+          gradle assembleDebug assembleDebugAndroidTest -PuniversalApk
+          git checkout app/build.gradle.kts
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          heap-size: 512M
+          disk-size: 12000M
+          script: .github/scripts/store-screenshots.sh
+      - name: Commit the raw pictures
+        if: always() && hashFiles('store-raw/**') != ''
+        run: |
+          rm -rf tools/store/raw && mkdir -p tools/store/raw && cp -r store-raw/. tools/store/raw/
+          git add tools/store/raw
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Raw store screenshots for ${GITHUB_SHA::7}"
+          git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME"

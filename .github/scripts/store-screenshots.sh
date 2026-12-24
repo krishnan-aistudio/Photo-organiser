@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Runs on the emulator: puts the sample library on it, then captures the Google Play screens at each
+# size Play asks for (phone 9:16; foldable outer 10:16, inner 1:1 and inner 4:3 landscape).
+set -uo pipefail
+APP=com.framesort.gallery
+adb push -a store-library/. /sdcard/ >/dev/null
+adb shell content call --method scan_volume --uri content://media --arg external_primary
+sleep 5
+adb install -r -g "$(ls app/build/outputs/apk/debug/*universal*.apk)"
+adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk)"
+# A tidy status bar: 10:00, full battery and signal, no notifications.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put global sysui_demo_allowed 1
+adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
+demo() {
+  for a in "clock -e hhmm 1000" "battery -e level 100 -e plugged false" "network -e wifi show -e level 4 -e fully true" "network -e mobile hide" "notifications -e visible false"; do
+    adb shell am broadcast -a com.android.systemui.demo -e command $a >/dev/null
+  done
+}
+status=0
+capture() { # name size density
+  adb shell wm size "$2"; adb shell wm density "$3"; sleep 12
+  adb shell am broadcast -a com.android.systemui.demo -e command enter >/dev/null; demo
+  adb shell am instrument -w -e class com.promptphotos.app.StoreScreenshotsTest -e storeShots "$1" $APP.test/androidx.test.runner.AndroidJUnitRunner | tee "/tmp/$1.log"
+  grep -q "^OK" "/tmp/$1.log" || status=1
+}
+capture phone 1080x1920 400
+capture fold_outer 1080x1728 400
+capture fold_square 2160x2160 420
+adb shell wm size 2208x1656; capture fold_landscape 2208x1656 400
+rm -rf store-raw; adb pull "/sdcard/Android/data/$APP/files/store" store-raw
+adb logcat -d -t 400 '*:E' | tail -40
+exit $status
