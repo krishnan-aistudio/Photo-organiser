@@ -82,11 +82,14 @@ jobs:
           disk-size: 12000M
           script: .github/scripts/guide-videos.sh ${{ matrix.group }}
       - name: Commit the raw recordings
-        if: always() && hashFiles('guide-raw/**') != ''
+        if: always() && steps.todo.outputs.guides != ''
         run: |
           mv guide-raw /tmp/new && git fetch -q origin "$GITHUB_REF_NAME" && git checkout -q -f FETCH_HEAD
-          for d in /tmp/new/*/; do rm -rf "guide-raw/$(basename "$d")"; done
-          mkdir -p guide-raw && cp -r /tmp/new/. guide-raw/
+          # Only this group's guides: the other groups commit theirs at the same time.
+          for g in ${{ steps.todo.outputs.guides }}; do
+            [ -d "/tmp/new/$g" ] || continue
+            rm -rf "guide-raw/$g" && mkdir -p guide-raw && cp -r "/tmp/new/$g" guide-raw/
+          done
           git add guide-raw
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Raw guide recordings, group ${{ matrix.group }}, for ${GITHUB_SHA::7}"
           for i in 1 2 3 4 5; do

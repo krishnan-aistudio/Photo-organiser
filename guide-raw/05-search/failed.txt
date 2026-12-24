@@ -1,1 +1,0 @@
-Missing('not on screen: receipt.jpg (#1)')

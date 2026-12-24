@@ -4,7 +4,7 @@ Usage: film.py GROUP OUT_DIR   -> OUT_DIR/<guide id>/<step>.mp4 and events.json 
        film.py GROUP --needed  -> prints the guides of the group whose actions changed since they were filmed
 A guide that fails leaves a screenshot and the screen's layout beside its recordings; the rest still run.
 """
-import json, pathlib, re, subprocess, sys, time, traceback
+import json, pathlib, re, shutil, subprocess, sys, time, traceback
 import xml.etree.ElementTree as ET
 from guides import GUIDES
 
@@ -75,6 +75,7 @@ def keyboard(): return "mInputShown=true" in sh("dumpsys input_method | grep mIn
 def do(a):
     kind, rest = a[0], a[1:]
     if kind == "tap": _, x, y, _ = look(*rest); tap(x, y)
+    elif kind == "tap_at": tap(*rest)                  # for buttons the screen reader dump leaves out
     elif kind == "tab":
         hits = [f for f in screen() if f[0] == rest[0] and f[2] > 0.8 * H]
         if not hits: raise Missing(f"tab {rest[0]}")
@@ -185,7 +186,7 @@ def ready():
     do(("tap", "Smart Categories")); time.sleep(6); do(("until_gone", "~Sorting ", 200))
 
 def film(g):
-    here = out / g["id"]; here.mkdir(parents=True, exist_ok=True)
+    here = out / g["id"]; shutil.rmtree(here, ignore_errors=True); here.mkdir(parents=True)
     log = []
     if g.get("pin"):
         # The Locked categories page asks for the phone's lock first; do that before filming.
@@ -219,7 +220,7 @@ for g in mine:
     try: film(g); (out / g["id"] / "filmed.json").write_text(script(g)); print("filmed", g["id"], flush=True)
     except Exception as e:
         traceback.print_exc(); bad.append(f"{g['id']}: {e}")
-        here = out / g["id"]; here.mkdir(parents=True, exist_ok=True)
+        here = out / g["id"]; shutil.rmtree(here, ignore_errors=True); here.mkdir(parents=True)
         (here / "failed.txt").write_text(repr(e))
         (here / "failed.png").write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
         (here / "failed.xml").write_text(adb("exec-out", "cat", "/sdcard/ui.xml"))

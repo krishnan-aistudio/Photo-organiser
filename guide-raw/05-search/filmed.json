@@ -1,0 +1,69 @@
+[
+ [
+  [
+   "tap",
+   "Search"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Search photos, text, dates"
+  ],
+  [
+   "type",
+   "cappuccino"
+  ],
+  [
+   "search_key"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "receipt.jpg"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "back"
+  ],
+  [
+   "tap",
+   "Clear search"
+  ],
+  [
+   "hide"
+  ],
+  [
+   "tap",
+   "Screenshots"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Any time"
+  ],
+  [
+   "tap",
+   "Last 30 days"
+  ]
+ ]
+]

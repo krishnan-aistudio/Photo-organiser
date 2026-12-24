@@ -46,7 +46,7 @@ GUIDES = [
             dict(say="Tap the filter button to sort by date, size or name, or to show just one category or album.", title="Sort and *filter*",
                  where="Photos > Sort and filter", do=[("tap", "Sort and filter"), ("tap", "Largest first")]),
             dict(say="Slide the list up, and tap Done. Now the largest photos come first.", title="Tap *Done*", where="Photos",
-                 do=[("scroll", 0.5), ("tap", "Done"), ("wait", 1)]),
+                 do=[("scroll", 0.5), ("tap_at", 876, 1722), ("wait", 1)]),
             dict(say="Tap a photo to open it. Swipe left for the next one.", title="Open and *swipe*", where="Photos > a photo",
                  do=[("tap", IMG, 1), ("left",)]),
             dict(say="Tap the heart to keep it in your favourites.", title="Add a *favourite*", where="Photo > heart",
