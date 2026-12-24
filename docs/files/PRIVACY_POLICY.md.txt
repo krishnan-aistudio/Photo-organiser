@@ -2,5 +2,8 @@ FILE: PRIVACY_POLICY.md
 =======================
 
 PURPOSE
-Draft privacy policy (also shown in the app): what is read, what is worked out on the phone, where
-it is stored, deletion, optional Claude prompts, ads. Review with a legal adviser before publishing.
+The public privacy policy, linked from Google Play (keep this file's path the same) and shown in the
+app: what is read, what is worked out on the phone, how long it is kept and how to delete it, what
+Google AdMob, ML Kit and GitHub downloads receive, and the contact email. Covers only features that
+are on: add Google Drive backup or the Docs tab before turning either on. Keep in step with
+PRIVACY_POLICY in ui/screens/SettingsScreens.kt.

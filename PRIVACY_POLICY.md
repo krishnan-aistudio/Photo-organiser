@@ -1,173 +1,159 @@
 # Privacy Policy: FrameSort – Gallery Organizer
 
-*Last updated: 16 December 2026. This is a draft written from what the app's code does. Have it
-reviewed by a legal adviser before you publish it. The contact address below is a placeholder (the
-project's issue tracker); replace it with a real support email before release. Keep it in step with
-the in-app copy in `ui/screens/SettingsScreens.kt`.*
+*Last updated: 24 December 2026*
+
+This policy covers the Android app **FrameSort – Gallery Organizer** ("FrameSort", "the app"),
+published by its developer ("we"). It explains what the app reads, what it keeps, what leaves your
+phone, and how to delete it.
+
+**Privacy contact:** krishnan.aistudio@gmail.com
 
 ## 1. In short
 
-- **Your photos and videos stay on your phone unless you turn on Google Drive backup.** All
-  analysis runs on the device. There is no server of ours. If you sign in with Google and choose
-  categories or albums to back up, copies of those photos go **only to your own Google Drive**
-  (section 6.3).
-- **The app only reads what you allow.** You can give access to all photos, to selected photos
-  only (Android 14+), or none.
-- **Text in pictures is read on the phone.** Scans read it only in screenshots and pictures likely
-  to carry text (you can turn this off); any other photo only when you ask.
-- **Nothing is deleted without you.** Every deletion is reviewed by you and confirmed in Android's
-  own dialog.
-- **Google services talk to the internet:** AdMob for ads (after consent where required), ML Kit
-  diagnostics (no images or text), and, only if you turn it on, Google Drive backup. Section 6
-  explains each.
-- **Text languages you turn on are downloaded.** Settings → Read text in photos → Text languages
-  downloads that language's reading file (Tesseract, from GitHub). Nothing is sent; the text is
-  still read on the phone.
-- **Better photo sorting, if you turn it on, is downloaded.** Settings → Better photo sorting
-  downloads a picture model (about 41 MB, from GitHub). It looks at the scan's small copy of each
-  photo on the phone; nothing is sent.
+- **Your photos and videos stay on your phone.** The app sorts them on the phone. It has no
+  upload feature and we have no server. A photo leaves the app only when you share or open it in
+  another app yourself.
+- **The app only reads what you allow:** all photos, only the ones you select (Android 14 and
+  newer), or none.
+- **Nothing is deleted without you.** You review every deletion and confirm it in Android's own
+  dialog.
+- **The app shows ads.** Google AdMob collects data such as your advertising ID and IP address to
+  show them. Google ML Kit sends Google technical diagnostics, without your images or text.
+- **We receive none of this data ourselves**, and there is no account to create.
 
-## 2. Who is responsible
-
-FrameSort – Gallery Organizer ("FrameSort") is published by its developer ("we"). Contact: see section 13.
-
-## 3. What the app reads from your phone
+## 2. What the app reads from your phone
 
 With your permission, through Android's media library:
 
-- file name, folder, size, type, width and height, date taken and date modified, video length
-- the small thumbnails Android makes for each picture (about 720 px)
-- for an action that needs it, a larger copy of one picture (about 1600 px), described below
-- for duplicate checks, the file's bytes, read in small chunks and never kept
-- for the Docs tab: PDF, Word, Excel, PowerPoint and text files in the folders and files you pick in Android's picker (on Android 10, on the phone's storage, with the same storage permission as photos) (see Scan documents below)
+- file name, folder, size, type, width and height, dates, and video length
+- the pictures themselves: a small copy (about 720 px) for sorting, and a larger one (about
+  1600 px) when text is read
+- information stored inside the image file, such as camera model, editing software and any marks
+  that say it was made or edited with AI
+- the file's bytes, to confirm that two files are identical; these are not kept
+- for videos, technical details and three small frames, used to suggest duplicates
 
-The app does **not** read your location (GPS tags are not used), contacts, microphone or camera. It
-does not read the accounts on your phone; if you sign in for Drive backup, Google tells the app only
-your Google account's email address.
+The app does **not** use the location (GPS) saved in photos, and does not read your contacts,
+accounts, microphone or camera. It does not recognise or identify faces.
 
-## 4. What each action does, on the phone
+## 3. What the app does with it, on your phone
 
-| Action | What happens | What is kept |
+| Feature | What happens | What is kept on the phone |
 |---|---|---|
-| **Scan** (you start it, or automatic if you turn that on) | Image labels from Google ML Kit (offline model); a 64-bit look-alike fingerprint; sharpness and brightness estimates; categories worked out from these | Labels, fingerprint, estimates, categories |
-| **Copy check** (part of the scan) | For files that share their exact size with another file, a SHA-256 checksum of the contents, to confirm identical copies | The checksum |
-| **Read text (OCR)**, during scans for screenshots and pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders; Settings → Read text in photos → Read text while scanning turns it off), and when you tap it for a photo, a selection, or all photos | ML Kit reads English in a ~1600 px copy, offline; Tesseract reads the Indian languages you turn on, also offline. The text is used for search, receipts, screenshot types and Smart Categories | The text, and details found in it (document type, shop, date, total, reference). Text with identity numbers (Aadhaar, PAN, passport, voter ID, driving licence) is encrypted with a key that never leaves the phone. Locked categories (ID & Personal Documents and Medical unless you change them in Settings → Locked categories) and their photos open only after fingerprint, face, screen lock, or the pattern or password you set in the app (only a salted hash of it is stored); until then their text is not shown or searched |
-| **Scan documents** (Docs tab; you start it) | Finds PDF, Word, Excel, PowerPoint and text files in the folders and files you picked (Android 11+; you can remove a folder at any time), or on the phone's storage (Android 10). Reads the text of office and text files, and the first 2 pages of PDFs with ML Kit, offline. Sorts them into categories by keywords. Files are never copied, moved, changed or uploaded | File name, folder, size, date, up to 6,000 characters of text, categories. Text of ID and Medical files is encrypted; those categories open only after fingerprint, face or screen lock |
-| **Smart Categories** | Reads each image's own metadata blocks, not its pixels: EXIF camera and software tags, XMP, C2PA Content Credentials, PNG text. Works out categories, the script of the text, and whether the file says it was made or edited with AI | Categories, content type, origin label |
-| **Videos** | Length, resolution, bitrate, frame rate, sound, encoder and metadata blocks; a fingerprint from three tiny (64 px) frames to suggest possible duplicates | These details; where you stopped watching |
-| **Search** | Matches your words against the data above | Your last 10 searches |
-| **Organise with a prompt** | Builds albums by keywords on the phone | Albums and views you save |
-| **Recently viewed, favourites** | Records photos you open in the app and favourites you mark | The list (limited in length) |
-| **Google Drive backup** (off until you sign in and choose categories or albums) | Uploads the photos in the categories and albums you chose to a "FrameSort" folder in your own Google Drive, one folder per category or album; new and edited photos are added once a day and when you tap Back up now, on Wi-Fi only unless you allow mobile data | Your Google account's email, your choices, the Drive folder ids, and a list of which photos were uploaded (so nothing is uploaded twice) |
-| **Clean up and delete** | Suggests duplicates, similar, large and blurred items. You choose; Android asks you to confirm | A history of scans and clean-ups (counts and sizes) |
+| **Scan** (when you start it, for new photos after your first scan, or daily if you turn on Auto-scan) | Finds what a picture shows, how sharp and bright it is, and which files are copies or look alike | Labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo) |
+| **Read text in photos** | During scans, reads text in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images. You can turn this off. Other photos are read only when you ask | The text, and details found in it such as shop, date, total and reference number |
+| **Categories and albums** | Sorts photos into categories from the results above. Your files are not moved | Categories, albums you create, and your own changes |
+| **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
+| **Search and prompts** | Runs on the phone | Your last 10 searches and the prompt results you save |
+| **Viewing** | Remembers what you opened and where you stopped a video | Recently viewed, favourites and video positions |
+| **Clean up** | Suggests duplicates, similar, large and blurred items. You choose what to delete | A history of scans and clean-ups (counts and sizes) |
 
-Nothing in this table is sent anywhere, except the photos you choose for Google Drive backup, which
-go to your own Drive.
+Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving
+licence) is stored encrypted, with a key kept in Android's Keystore.
 
-## 5. Where it is stored and for how long
+## 4. Where it is kept, for how long, and how to delete it
 
-- In the app's **private storage** on your phone (a Room database and app settings). Other apps
-  cannot read it. It never holds copies of your photos.
-- **Android backup is turned off** for the app, so this data is not copied to cloud backups.
-- It is kept until you remove it or uninstall the app. When a photo is deleted, its data is
-  removed from categories, albums, search and video data.
+Everything in section 3 is kept in the app's private storage on your phone, which other apps
+cannot read. It holds no full copies of your photos, only temporary small previews. Android backup is turned
+off for the app, so this data is not copied to a cloud backup. It is kept until you delete it:
 
-## 6. What leaves your phone
+- **Settings → Clear scan data** removes scan results, text read from photos, fingerprints,
+  automatic categories and scan history. Albums, favourites and changes you made yourself stay.
+- **Settings → Organisation status → Clear derived data** removes labels, text and automatic
+  categories, and keeps the fingerprints.
+- **Settings → Organisation status → Clear history** removes the recently viewed list.
+- **Search → Recent → Clear** removes your recent searches.
+- **Uninstalling the app** removes everything it stored. This is the way to delete all of it at
+  once: *Clear storage* in Android's settings opens the app's own Storage screen, which clears
+  only temporary files.
 
-**Thumbnails, fingerprints, labels, text, categories and search data are never sent.** Your
-photos and their file names leave the phone only if you turn on Google Drive backup, and then only
-to your own Drive. Only these Google components use the internet:
+When you delete a photo, the app also removes the scan results it kept for that photo.
 
-1. **Google AdMob and the User Messaging Platform (ads and consent).** The free app shows banner
-   ads on the Albums and Insights screens only, never on clean-up, deletion or photo screens.
-   Google may collect device identifiers (such as the advertising ID), IP address and ad
-   interaction data to show and measure ads, and may show personalised ads where you allow it.
-   In the EEA, the UK and other places where the law requires it, you are asked for consent before
-   ads load; change it any time in **Settings → Ad privacy choices**. See
-   https://policies.google.com/technologies/partner-sites
-2. **Google ML Kit diagnostics.** ML Kit runs on the phone, but Google's SDK sends diagnostic and
-   usage information to Google over HTTPS: device model and OS version, the app's package name
-   and version, a per-installation identifier, performance and error data, and input/output sizes.
-   According to Google, it does not include your images or the text read from them. See
-   https://developers.google.com/ml-kit/android-data-disclosure
+## 5. What leaves your phone
 
-3. **Google Drive backup (optional, off by default).** When you tap *Sign in with Google*,
-   Google's own screen asks you to let the app "see, edit, create and delete only the specific
-   Google Drive files you use with this app" (the `drive.file` permission). The app cannot see any
-   other file in your Drive. It then uploads the original files of the photos in the categories
-   and albums you picked, with their file names, over HTTPS, into a "FrameSort" folder in
-   your Drive. Android removes the photos' GPS location tags from what it hands to the app, so
-   the copies in Drive have no location. The upload goes straight from your phone to Google; we
-   never receive your photos, your sign-in or your access tokens (Google Play services keeps the
-   tokens). The copies are stored under your Google account and Google's terms and privacy policy
-   (https://policies.google.com/privacy), and they count towards your Drive storage. Category lists
-   and other app data are not uploaded.
+The app never sends your photos, videos, file names, text, labels, categories or searches to us or
+to the services below. These parts of the app use the internet:
 
-We do not use analytics or crash-reporting services, and we receive none of this data ourselves.
+1. **Ads: Google AdMob.** A banner ad can appear at the bottom of the app's screens. Google's ad
+   software automatically collects and shares, for advertising, analytics and fraud prevention:
+   - your IP address, which may be used to estimate your general location
+   - device identifiers, such as the advertising ID and app set ID
+   - how you interact with the app and its ads, such as app launches and taps
+   - diagnostics, such as crash logs and performance
 
-## 7. What we do not do
+   Ads may be personalised where you allow it. Where the law requires consent, such as in the EEA
+   and the UK, you are asked before ads load.
+   See [how Google uses data from apps that use its services](https://policies.google.com/technologies/partner-sites).
+2. **On-device picture and text recognition: Google ML Kit.** Recognition runs on the phone. ML Kit
+   sends Google diagnostics and usage information: device model and Android version, the app's name
+   and version, an identifier for this installation, performance, error codes, and the size of
+   inputs and outputs. It does not include your images or the text in them.
+   See [ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
+3. **Optional downloads from GitHub.** If you turn on an extra text language or Better photo
+   sorting, the app downloads a file from GitHub. Nothing about you or your photos is sent, but
+   GitHub sees your IP address, as with any download.
+   See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).
 
-- We do not sell, rent or share your data.
-- We do not build a profile of you. We have no account system; the Google account email used for
-  Drive backup stays on your phone.
+**Sharing by you.** When you tap Share or Open in Gallery, the items you chose are passed to the
+app you pick, and that app's own privacy policy applies.
+
+**If you email us,** we receive your email address and what you write. We use it only to answer
+you, and delete it if you ask.
+
+## 6. What we do not do
+
+- We do not sell your photos or anything the app reads from them.
+- We do not share your data with anyone, apart from what the Google services in section 5 collect.
 - We do not use your photos to train any model.
-- We do not read photos you have not given access to.
+- We do not use analytics or crash-reporting services of our own.
 
-## 8. Your choices and controls
+## 7. Your choices
 
-- **Photo access:** change or revoke it in Android Settings → Apps → FrameSort – Gallery Organizer → Permissions,
-  or choose "Select photos" so the app sees only those.
-- **Folders and videos:** limit scans to chosen folders, or leave videos out (Settings).
-- **Text reading:** off unless you ask; stop it at any time in Settings → Text in photos.
-- **Automatic organising of new photos:** on after your first scan; switch it off in Settings.
-- **Erase the app's data:** Settings → Clear scan data; Organisation → Clear derived data (labels,
-  text, categories, document details; categories you set by hand are kept); clear the viewed
-  history; or uninstall the app.
-- **Ads consent:** Settings → Ad privacy choices.
-- **Google Drive backup:** off unless you sign in. In Settings → Google Drive backup you choose the
-  categories and albums, Wi-Fi only and charging only, and can stop a backup. *Sign out* stops all
-  backups, removes the app's access to your Drive and forgets your choices on the phone. Copies
-  already in your Drive stay there until you delete them in Google Drive. You can also remove the
-  app's access at https://myaccount.google.com/permissions
+- **Photo access:** Settings → Photo access opens Android's settings, where you can change or
+  remove it.
+- **What is scanned:** Settings → Folders, Videos, Auto-scan and Auto-organise.
+- **Text reading:** Settings → Read text in photos → Read text while scanning.
+- **Ads:** Settings → Ad choices changes your consent, and appears where the law requires that
+  choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under
+  Privacy → Ads (the name can differ between phones).
 
-## 9. Deleting photos
+## 8. Deleting photos
 
-The app never deletes anything by itself. Files are removed only after you review the selection
-and confirm in Android's own dialog. On Android 11 and newer, items go to the system recycle bin
-first by default, and you can restore them for about 30 days. Only the copy on this phone is
-affected. Copies in your Google Drive backup are not deleted; remove them in Google Drive if you
-want.
+The app never deletes a photo or video by itself. Files are removed only after you review them and
+confirm in Android's dialog. On Android 11 and newer they go to the system recycle bin first,
+unless you turn that off, and can be restored for about 30 days.
 
-## 10. Permissions
+## 9. Permissions
 
 | Permission | Why |
 |---|---|
-| Photos and videos (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`; `READ_EXTERNAL_STORAGE` on Android 10–12) | To find, measure and organise your media |
-| Notifications, foreground service (data sync, media processing) | To show progress while a scan, text read or Drive backup runs in the background |
-| Internet | For ads and consent, for downloading text languages and the Better photo sorting model you turn on, and for Google Drive backup if you turn it on (section 6) |
+| Photos and videos (storage on Android 10 to 12) | To find, sort and show your photos and videos |
+| Notifications and background work | To show progress while a scan or text read runs |
+| Internet and network state | For ads and consent, ML Kit diagnostics, and the downloads you turn on |
+| Advertising ID and Android's ad services | Used by Google AdMob, as described in section 5 |
+| Fingerprint and face unlock | To open locked categories. Android does the check; the app never receives your fingerprint or face |
 
-## 11. Security
+## 10. Security
 
-All analysis is local; Drive uploads use HTTPS directly to Google. Data stays in app-private storage, protected by Android's app sandbox and
-your phone's encryption and screen lock. Network traffic from the Google components above uses
-HTTPS. No password or key is stored by the app (the optional Claude API key setting was removed,
-and a key saved by an older version is erased on start).
+Your data stays in the app's private storage, protected by Android's app sandbox and your phone's
+own encryption and screen lock. Text containing identity numbers is also encrypted by the app. All
+internet connections described in section 5 are encrypted in transit.
 
-## 12. Children
+## 11. Children
 
 The app is not directed at children under 13, and we do not knowingly collect data from them.
 
-## 13. Your rights, changes and contact
+## 12. Your rights
 
-Because we hold no data about you on any server, your data is under your control on your phone
-and in your own Google Drive (section 8). For data Google processes for ads, ML Kit diagnostics or
-Drive, see Google's privacy policy
-(https://policies.google.com/privacy) and your Google account settings. Depending on where you live
-(for example the EU/UK GDPR or India's Digital Personal Data Protection Act, 2023), you may have
-rights to access, correct, erase or object; contact us and we will help.
+We hold no copy of the data on your phone, so you control it directly (section 4). For data Google
+collects, see [Google's privacy policy](https://policies.google.com/privacy). Depending on where
+you live, for example under the GDPR or India's Digital Personal Data Protection Act, 2023, you may
+have the right to access, correct or erase your data, or to object to its use. Write to us and we
+will help.
 
-We may update this policy with new versions of the app; the date at the top shows the latest
-version, and the app shows the current text under Settings → Privacy policy.
+## 13. Changes and contact
 
-**Contact:** https://github.com/krishnan-aistudio/photo-organiser/issues *(placeholder: replace with
-a support email before publishing)*
+We may update this policy when the app changes. The date at the top shows the latest version, and
+the app shows its text under Settings → Privacy policy.
+
+Questions or requests about privacy: **krishnan.aistudio@gmail.com**

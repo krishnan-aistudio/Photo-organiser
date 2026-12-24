@@ -170,7 +170,7 @@ object Tabs {
     const val CLEANUP = 2
     /** Document Organiser: PDF, Word, Excel and text files sorted by category. */
     const val DOCS = 3
-    /** Docs tab hidden from the bottom bar for now; its code stays in place. */
+    /** Docs tab hidden from the bottom bar for now; its code stays in place. Update the privacy policy before turning it on. */
     const val SHOW_DOCS = false
     /** Phone folders, your albums and smart albums. */
     const val ALBUMS = 4
