@@ -166,6 +166,9 @@ object DeviceInfo {
         listOfNotNull(ctx.filesDir, ctx.cacheDir, ctx.getDatabasePath("x").parentFile, ctx.codeCacheDir)
             .sumOf { dirSize(it) }
 
+    /** Size of the temporary files (thumbnails and similar), which can always be made again. */
+    fun cacheBytes(ctx: Context): Long = dirSize(ctx.cacheDir)
+
     /** Recursive folder size. */
     private fun dirSize(f: File): Long =
         if (!f.exists()) 0L else if (f.isFile) f.length() else (f.listFiles()?.sumOf { dirSize(it) } ?: 0L)
