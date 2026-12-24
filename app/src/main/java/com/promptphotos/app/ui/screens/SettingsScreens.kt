@@ -99,7 +99,7 @@ import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
 
-/** Google Drive backup is hidden from Settings until it is ready to offer. */
+/** Google Drive backup is hidden from Settings until it is ready to offer. Update the privacy policy before turning it on. */
 const val SHOW_DRIVE_BACKUP = false
 
 private const val SUPPORT_URL = "https://github.com/krishnan-aistudio/photo-organiser/issues"
@@ -438,48 +438,61 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 
 // ------------------------------------------------------------------ Privacy policy
 
-/** The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md). */
+/** Public contact for privacy questions; the same address is in PRIVACY_POLICY.md. */
+private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
+
+/**
+ * The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md).
+ * It describes only what the app offers now: before turning on [SHOW_DRIVE_BACKUP] or Tabs.SHOW_DOCS,
+ * add Drive backup or documents to both copies.
+ */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "16 December 2026.",
-    "In short" to "All analysis runs on the device and there is no server of ours. Your photos stay on your phone unless you turn on Google Drive backup, which copies only the categories and albums you choose to your own Google Drive. " +
-        "Text is read on the phone in screenshots and pictures likely to carry it (you can turn this off), and in any other photo when you ask. Nothing is deleted without your confirmation in Android's own dialog. " +
-        "Google components that use the internet: AdMob for ads, ML Kit diagnostics (no images or text), and Drive backup if you turn it on. " +
-        "Text languages and Better photo sorting, if you turn them on, are downloaded from GitHub; nothing is sent.",
-    "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates, video length, " +
-        "Android's small thumbnails, a larger copy (about 1600 px) to read text, and file bytes for duplicate checks (never kept). " +
-        "For the Docs tab: PDF, Word, Excel, PowerPoint and text files in the folders and files you pick. " +
-        "Not read: location, contacts, accounts on the phone, microphone or camera.",
-    "Scan" to "On the phone: image labels (Google ML Kit, offline), a look-alike fingerprint, sharpness and brightness estimates, and categories. " +
-        "Files with the same size get a SHA-256 checksum to confirm identical copies.",
-    "Read text (OCR)" to "During scans, in screenshots and in pictures likely to carry text (labelled as paper, receipts, posters or newspapers, or saved in chat, download or scan folders); " +
-        "Settings → Read text in photos → Read text while scanning turns this off. Other photos only when you tap Read text. ML Kit reads English on the phone; " +
-        "Indian languages are read on the phone by Tesseract once you turn them on in Settings → Read text in photos, which downloads that language's file from GitHub (nothing is sent). " +
-        "It is used for search, receipts, screenshot types and Smart Categories. ID numbers are kept encrypted. Locked categories (ID & Personal Documents and Medical unless you change them) open only after fingerprint, screen lock, or the pattern or password you set in the app.",
-    "Scan documents" to "On the Docs tab. Finds PDF, Word, Excel and text files in the folders and files you pick (on Android 10, on the phone's storage), reads their text (first 2 pages of PDFs) on the phone and sorts them by keywords. Files are never copied, moved or uploaded. ID and Medical text is encrypted and opens only after fingerprint, face or screen lock.",
-    "Smart Categories" to "Reads each image's own metadata (EXIF camera and software tags, XMP, C2PA, PNG text), not its pixels, to sort it and to tell whether the file says it was made or edited with AI.",
-    "Videos" to "Length, resolution, bitrate, frame rate, sound, encoder and metadata, plus a fingerprint of three tiny frames to suggest duplicates. The player remembers where you stopped.",
-    "Search, albums, history" to "Search and Organise with a prompt run on the phone. The app keeps your last 10 searches, albums you save, photos you opened (Recently viewed), favourites you mark, and a history of scans and clean-ups.",
-    "Google Drive backup" to "Off until you sign in with Google. Google asks you to allow access only to files this app creates in your Drive; the app can't see anything else there. " +
-        "The original photos in the categories and albums you choose (with file names, without GPS location) are uploaded over HTTPS straight to a \"FrameSort\" folder in your Drive, " +
-        "daily and when you tap Back up now, on Wi-Fi only unless you allow mobile data. We never receive your photos or sign-in. " +
-        "The app keeps your account email, your choices and a list of uploaded photos on the phone. Category lists are not uploaded.",
-    "Storage" to "Everything stays in the app's private storage on your phone; other apps can't read it and it holds no copies of your photos. " +
-        "Android backup is off for this app. Data is kept until you clear it or uninstall the app.",
-    "What leaves your phone" to "Never: thumbnails, fingerprints, labels, text, categories or searches. Photos and their file names only with Drive backup, only to your own Drive. " +
-        "Google AdMob and its consent form may collect device identifiers (such as the advertising ID), IP address and ad interactions to show and measure ads; banners appear only on Albums and Insights. " +
-        "Google ML Kit sends diagnostics to Google over HTTPS: device model and OS, app version, a per-installation ID, performance and error data, and input sizes, but not your images or text. " +
-        "We use no analytics or crash reporting and receive none of this data.",
-    "What we don't do" to "We don't sell or share data, build profiles, or use your photos to train any model. Signing in with Google is only for Drive backup and is optional.",
-    "Your controls" to "Photo access: Android Settings → Apps → FrameSort – Gallery Organizer → Permissions. Folders and videos: Settings. " +
-        "Text reading: during scans for text-like pictures (can be turned off), otherwise on request, with Stop. Automatic organising: Settings. Erase data: Settings → Clear scan data, Organisation → Clear derived data, or uninstall. " +
-        "Ads: Settings → Ad privacy choices. Drive backup: Settings → Google Drive backup; Sign out stops it and removes the app's Drive access (copies in Drive stay until you delete them there).",
-    "Deleting photos" to "Nothing is deleted by the app on its own. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin for about 30 days first.",
-    "Permissions" to "Photos and videos: to organise them. Notifications and foreground service: to show progress during scans, text reads and Drive backups. Internet: for ads and consent, text language downloads you turn on, and Drive backup if you turn it on.",
-    "Security" to "Analysis is local, Drive uploads use HTTPS, data is in Android's app sandbox and protected by your phone's encryption and lock. No passwords are stored; Google Play services keeps the Drive sign-in.",
-    "Children" to "The app is not directed at children under 13.",
-    "Your rights and contact" to "Your data is on your phone (and, with backup, in your own Drive) and under your control. For Google's processing see policies.google.com/privacy. " +
-        "Depending on where you live (for example GDPR or India's DPDP Act), you may have rights to access, correct or erase data; contact us and we'll help. " +
-        "This policy may change with new versions. Contact: $SUPPORT_URL",
+    "Last updated" to "24 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
+        "Nothing is deleted without your confirmation in Android's own dialog. " +
+        "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
+        "We receive none of this data ourselves, and there is no account to create.",
+    "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates and video length; " +
+        "a small copy of the picture (about 720 px) for sorting and a larger one (about 1600 px) when text is read; " +
+        "information inside the image file, such as camera model, editing software and marks that say it was made or edited with AI; " +
+        "file bytes to confirm identical copies (not kept); and, for videos, technical details and three small frames to suggest duplicates. " +
+        "Not read: the location saved in photos, contacts, accounts, microphone or camera. The app does not recognise or identify faces.",
+    "Scan" to "Runs on the phone when you start it, for new photos after your first scan, or daily if you turn on Auto-scan. It finds what a picture shows, how sharp and bright it is, and which files are copies or look alike. " +
+        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo).",
+    "Read text in photos" to "Runs on the phone. During scans, text is read in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images; you can turn this off. Other photos are read only when you ask. " +
+        "The text is kept, with details found in it such as shop, date, total and reference number. " +
+        "Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving licence) is stored encrypted.",
+    "Locked categories" to "ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app. " +
+        "Only a salted hash of that pattern or password is kept.",
+    "Search, albums, history" to "These run and stay on the phone: your last 10 searches, prompt results you save, albums you create, your own category changes, recently viewed, favourites, where you stopped a video, and a history of scans and clean-ups.",
+    "Storage and deletion" to "Data is kept in the app's private storage, which other apps can't read, until you delete it. It holds no full copies of your photos, only temporary small previews. Android backup is off for this app. " +
+        "Settings → Clear scan data removes scan results, text, fingerprints, automatic categories and scan history; albums, favourites and your own changes stay. " +
+        "Settings → Organisation status → Clear derived data removes labels, text and automatic categories; Clear history there removes recently viewed. Search → Recent → Clear removes recent searches. " +
+        "Uninstalling the app removes everything it stored. Clear storage in Android's settings clears only temporary files. " +
+        "When you delete a photo, the scan results kept for it are removed too.",
+    "What leaves your phone" to "The app never sends your photos, videos, file names, text, labels, categories or searches to us or to the services below.",
+    "Ads (Google AdMob)" to "A banner ad can appear at the bottom of the app's screens. Google's ad software automatically collects and shares, for advertising, analytics and fraud prevention: " +
+        "your IP address, which may be used to estimate your general location; device identifiers, such as the advertising ID and app set ID; how you interact with the app and its ads, such as app launches and taps; and diagnostics, such as crash logs and performance. " +
+        "Ads may be personalised where you allow it. Where the law requires consent, such as in the EEA and the UK, you are asked before ads load. " +
+        "See policies.google.com/technologies/partner-sites",
+    "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
+        "See developers.google.com/ml-kit/android-data-disclosure",
+    "Optional downloads (GitHub)" to "If you turn on an extra text language or Better photo sorting, the app downloads a file from GitHub. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
+        "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
+    "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
+    "Your choices" to "Photo access: Settings → Photo access. What is scanned: Settings → Folders, Videos, Auto-scan and Auto-organise. " +
+        "Text reading: Settings → Read text in photos → Read text while scanning. " +
+        "Ads: Settings → Ad choices changes your consent, and appears where the law requires that choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under Privacy → Ads (the name can differ between phones).",
+    "Deleting photos" to "The app never deletes a photo or video by itself. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin first, unless you turn that off, and can be restored for about 30 days.",
+    "Permissions" to "Photos and videos: to find, sort and show them. Notifications and background work: to show progress during scans and text reads. " +
+        "Internet and network state: for ads and consent, ML Kit diagnostics, and the downloads you turn on. Advertising ID and Android's ad services: used by Google AdMob. " +
+        "Fingerprint and face unlock: to open locked categories; Android does the check and the app never receives your fingerprint or face.",
+    "Security" to "Data is in the app's private storage, protected by Android's app sandbox and your phone's encryption and screen lock. Text containing identity numbers is also encrypted by the app. Internet connections are encrypted in transit.",
+    "Children" to "The app is not directed at children under 13, and we do not knowingly collect data from them.",
+    "Your rights and contact" to "We hold no copy of the data on your phone, so you control it directly. For data Google collects, see policies.google.com/privacy. " +
+        "Depending on where you live (for example under the GDPR or India's DPDP Act), you may have the right to access, correct or erase your data, or to object to its use; write to us and we will help. " +
+        "We may update this policy when the app changes. Contact: $PRIVACY_EMAIL",
 )
 
 /** Shows the privacy policy. */
