@@ -1,6 +1,7 @@
 /*
   FILE OVERVIEW
-  The single Activity (screen host) of the app. Everything visible is Jetpack Compose UI drawn inside it.
+  The main Activity (screen host) of the app; ManageSpaceActivity is the only other one.
+  Everything visible is Jetpack Compose UI drawn inside it.
 */
 
 package com.promptphotos.app
@@ -16,7 +17,7 @@ import com.promptphotos.app.ui.AppRoot
 import com.promptphotos.app.ui.theme.AppTheme
 
 /**
- * The only Activity. It hosts the Compose UI and owns the shared AppViewModel. A FragmentActivity
+ * The main Activity. It hosts the Compose UI and owns the shared AppViewModel. A FragmentActivity
  * (a ComponentActivity) so the fingerprint / screen-lock prompt can be shown.
  */
 class MainActivity : FragmentActivity() {
