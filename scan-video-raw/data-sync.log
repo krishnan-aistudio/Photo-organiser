@@ -1,0 +1,42 @@
+organise=740 1783 scan=897 402 icon=909 1112
+== 1798111609.90 in the app
+  * ServiceRecord{84cd090 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService}
+  * ServiceRecord{d9c25cb u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService}
+    isForeground=true foregroundId=1001 types=00000001 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (107 of 1004)
+                android.progress=Integer (107)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+    topResumedActivity=ActivityRecord{63a9e62 u0 com.framesort.gallery/com.promptphotos.app.MainActivity t9}
+== 1798111618.44 in the background
+  * ServiceRecord{84cd090 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService}
+  * ServiceRecord{d9c25cb u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService}
+    isForeground=true foregroundId=1001 types=00000001 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (150 of 1004)
+                android.progress=Integer (150)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+      topResumedActivity=ActivityRecord{4eeccc9 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+== 1798111636.91 another app open
+  * ServiceRecord{84cd090 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService}
+  * ServiceRecord{d9c25cb u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService}
+    isForeground=true foregroundId=1001 types=00000001 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (455 of 1004)
+                android.progress=Integer (455)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+    topResumedActivity=ActivityRecord{4ba4d79 u0 com.android.settings/.homepage.SettingsHomepageActivity t10}
+== 1798111657.88 back in the app
+  * ServiceRecord{84cd090 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService}
+  * ServiceRecord{d9c25cb u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService}
+    isForeground=true foregroundId=1001 types=00000001 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (767 of 1004)
+                android.progress=Integer (767)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+    topResumedActivity=ActivityRecord{63a9e62 u0 com.framesort.gallery/com.promptphotos.app.MainActivity t9}
+1798111678.14 scan finished or given up
