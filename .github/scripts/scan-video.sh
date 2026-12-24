@@ -50,8 +50,7 @@ now() { python3 -c 'import time; print(f"{time.time():.2f}")'; }
 step() { echo "$(now) step $*" >>"$EV"; }
 tap() { echo "$(now) tap $1 $2" >>"$EV"; adb shell input tap "$1" "$2"; }
 home() { echo "$(now) home" >>"$EV"; adb shell input keyevent HOME; }
-drawer() { adb shell input swipe 540 1500 540 400 250; }
-shade() { echo "$(now) shade" >>"$EV"; adb shell input swipe 540 4 540 1300 350; }
+shade() { echo "$(now) shade" >>"$EV"; adb shell cmd statusbar expand-notifications; }
 state() { # what Android itself says about the running service and its notification
   { echo "== $(now) $1"; adb shell dumpsys activity services $APP | grep -E 'ServiceRecord|isForeground|foregroundId|types=' ; adb shell dumpsys notification --noredact | grep -A60 "pkg=$APP" | grep -E 'android.title|android.text|android.progress' | head -8
     adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; } >>"$LOG"
@@ -59,14 +58,13 @@ state() { # what Android itself says about the running service and its notificat
 
 # Before filming: get past the welcome pages and learn where things are.
 adb shell am start -W -n $APP/com.promptphotos.app.MainActivity >/dev/null; sleep 12
-P=$(at Skip) && adb shell input tap $P; sleep 5
+P=$(at Skip) && adb shell input tap $P; sleep 25 # thumbnails load once here, so they are ready on film
 ORGANISE=$(at Organise) || exit 1
 adb shell input tap $ORGANISE; sleep 5
 SCAN=$(at Scan) || exit 1
 adb shell input keyevent HOME; sleep 3; adb shell am force-stop $APP; sleep 2
-drawer; sleep 3
-ICON=$(at FrameSort) || exit 1
-adb shell input keyevent HOME; sleep 3
+# The launcher suggests the app in the bottom row once it has been opened.
+ICON=$(at FrameSort) || ICON=$(at "Predicted app: FrameSort") || exit 1
 adb shell cmd notification list >/dev/null 2>&1
 adb exec-out screencap -p >"$OUT/$NAME-home.png"
 echo "organise=$ORGANISE scan=$SCAN icon=$ICON" >>"$LOG"
@@ -74,7 +72,7 @@ echo "organise=$ORGANISE scan=$SCAN icon=$ICON" >>"$LOG"
 adb shell screenrecord --bit-rate 12000000 --time-limit 178 /sdcard/scan.mp4 & REC=$!
 echo "$(now) record" >>"$EV"
 sleep 3
-step open; drawer; sleep 2; tap $ICON; sleep 7
+step open; tap $ICON; sleep 11
 step organise; tap $ORGANISE; sleep 4
 step scan; tap $SCAN; sleep 11
 state "in the app"
@@ -83,13 +81,13 @@ step shade; shade; sleep 3; state "in the background"; sleep 9
 step other; adb shell input keyevent BACK; sleep 1
 adb shell am start -a android.settings.SETTINGS >/dev/null; sleep 5
 step shade2; shade; sleep 2; state "another app open"; sleep 7
-step back; adb shell input keyevent BACK; sleep 1; home; sleep 2; drawer; sleep 2; tap $ICON; sleep 8
+step back; adb shell input keyevent BACK; sleep 1; home; sleep 3; tap $ICON; sleep 6
 state "back in the app"
-step end; sleep 2
+# Film until the scan is done, within screenrecord's three-minute limit.
+for i in $(seq 1 16); do adb shell dumpsys activity services $APP | grep -q 'isForeground=true' || break; sleep 3; done
+step finished; state "finished"; sleep 6
+step end
 adb shell pkill -INT screenrecord; wait $REC; sleep 2
 adb pull /sdcard/scan.mp4 "$OUT/$NAME.mp4"
 adb exec-out screencap -p >"$OUT/$NAME-end.png"
-# How long the whole scan takes here.
-for i in $(seq 1 30); do adb shell dumpsys activity services $APP | grep -q 'isForeground=true' || break; sleep 5; done
-echo "$(now) scan finished or given up" >>"$LOG"
 cat "$LOG" "$EV"
