@@ -1,0 +1,50 @@
+organise=740 1783 scan=897 402 icon=915 1540
+== 1798112440.98 in the app
+  * ServiceRecord{110e530 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService c:android}
+  * ServiceRecord{eb1583a u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService c:com.framesort.gallery}
+    isForeground=true foregroundId=1001 types=0x00002000 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (91 of 1004)
+                android.progress=Integer (91)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+    topResumedActivity=ActivityRecord{121284975 u0 com.framesort.gallery/com.promptphotos.app.MainActivity t9}
+== 1798112448.29 in the background
+  * ServiceRecord{110e530 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService c:android}
+  * ServiceRecord{eb1583a u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService c:com.framesort.gallery}
+    isForeground=true foregroundId=1001 types=0x00002000 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|FOREGROUND_SERVICE color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (182 of 1004)
+                android.progress=Integer (182)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+                android.title=String (Analysing photos)
+                android.text=String (198 of 1004)
+                android.progress=Integer (198)
+      topResumedActivity=ActivityRecord{178207542 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t6}
+== 1798112465.60 another app open
+  * ServiceRecord{110e530 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService c:android}
+  * ServiceRecord{2ab6003 u0 com.framesort.gallery/com.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService c:android}
+  * ServiceRecord{eb1583a u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService c:com.framesort.gallery}
+    isForeground=true foregroundId=1001 types=0x00002000 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (396 of 1004)
+                android.progress=Integer (396)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+    topResumedActivity=ActivityRecord{211403437 u0 com.android.settings/.homepage.SettingsHomepageActivity t10}
+== 1798112482.98 back in the app
+  * ServiceRecord{110e530 u0 com.framesort.gallery/androidx.work.impl.background.systemjob.SystemJobService c:android}
+  * ServiceRecord{eb1583a u0 com.framesort.gallery/androidx.work.impl.foreground.SystemForegroundService c:com.framesort.gallery}
+    isForeground=true foregroundId=1001 types=0x00002000 foregroundNoti=Notification(channel=scan shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONGOING_EVENT|ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 vis=PRIVATE)
+                android.title=String (Analysing photos)
+                android.text=String (680 of 1004)
+                android.progress=Integer (680)
+                android.progressMax=Integer (1004)
+                android.progressIndeterminate=Boolean (false)
+                android.title=String (Analysing photos)
+                android.text=String (693 of 1004)
+                android.progress=Integer (693)
+    topResumedActivity=ActivityRecord{121284975 u0 com.framesort.gallery/com.promptphotos.app.MainActivity t9}
+== 1798112504.59 finished
+    topResumedActivity=ActivityRecord{121284975 u0 com.framesort.gallery/com.promptphotos.app.MainActivity t9}
