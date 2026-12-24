@@ -1,0 +1,61 @@
+[
+ [
+  [
+   "tab",
+   "Clean-up"
+  ],
+  [
+   "find",
+   "Duplicate photos"
+  ],
+  [
+   "tap",
+   "Duplicate photos"
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ],
+  [
+   "scroll",
+   0.3
+  ],
+  [
+   "scroll",
+   -0.45
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Select all except best copy"
+  ],
+  [
+   "tap",
+   "Review & delete"
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "~Move "
+  ],
+  [
+   "consent"
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ]
+ ]
+]

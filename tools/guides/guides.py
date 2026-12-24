@@ -10,7 +10,8 @@ Actions: ("tap", label) text or description on screen, "~text" matches the begin
 n-th match; ("tab", label); ("long", label); ("type", text); ("scroll", dy) in screen heights;
 ("find", label) scrolls until it shows; ("left",) swipes to the next photo; ("back",); ("home",);
 ("open",) opens the app from the launcher; ("wait", s); ("until", label, max_s) waits, sped up in the
-edit; ("allow",) answers Android's permission questions; ("pattern", dots); ("enter",); ("hide",) hides the keyboard.
+edit; ("allow",) answers Android's permission questions; ("pattern", dots); ("search_key",) taps the keyboard's search key;
+("hide",) hides the keyboard.
 """
 
 PATTERN = [0, 3, 6, 7, 8]
@@ -24,8 +25,8 @@ GUIDES = [
         steps=[
             dict(say="Open FrameSort, and tap Next to see what it does.", title="Open *FrameSort*", where="First start",
                  do=[("tap", "Next"), ("tap", "Next")]),
-            dict(say="Tap Get Started, then Allow access.", title="Allow *access*", where="First start",
-                 do=[("tap", "Get Started"), ("tap", "Allow access")]),
+            dict(say="Tap Get Started. Scroll down, and tap Allow access.", title="Allow *access*", where="First start",
+                 do=[("tap", "Get Started"), ("find", "Allow access"), ("tap", "Allow access")]),
             dict(say="Android asks which photos FrameSort may see. Choose Allow all, so it can sort everything. Your photos stay on your phone.",
                  title="Choose *allow all*", where="Android's question", do=[("allow",)]),
             dict(say="Your photos are here, newest first. Now open the Organise tab.", title="Open *Organise*", where="Photos > Organise",
@@ -44,8 +45,8 @@ GUIDES = [
                  do=[("scroll", 0.45), ("scroll", 0.45), ("scroll", -1.2)]),
             dict(say="Tap the filter button to sort by date, size or name, or to show just one category or album.", title="Sort and *filter*",
                  where="Photos > Sort and filter", do=[("tap", "Sort and filter"), ("tap", "Largest first")]),
-            dict(say="Tap Done to see the result. Here, the largest photos come first.", title="Tap *Done*", where="Photos",
-                 do=[("tap", "Done"), ("wait", 1)]),
+            dict(say="Slide the list up, and tap Done. Now the largest photos come first.", title="Tap *Done*", where="Photos",
+                 do=[("scroll", 0.5), ("tap", "Done"), ("wait", 1)]),
             dict(say="Tap a photo to open it. Swipe left for the next one.", title="Open and *swipe*", where="Photos > a photo",
                  do=[("tap", IMG, 1), ("left",)]),
             dict(say="Tap the heart to keep it in your favourites.", title="Add a *favourite*", where="Photo > heart",
@@ -93,7 +94,7 @@ GUIDES = [
             dict(say="On the Photos tab, tap the search button.", title="Tap *search*", where="Photos > Search",
                  do=[("tap", "Search"), ("wait", 1)]),
             dict(say="Type a word that appears in the picture. We are looking for a cappuccino.", title="Type a *word*", where="Search",
-                 do=[("tap", "Search photos, text, dates"), ("type", "cappuccino"), ("enter",), ("wait", 1)], zoom=(1.2, 0.5, 0.2)),
+                 do=[("tap", "Search photos, text, dates"), ("type", "cappuccino"), ("search_key",), ("wait", 1)]),
             dict(say="There is the café receipt. FrameSort found the word inside the photo.", title="There it *is*", where="Search > result",
                  do=[("tap", "receipt.jpg"), ("wait", 1)]),
             dict(say="Or start with a shortcut. Browse by topic, like Receipts or Screenshots.", title="Browse by *topic*", where="Search > Browse",
@@ -107,7 +108,7 @@ GUIDES = [
         end="From photo to text, right on your phone.",
         steps=[
             dict(say="Open a photo with text in it, like this electricity bill.", title="Open a *photo*", where="Albums > Papers",
-                 do=[("tab", "Albums"), ("find", "~Papers"), ("tap", "~Papers"), ("tap", "electricity_bill.jpg")]),
+                 do=[("tab", "Albums"), ("tap", "~View all"), ("find", "~Papers"), ("tap", "~Papers"), ("tap", "electricity_bill.jpg")]),
             dict(say="Scroll down to Text in photo. Bills, tickets and screenshots are read during the scan.", title="Scroll *down*", where="Photo > Text in photo",
                  do=[("find", "Text in photo"), ("wait", 1)]),
             dict(say="Tap Copy, and paste the text anywhere you like.", title="Tap *Copy*", where="Text in photo > Copy",
@@ -231,8 +232,8 @@ GUIDES = [
                  do=[("find", "Bills & Invoices"), ("tap", "Bills & Invoices"), ("wait", 1)]),
             dict(say="Leave the app, and everything locks again by itself.", title="It locks *itself*", where="Home screen",
                  do=[("home",), ("wait", 1), ("open",)]),
-            dict(say="Next time you open a locked category, draw your pattern to get in.", title="Draw to *open*", where="Smart Categories > Medical",
-                 do=[("tab", "Organise"), ("tap", "Smart Categories"), ("tap", "~Medical"), ("pattern", PATTERN), ("wait", 1)]),
+            dict(say="Draw your pattern to get back in. Until then, FrameSort keeps those photos closed.", title="Draw to *open*", where="Unlock",
+                 do=[("pattern", PATTERN), ("wait", 2)]),
         ]),
     dict(
         id="14-videos", group="d", name="Videos and the Video Review Centre", title="Watch and *clean* videos",
@@ -280,7 +281,7 @@ GUIDES = [
             dict(say="Now open Smart Categories.", title="Open *categories*", where="Organise > Smart Categories",
                  do=[("tap", "Smart Categories"), ("until_gone", "~Sorting ", 120), ("wait", 1)]),
             dict(say="Food, nature, places of worship and more now have their own category.", title="New *topics*", where="Smart Categories",
-                 do=[("scroll", 0.3), ("tap", "~Nature & Scenery"), ("wait", 1)]),
+                 do=[("tap", "View all"), ("find", "~Nature & Scenery"), ("tap", "~Nature & Scenery"), ("wait", 1)]),
         ]),
     dict(
         id="17-settings", group="d", name="Theme and settings", title="Make it *yours*",

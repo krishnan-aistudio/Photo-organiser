@@ -1,0 +1,56 @@
+[
+ [
+  [
+   "tab",
+   "Videos"
+  ],
+  [
+   "wait",
+   2
+  ]
+ ],
+ [
+  [
+   "tap",
+   "~VID_",
+   1
+  ],
+  [
+   "wait",
+   5
+  ]
+ ],
+ [
+  [
+   "back"
+  ],
+  [
+   "tap",
+   "Video Review Centre"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ],
+  [
+   "scroll",
+   0.2
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Exact copies"
+  ],
+  [
+   "wait",
+   2
+  ]
+ ]
+]

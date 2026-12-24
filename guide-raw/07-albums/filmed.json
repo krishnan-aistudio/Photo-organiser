@@ -1,0 +1,82 @@
+[
+ [
+  [
+   "tab",
+   "Albums"
+  ],
+  [
+   "scroll",
+   0.5
+  ],
+  [
+   "scroll",
+   -0.7
+  ]
+ ],
+ [
+  [
+   "tap",
+   "New album"
+  ],
+  [
+   "tap",
+   "Album name"
+  ],
+  [
+   "type",
+   "Best of nature"
+  ],
+  [
+   "hide"
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Create"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Add photos"
+  ],
+  [
+   "tap",
+   "~IMG_",
+   1
+  ],
+  [
+   "tap",
+   "~IMG_",
+   3
+  ],
+  [
+   "tap",
+   "~IMG_",
+   6
+  ],
+  [
+   "tap",
+   "Add 3 photos"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "More"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]

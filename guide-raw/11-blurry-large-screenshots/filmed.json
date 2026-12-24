@@ -1,0 +1,75 @@
+[
+ [
+  [
+   "tab",
+   "Clean-up"
+  ],
+  [
+   "find",
+   "Blurred photos"
+  ],
+  [
+   "tap",
+   "Blurred photos"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "~Select all"
+  ]
+ ],
+ [
+  [
+   "back"
+  ],
+  [
+   "find",
+   "Large files"
+  ],
+  [
+   "tap",
+   "Large files"
+  ],
+  [
+   "tap",
+   "5 MB"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "back"
+  ],
+  [
+   "find",
+   "Screenshots"
+  ],
+  [
+   "tap",
+   "Screenshots"
+  ],
+  [
+   "tap",
+   "~Screenshot_",
+   1
+  ]
+ ],
+ [
+  [
+   "tap",
+   "Review & delete"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]

@@ -71,7 +71,10 @@ screen(["Order delivered", "Your parcel is here", "Order no: 000-111", "Amount p
 for p in list(camera.glob("IMG_burst_*")) + list(camera.glob("IMG_blur_*")): p.unlink()
 def name(t): return f"DCIM/Camera/IMG_{t:%Y%m%d_%H%M%S}.jpg"
 for n, i in enumerate((12, 25, 30, 42)):
-    im = Image.open(shots[i]).convert("RGB"); w, h = im.size
+    im = Image.open(shots[i]).convert("RGB")
+    if im.height > im.width:        # wide, so that the Compare page's buttons fit on a 1080 x 1920 screen
+        t = im.height // 5; im = im.crop((0, t, im.width, t + im.width * 3 // 4))
+    w, h = im.size
     for k in range(3):
         c = 1 + 2 * k
         v = im.crop((c * 2, c, w - 12 + c * 2, h - 8 + c)).resize((w, h))

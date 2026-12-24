@@ -49,20 +49,28 @@ jobs:
         group: [a, b, c, d]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      # Guides whose actions haven't changed since they were filmed are not filmed again.
+      - id: todo
+        run: |
+          echo "guides=$(python3 tools/guides/film.py ${{ matrix.group }} --needed)" | tee -a "$GITHUB_OUTPUT"
+      - if: steps.todo.outputs.guides != ''
+        uses: actions/download-artifact@v4
         with: { name: film-apk, path: apk }
       - name: Enable KVM
+        if: steps.todo.outputs.guides != ''
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Build the sample library
+        if: steps.todo.outputs.guides != ''
         run: |
           python3 -m pip install -q pillow numpy
           command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
           python3 tools/guides/make_library.py store-library
           python3 tools/guides/more_samples.py store-library
-      - uses: reactivecircus/android-emulator-runner@v2
+      - if: steps.todo.outputs.guides != ''
+        uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis

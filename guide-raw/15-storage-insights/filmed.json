@@ -1,0 +1,57 @@
+[
+ [
+  [
+   "tab",
+   "Clean-up"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "find",
+   "Storage insights"
+  ],
+  [
+   "tap",
+   "Storage insights"
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "scroll",
+   0.45
+  ],
+  [
+   "wait",
+   1
+  ]
+ ],
+ [
+  [
+   "find",
+   "Cleanup recommendations"
+  ],
+  [
+   "tap",
+   "Review",
+   1
+  ],
+  [
+   "wait",
+   1
+  ]
+ ]
+]

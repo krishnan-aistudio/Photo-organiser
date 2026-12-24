@@ -1,6 +1,7 @@
 """Films the steps in guides.py in the real app on a connected emulator, one recording per step.
 
 Usage: film.py GROUP OUT_DIR   -> OUT_DIR/<guide id>/<step>.mp4 and events.json (when each action ran)
+       film.py GROUP --needed  -> prints the guides of the group whose actions changed since they were filmed
 A guide that fails leaves a screenshot and the screen's layout beside its recordings; the rest still run.
 """
 import json, pathlib, re, subprocess, sys, time, traceback
@@ -11,6 +12,15 @@ APP = "com.framesort.gallery"
 W, H = 1080, 1920
 ORDER = ["01", "03", "04", "08", "15", "09", "10", "11", "12", "14", "16", "13", "17"]
 group, out = sys.argv[1], pathlib.Path(sys.argv[2])
+
+def script(g): return json.dumps([s["do"] for s in g["steps"]], indent=1)
+def needed(g):
+    """False when guide-raw already holds a good recording of the same actions."""
+    f = pathlib.Path("guide-raw") / g["id"] / "filmed.json"
+    return not (f.exists() and f.read_text() == script(g))
+mine = [g for g in GUIDES if g["group"] == group and needed(g)]
+mine.sort(key=lambda g: ORDER.index(g["id"][:2]) if g["id"][:2] in ORDER else 99)
+if sys.argv[2] == "--needed": print(" ".join(g["id"] for g in mine)); sys.exit()
 
 def adb(*a, **k): return subprocess.run(["adb", *a], capture_output=True, text=True, **k).stdout
 def sh(cmd): return adb("shell", cmd)
@@ -88,7 +98,7 @@ def do(a):
         t = time.time()
         sh("; ".join(f"input text '{'%s' if c == ' ' else c}'" for c in rest[0]))
         events.append(dict(kind="type", t=t, done=time.time(), end=time.time() + 1)); time.sleep(1)
-    elif kind == "enter": act("key", "input keyevent 66", 2)
+    elif kind == "search_key": tap(990, 1712, 2)       # Gboard at 1080 x 1920, 440 dpi
     elif kind == "hide":
         if keyboard(): act("key", "input keyevent 4", 1)
     elif kind == "back":
@@ -101,10 +111,12 @@ def do(a):
     elif kind == "scroll": scroll(rest[0])
     elif kind == "left": swipe(900, 800, 150, 800, 250, "swipe", 1.8)
     elif kind == "find":
+        before = None
         for _ in range(14):
-            f = [f for f in screen() if matches(f[0], rest[0])]
-            f = [g for g in f if g[2] < 0.95 * H]
-            if f and f[0][2] < 0.70 * H: return
+            now = screen(); f = [g for g in now if matches(g[0], rest[0]) and g[2] < 0.95 * H]
+            here = [(g[0], g[2]) for g in now]
+            if f and (f[0][2] < 0.70 * H or here == before): return      # in reach, or at the end of the page
+            before = here
             swipe(540, int(0.68 * H), 540, int(0.42 * H), 600, settle=1.0)
         raise Missing(f"never scrolled to {rest[0]}")
     elif kind == "wait":
@@ -201,20 +213,19 @@ def film(g):
 
 sh("settings put global hide_error_dialogs 1"); sh("settings put global sysui_demo_allowed 1")
 sh("settings put secure show_ime_with_hard_keyboard 1")
-mine = [g for g in GUIDES if g["group"] == group]
-mine.sort(key=lambda g: ORDER.index(g["id"][:2]) if g["id"][:2] in ORDER else 99)
 if not mine[0].get("fresh"): ready()
 bad = []
 for g in mine:
-    try: film(g); print("filmed", g["id"], flush=True)
+    try: film(g); (out / g["id"] / "filmed.json").write_text(script(g)); print("filmed", g["id"], flush=True)
     except Exception as e:
         traceback.print_exc(); bad.append(f"{g['id']}: {e}")
         here = out / g["id"]; here.mkdir(parents=True, exist_ok=True)
         (here / "failed.txt").write_text(repr(e))
         (here / "failed.png").write_bytes(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
         (here / "failed.xml").write_text(adb("exec-out", "cat", "/sdcard/ui.xml"))
-    if g.get("fresh") and bad == []:
-        do(("tap", "Smart Categories")); time.sleep(8); do(("until_gone", "~Sorting ", 200))
+    if g.get("fresh"):
+        if bad: sh(f"pm grant {APP} android.permission.READ_MEDIA_IMAGES"); sh(f"pm grant {APP} android.permission.READ_MEDIA_VIDEO")
+        ready()
     if g.get("pin"): sh("locksettings clear --old 1234")
 print("\n".join(bad) or "all filmed")
 sys.exit(bool(bad))
