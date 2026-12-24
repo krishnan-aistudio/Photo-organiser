@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [tablet]
+        group: [phone, foldable, tablet]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5

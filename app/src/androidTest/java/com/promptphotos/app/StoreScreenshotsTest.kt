@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,6 +61,7 @@ class StoreScreenshotsTest {
         // The optional "Better photo sorting" model, as a user turns it on in Settings.
         if (!VisualSorter.installed(ctx)) assertTrue("model downloaded", VisualSorter.download(ctx) { })
         Prefs(ctx).visualSort = true
+        Prefs(ctx).recentSearches = emptyList()
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
         TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         Unit
@@ -140,6 +142,7 @@ class StoreScreenshotsTest {
             step("receipt") {
                 tab(Tabs.PHOTOS)
                 rule.onNodeWithTag("photosSearch").performClick()
+                rule.onNodeWithTag("searchField").performTextClearance()
                 rule.onNodeWithTag("searchField").performTextInput("cappuccino")
                 rule.onNodeWithTag("searchField").performImeAction()
                 rule.waitUntil(15_000) { rule.onAllNodesWithContentDescription("receipt.jpg").fetchSemanticsNodes().isNotEmpty() }

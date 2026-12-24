@@ -4,9 +4,20 @@
 # tablet 9:16 and 10-inch tablet 16:9). Usage: store-screenshots.sh phone|foldable|tablet
 set -uo pipefail
 APP=com.framesort.gallery
-adb push -a store-library/. /sdcard/ >/dev/null
-adb shell content call --method scan_volume --uri content://media --arg external_primary
-sleep 5
+# Shared storage refuses files for a while after the first boot, so try until everything is there.
+WANT=$(find store-library -type f | wc -l)
+for try in 1 2 3 4 5 6 7 8; do
+  adb shell mkdir -p /sdcard/DCIM /sdcard/Pictures /sdcard/Download
+  adb push -a store-library/DCIM store-library/Pictures store-library/Download /sdcard/ | tail -1
+  adb shell content call --method scan_volume --uri content://media --arg external_primary
+  HAVE=$(adb shell content query --uri content://media/external/images/media --projection _id | grep -c Row)
+  echo "sample photos on the emulator: $HAVE of $WANT"
+  [ "$HAVE" -ge "$WANT" ] && break
+  sleep 15
+done
+[ "$HAVE" -ge "$WANT" ] || exit 1
+# The launcher draws a taskbar with other apps' icons on large screens.
+adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
 adb install -r -g "$(ls app/build/outputs/apk/debug/*universal*.apk)"
 adb install -r "$(ls app/build/outputs/apk/androidTest/debug/*.apk)"
 # A tidy status bar: 10:00, full battery and signal, no notifications.
