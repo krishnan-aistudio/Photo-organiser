@@ -1,6 +1,6 @@
-# Better photo sorting (optional picture model)
+# Smart sorting (optional picture model)
 
-Settings → **Better photo sorting** downloads a small picture model (41 MB) and the scan then
+The first-scan setup (ticked there) or Settings → **Smart sorting** downloads a small picture model (41 MB) and the scan then
 matches every photo against short descriptions ("a photo of food", "a photo of a temple"). The
 best match is one more piece of evidence for Smart Categories, next to ML Kit labels and the text
 read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no photo is sent anywhere.
@@ -27,7 +27,7 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
 - Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
   religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
   it doesn't decide (gadgets, memes, selfies, QR codes, boards, documents, maps).
-- Settings → **Natural sorting** (off by default, like Better photo sorting) turns the ML Kit label rules off for every
+- Settings → **Basic sorting** (off by default) turns the ML Kit label rules off for every
   category; text, folders, file details and the picture model still count. Switching it re-sorts.
 
 ## Accuracy (618 labelled real photos)

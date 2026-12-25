@@ -146,6 +146,11 @@ flowchart LR
 
 ## 5. The photo scan (ScanWorker)
 
+**First scan.** The first time the user taps Scan, `vm.startScan()` opens `ScanSetupDialog` instead:
+Smart sorting (ticked) and extra text languages (unticked), with sizes. The choices are saved in
+`Prefs.pendingDownloads`, and `ScanWorker.downloadChosen()` downloads them before stage 1. Only scans the
+user starts do this. A failed download never stops the scan: it stays pending and the scan card offers it again.
+
 The scan is a WorkManager job (`work/ScanWorker.kt`). It runs with a progress notification, so it
 keeps going when the app is closed. Only one scan can run at a time (unique work `photo_scan`).
 
@@ -339,7 +344,7 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 
 | Job | Unique name | Started by | Constraints |
 |---|---|---|---|
-| `ScanWorker` | `photo_scan` | Scan button, app start (new items), auto-scan, new-photo trigger | none (foreground notification) |
+| `ScanWorker` | `photo_scan` | Scan button, app start (new items), auto-scan, new-photo trigger | none (foreground notification, data sync type on every Android version) |
 | `AutoScanWorker` | `photo_scan_auto` | Settings → Auto-scan | charging, battery not low, every 24 h |
 | `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (10 s – 2 min) |
 | `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |

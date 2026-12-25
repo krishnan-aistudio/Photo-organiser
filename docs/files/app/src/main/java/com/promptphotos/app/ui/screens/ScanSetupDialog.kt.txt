@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/ScanSetupDialog.kt
+==========================================================================
+
+PURPOSE
+The popup shown when the user taps Scan for the first time.
+
+CONTENTS
+- ScanSetupDialog: Smart sorting (ticked) and extra text languages (unticked) with their sizes and the
+  total. Start scan saves the choices and scans; Skip scans without downloads; closing the popup does
+  neither, so the next Scan tap shows it again. Items already on the phone show "On".
+
+USED BY
+AppRoot.kt (over any screen), driven by AppViewModel.startScan / finishScanSetup.

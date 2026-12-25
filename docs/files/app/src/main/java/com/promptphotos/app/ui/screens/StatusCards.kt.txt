@@ -9,6 +9,7 @@ CONTENTS
 - StorageOverview: photos, videos, media size and phone storage used/free; tap for Storage insights.
 - AccessBanner: explains missing/limited photo access with buttons to fix it.
 - ScanCard: scan stage and progress with Stop, or the last scan's time and results with Scan.
+  Downloads chosen in the first-scan setup that didn't finish are offered again here.
 
 USED BY
 CleanUpTab (CleanupScreens.kt).

@@ -221,7 +221,7 @@ private fun ScanSpeedDetails(scanId: Long, status: String) {
         if (report.analysed > 0) append("${report.perItemMs} ms per photo · ")
         append("took ${formatDuration(report.totalMs)}")
         append(" · ${report.workers} at a time on ${report.cores} cores")
-        if (report.visual) append(" · Better photo sorting on")
+        if (report.visual) append(" · Smart sorting on")
     }
     Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(top = 6.dp)) {
         Text(

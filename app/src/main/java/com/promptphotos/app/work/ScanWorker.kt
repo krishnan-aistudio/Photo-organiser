@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The background scan (WorkManager): stage 1 copy hashing, stage 2 analysis, stage 3 organise. It is
+  The background scan (WorkManager): first any downloads chosen in the first-scan setup, then stage 1 copy hashing, stage 2 analysis, stage 3 organise. It is
   incremental and resumable, shows a progress notification, records scan history, and queues the
   Smart Categories worker when it completes. Also: the daily auto-scan, the new-photo watcher and
   ScanScheduler, which starts/stops these jobs.
@@ -15,7 +15,6 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -38,7 +37,9 @@ import com.promptphotos.app.domain.Categoriser
 import com.promptphotos.app.domain.DocInfo
 import com.promptphotos.app.domain.DocumentIntel
 import com.promptphotos.app.domain.IndexPolicy
+import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.domain.ScreenshotIntel
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.domain.Scope
@@ -63,6 +64,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * going if you leave the app, and it is resumable: results are written to the database
  * in batches, so a scan that is stopped or killed carries on where it left off.
  *
+ * Downloads – on a scan the user starts, whatever they chose in the first-scan setup (ScanSetup) and
+ *           isn't on the phone yet. A failed download never stops the scan; it stays pending.
  * Stage 1 – copies: only files that share a byte size with another file are read and
  *           fingerprinted (SHA-256), so most files are never read at all.
  * Stage 2 – analysis (2 to 4 photos at a time): each new or changed item gets labels, a look-alike fingerprint and
@@ -115,6 +118,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var workersUsed = 0
         var visualOn = false
         try {
+            // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed)
+            if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual") downloadChosen(prefs)
+
             /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)
             // Forget files deleted elsewhere (never on an empty list or limited access).
@@ -143,7 +149,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val readText = prefs.scanReadsText
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
-            /** "Better photo sorting": the picture model looks at every photo once (new ones during their analysis). */
+            /** "Smart sorting": the picture model looks at every photo once (new ones during their analysis). */
             val visual = prefs.visualSort && VisualSorter.installed(ctx)
             visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
@@ -283,36 +289,78 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         if (status == "FAILED") Result.retry() else Result.success()
     }
 
+    /**
+     * Downloads what the user chose in the first-scan setup. Each finished item is switched on and leaves
+     * [Prefs.pendingDownloads]; a failed one stays there, so the scan card can offer it again.
+     */
+    private suspend fun downloadChosen(prefs: Prefs) {
+        val items = ScanSetup.of(prefs.pendingDownloads)
+        if (items.isEmpty()) return
+        val total = ScanSetup.kb(items.sumOf { it.bytes })
+        /** KB downloaded so far, over all items. */
+        val done = AtomicInteger(0)
+        /** Shows the current amount in the app and in the notification. */
+        suspend fun show() {
+            report(STAGE_DOWNLOAD, done.get(), total)
+            tryForeground("Downloading", done.get(), total, ScanSetup.progressLabel(done.get(), total))
+        }
+        show()
+        coroutineScope {
+            val ticker = launch { while (true) { delay(PROGRESS_EVERY_MS); show() } }
+            var before = 0L
+            var failures = 0
+            for (item in items) {
+                // Two failures in a row: most likely no connection, so the scan isn't held up by more timeouts.
+                if (failures == 2) break
+                /** Called for every block; throwing here ends the download when the user presses Stop. */
+                val progress = { f: Float ->
+                    if (isStopped) throw CancellationException()
+                    done.set(ScanSetup.kb(before + (item.bytes * f).toLong()))
+                }
+                val ok = if (item.id == ScanSetup.SMART_SORTING) VisualSorter.download(applicationContext, progress)
+                    else IndicText.of(item.id)?.let { IndicOcr.download(applicationContext, it, progress) } ?: false
+                if (isStopped) throw CancellationException()
+                if (ok) {
+                    failures = 0
+                    if (item.id == ScanSetup.SMART_SORTING) prefs.visualSort = true
+                    else prefs.textLangsAddedAt = System.currentTimeMillis()
+                    prefs.pendingDownloads = prefs.pendingDownloads - item.id
+                } else failures++
+                before += item.bytes
+                done.set(ScanSetup.kb(before))
+            }
+            ticker.cancel()
+        }
+    }
+
     /** Publishes progress to the UI (WorkManager progress data). */
     private suspend fun report(stage: Int, done: Int, total: Int) =
         setProgress(workDataOf(STAGE to stage, DONE to done, TOTAL to total))
 
     /** Shows/updates the progress notification; ignores refusals (e.g. started from the background). */
-    private suspend fun tryForeground(title: String, done: Int, total: Int) {
+    private suspend fun tryForeground(title: String, done: Int, total: Int, text: String = "$done of $total") {
         try {
-            setForeground(foregroundInfo(title, done, total))
+            setForeground(foregroundInfo(title, done, total, text))
         } catch (_: Exception) {
             // Android may refuse a foreground notification (e.g. when started in the background); carry on.
         }
     }
 
     /** Builds the progress notification. */
-    private fun foregroundInfo(title: String, done: Int, total: Int): ForegroundInfo {
+    private fun foregroundInfo(title: String, done: Int, total: Int, text: String = "$done of $total"): ForegroundInfo {
         /** Ensures the notification channel exists. */
         val nm = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Photo scanning", NotificationManager.IMPORTANCE_LOW))
         /** Ongoing, silent notification with a progress bar. */
         val n = Notification.Builder(applicationContext, CHANNEL)
             .setContentTitle(title)
-            .setContentText(if (total > 0) "$done of $total" else "Getting ready…")
+            .setContentText(if (total > 0) text else "Getting ready…")
             .setSmallIcon(android.R.drawable.ic_menu_gallery)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .apply { if (total > 0) setProgress(total, done, false) }
             .build()
-        return if (Build.VERSION.SDK_INT >= 35)
-            ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-        else ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        return ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
     /** Names and keys shared with the UI. */
@@ -331,6 +379,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         const val STAGE_ANALYSE = 2
         /** Stage number: organise. */
         const val STAGE_ORGANISE = 3
+        /** Stage number: chosen downloads, before the other stages; counted in KB. */
+        const val STAGE_DOWNLOAD = 4
         /** Input key: scan type (manual, auto, new-media). */
         const val KEY_TYPE = "type"
         /** Bytes in a megabyte. */

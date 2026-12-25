@@ -203,11 +203,11 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
             // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
-            SettingRow(Icons.Outlined.ImageSearch, "Better photo sorting", "set_visualSort", "picture model ai recognise food scenery sports download",
+            SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
                 checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
             // ML Kit label rules (the older way of sorting by what is in the picture).
-            SettingRow(Icons.AutoMirrored.Outlined.Label, "Natural sorting", "set_labelSorting", "ml kit labels smart categories sorting",
+            SettingRow(Icons.AutoMirrored.Outlined.Label, "Basic sorting", "set_labelSorting", "natural sorting ml kit labels smart categories",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
@@ -477,7 +477,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "See policies.google.com/technologies/partner-sites",
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
-    "Optional downloads (GitHub)" to "If you turn on an extra text language or Better photo sorting, the app downloads a file from GitHub. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Optional downloads (GitHub)" to "Smart sorting and extra text languages each need a file, which the app downloads from GitHub. You choose them in the setup shown before your first scan, where Smart sorting is already ticked and you can untick it or skip, or later in Settings. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
@@ -486,7 +486,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Ads: Settings → Ad choices changes your consent, and appears where the law requires that choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under Privacy → Ads (the name can differ between phones).",
     "Deleting photos" to "The app never deletes a photo or video by itself. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin first, unless you turn that off, and can be restored for about 30 days.",
     "Permissions" to "Photos and videos: to find, sort and show them. Notifications and background work: to show progress during scans and text reads. " +
-        "Internet and network state: for ads and consent, ML Kit diagnostics, and the downloads you turn on. Advertising ID and Android's ad services: used by Google AdMob. " +
+        "Internet and network state: for ads and consent, ML Kit diagnostics, and the optional downloads. Advertising ID and Android's ad services: used by Google AdMob. " +
         "Fingerprint and face unlock: to open locked categories; Android does the check and the app never receives your fingerprint or face.",
     "Security" to "Data is in the app's private storage, protected by Android's app sandbox and your phone's encryption and screen lock. Text containing identity numbers is also encrypted by the app. Internet connections are encrypted in transit.",
     "Children" to "The app is not directed at children under 13, and we do not knowingly collect data from them.",

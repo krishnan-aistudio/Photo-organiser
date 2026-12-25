@@ -4,7 +4,7 @@
   ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
   recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
   and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
-  turned on (IndicOcr). With "Better photo sorting" on, the same thumbnail also goes through the
+  turned on (IndicOcr). With "Smart sorting" on, the same thumbnail also goes through the
   optional picture model (VisualSorter). Also streaming SHA-256 for copy detection.
 */
 
@@ -51,7 +51,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
-    /** The picture model, if "Better photo sorting" is on and its model is on the phone. Opened on first use. */
+    /** The picture model, if "Smart sorting" is on and its model is on the phone. Opened on first use. */
     private val matcherLazy: Lazy<VisualSorter.Matcher?> = lazy { if (useVisual) VisualSorter.matcher(app) else null }
     private val matcher: VisualSorter.Matcher? by matcherLazy
 
@@ -72,7 +72,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                     labeler.process(image).await().map { it.text to it.confidence }
                 } catch (_: Exception) { emptyList() }
             }
-            /** Picture-model scores ("Better photo sorting"), before any text is read. */
+            /** Picture-model scores ("Smart sorting"), before any text is read. */
             val visual = if (item.isVideo) emptyList() else timer.timed(ScanStep.MODEL) { matcher?.match(bmp).orEmpty() }
             /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
             val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first }, visual)
@@ -98,7 +98,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     }
 
     /**
-     * Only the picture model, for photos analysed before "Better photo sorting" was turned on.
+     * Only the picture model, for photos analysed before "Smart sorting" was turned on.
      * Null if the file can't be read or the model isn't available.
      */
     fun visualOnly(item: MediaItem): List<Pair<String, Float>>? {

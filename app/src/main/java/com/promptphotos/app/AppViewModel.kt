@@ -60,6 +60,7 @@ import com.promptphotos.app.domain.OrganizeResult
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.SavedView
 import com.promptphotos.app.domain.ScanEta
+import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.domain.Scope
 import com.promptphotos.app.domain.SmartAlbums
 import com.promptphotos.app.organise.Organizer
@@ -429,6 +430,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** Measures scan speed for [scanLeftMs]. */
     private val scanEta = ScanEta()
+    /** Progress of this stage in words: "120 of 900", or "12.3 of 41.0 MB" while downloading. */
+    val scanCount: String get() =
+        if (scanStage == ScanWorker.STAGE_DOWNLOAD) ScanSetup.progressLabel(scanDone, scanTotal)
+        else "%,d of %,d".format(scanDone, scanTotal)
+    /** True while the first-scan setup popup is open. */
+    var scanSetup by mutableStateOf(false)
+        private set
+    /** ScanSetup ids chosen in the popup but not downloaded yet (offline, failed); the scan card offers them again. */
+    var pendingDownloads by mutableStateOf(prefs.pendingDownloads)
+        private set
 
     // ---------- organise with a prompt ----------
     var prompt by mutableStateOf("")
@@ -525,14 +536,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val was = scanning
                 scanning = running != null
                 if (running != null) {
-                    scanStage = running.progress.getInt(ScanWorker.STAGE, 0)
+                    val stage = running.progress.getInt(ScanWorker.STAGE, 0)
+                    if (scanStage == ScanWorker.STAGE_DOWNLOAD && stage != scanStage) refreshDownloads()
+                    scanStage = stage
                     scanDone = running.progress.getInt(ScanWorker.DONE, 0)
                     scanTotal = running.progress.getInt(ScanWorker.TOTAL, 0)
                     scanLeftMs = scanEta.update(scanStage, scanDone, scanTotal, System.currentTimeMillis())
                 } else {
                     scanEta.reset()
                     scanLeftMs = null
-                    if (was) refreshDevice()
+                    if (was) { refreshDownloads(); refreshDevice() }
                 }
             }
         }
@@ -868,8 +881,40 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- scanning ----------
 
-    /** Starts a scan (manual, auto or new-media). */
-    fun startScan(type: String = "manual") = ScanScheduler.runNow(getApplication(), type)
+    /** Starts a scan (manual, auto or new-media). The first one the user starts opens the setup popup instead. */
+    fun startScan(type: String = "manual") {
+        if (type == "manual" && !prefs.scanSetupDone && lib.indexedCount == 0) scanSetup = true
+        else ScanScheduler.runNow(getApplication(), type)
+    }
+
+    /** Closes the first-scan setup without scanning; the next Scan tap shows it again. */
+    fun dismissScanSetup() { scanSetup = false }
+
+    /** Start scan (or Skip, with nothing chosen) in the first-scan setup: the scan downloads [chosen] first. */
+    fun finishScanSetup(chosen: Set<String>) {
+        scanSetup = false
+        prefs.scanSetupDone = true
+        prefs.pendingDownloads = chosen
+        pendingDownloads = chosen
+        ScanScheduler.runNow(getApplication())
+    }
+
+    /** Stops offering the downloads that didn't finish. */
+    fun dismissDownloads() { prefs.pendingDownloads = emptySet(); pendingDownloads = emptySet() }
+
+    /** One download was settled in Settings (finished or turned off), so it isn't offered any more. */
+    private fun settleDownload(id: String) {
+        prefs.pendingDownloads = prefs.pendingDownloads - id
+        pendingDownloads = prefs.pendingDownloads
+    }
+
+    /** Shows in Settings and on the scan card what the scan has downloaded. */
+    private fun refreshDownloads() {
+        pendingDownloads = prefs.pendingDownloads
+        textLangs = IndicOcr.installed(getApplication())
+        visualSort = prefs.visualSort && VisualSorter.installed(getApplication())
+    }
+
     /** Stops a running scan. */
     fun stopScan() = ScanScheduler.stop(getApplication())
 
@@ -912,6 +957,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val lang = IndicText.of(code) ?: return
         if (!on) {
+            settleDownload(code)
             IndicOcr.remove(app, code)
             textLangs = IndicOcr.installed(app)
             return
@@ -930,6 +976,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             textLangProgress = textLangProgress - code
             textLangs = IndicOcr.installed(app)
             if (ok) {
+                settleDownload(code)
                 prefs.textLangsAddedAt = System.currentTimeMillis()
                 if (scanReadsText) ScanScheduler.runNow(app)
                 showFeedback("${lang.title} added")
@@ -937,12 +984,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---------- better photo sorting (optional picture model) ----------
+    // ---------- smart sorting (optional picture model) ----------
 
-    /** "Better photo sorting" is on and its model is on the phone. */
+    /** "Smart sorting" is on and its model is on the phone. */
     var visualSort by mutableStateOf(prefs.visualSort && VisualSorter.installed(app))
         private set
-    /** Settings → Natural sorting: ML Kit label rules in Smart Categories. */
+    /** Settings → Basic sorting: ML Kit label rules in Smart Categories. */
     var labelSorting by mutableStateOf(prefs.labelSorting)
         private set
 
@@ -957,12 +1004,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     /**
-     * Turns "Better photo sorting" on (downloads the picture model, then the next scan, started here,
+     * Turns "Smart sorting" on (downloads the picture model, then the next scan, started here,
      * looks at every photo once) or off (deletes the model; categories it found stay until the next re-sort).
      */
     fun updateVisualSort(on: Boolean) {
         val app = getApplication<Application>()
         if (!on) {
+            settleDownload(ScanSetup.SMART_SORTING)
             prefs.visualSort = false
             VisualSorter.remove(app)
             visualSort = false
@@ -984,8 +1032,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             prefs.visualSort = ok
             visualSort = ok
             if (ok) {
+                settleDownload(ScanSetup.SMART_SORTING)
                 ScanScheduler.runNow(app)
-                showFeedback("Better photo sorting is on")
+                showFeedback("Smart sorting is on")
             } else showFeedback("Couldn't download. Check your connection.")
         }
     }

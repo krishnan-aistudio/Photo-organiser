@@ -2,7 +2,7 @@
   FILE OVERVIEW
   Text in Indian languages (Hindi, Marathi, Malayalam, Tamil, Telugu, Kannada, Bengali, Assamese,
   Gujarati, Punjabi, Odia, Urdu), read on the phone with Tesseract. Language packs are
-  downloaded only when the user turns a language on in Settings, checked against a pinned SHA-256,
+  downloaded only when the user turns a language on (first-scan setup or Settings), checked against a pinned SHA-256,
   and kept in the app's private files. Only the pack is downloaded; no photo or text leaves the phone.
 */
 
@@ -33,8 +33,13 @@ object IndicOcr {
     /**
      * Downloads one pack, reporting progress from 0 to 1. Written to a temporary file and moved
      * into place only if its SHA-256 matches. Returns false on any failure (no network, wrong file).
+     * One download at a time (Settings and the scan can both ask); true at once if it is already here.
      */
-    fun download(ctx: Context, lang: TextLang, progress: (Float) -> Unit): Boolean {
+    fun download(ctx: Context, lang: TextLang, progress: (Float) -> Unit): Boolean =
+        synchronized(this) { file(ctx, lang.code).isFile || fetch(ctx, lang, progress) }
+
+    /** The download itself; see [download]. */
+    private fun fetch(ctx: Context, lang: TextLang, progress: (Float) -> Unit): Boolean {
         val d = dir(ctx).apply { mkdirs() }
         val tmp = File(d, "${lang.code}.part")
         return try {

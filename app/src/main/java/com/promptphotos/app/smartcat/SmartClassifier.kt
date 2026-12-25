@@ -931,7 +931,7 @@ object SmartClassifier {
     }
 
     /**
-     * "Better photo sorting": what the optional picture model saw (VisualSort). A strong match on a
+     * "Smart sorting": what the optional picture model saw (VisualSort). A strong match on a
      * photo with little text counts on its own; a weaker one, or any match on a screenshot or a
      * picture full of text, is a hint that needs a second sign. Pictures that always carry text
      * (memes, documents, greeting cards, ID cards) only need not to be a screenshot.

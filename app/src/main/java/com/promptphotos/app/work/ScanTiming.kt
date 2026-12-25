@@ -75,7 +75,7 @@ data class ScanTimingReport(
     val workers: Int,
     /** CPU cores on the phone. */
     val cores: Int,
-    /** True if "Better photo sorting" was on. */
+    /** True if "Smart sorting" was on. */
     val visual: Boolean,
     /** (step, total ms, times run), slowest first. */
     val steps: List<Triple<ScanStep, Long, Long>>,
