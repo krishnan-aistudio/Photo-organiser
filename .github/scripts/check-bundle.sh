@@ -19,7 +19,10 @@ target=$(value /manifest/uses-sdk/@android:targetSdkVersion)
 echo "$package, version $name ($code), target API $target, $(stat -c %s "$aab") bytes"
 [ "$code" = "$expected" ] || { echo "::error::Version code is $code, expected $expected"; exit 1; }
 [ "$target" -ge 36 ] || { echo "::error::Google Play requires target API 36"; exit 1; }
-java -jar "$work/bundletool.jar" dump manifest --bundle="$aab" | grep -E 'uses-permission|debuggable' || true
+manifest=$(java -jar "$work/bundletool.jar" dump manifest --bundle="$aab")
+grep -E 'uses-permission|debuggable' <<<"$manifest" || true
+# The Play Console declares data sync only; Google limits media processing to converting media files.
+if grep -q 'FOREGROUND_SERVICE_MEDIA_PROCESSING' <<<"$manifest"; then echo "::error::The media processing permission is back"; exit 1; fi
 
 unzip -q "$aab" 'base/lib/*' -d "$work"
 ls "$work/base/lib"

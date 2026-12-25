@@ -131,7 +131,7 @@ object IndexPolicy {
      */
     val PICTURE_GROUPS = setOf("food", "nature", "sports", "religious", "events", "travel", "selfies", "tech", "wallpapers")
 
-    /** True if "Better photo sorting" is sure (share 0.7 or more) this is a plain photo, not paper, a card or a meme. */
+    /** True if "Smart sorting" is sure (share 0.7 or more) this is a plain photo, not paper, a card or a meme. */
     fun plainPhoto(visual: List<Pair<String, Float>>): Boolean =
         VisualSort.best(visual)?.let { (group, share) -> group in PICTURE_GROUPS && share >= PLAIN_PHOTO_AT } == true
 

@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
-  "Better photo sorting" on the phone: downloads the optional picture model (only when the user turns
-  it on in Settings, checked against a pinned SHA-256, kept in the app's private files), and runs it
+  "Smart sorting" on the phone: downloads the optional picture model (only when the user turns
+  it on, in the first-scan setup or in Settings; checked against a pinned SHA-256, kept in the app's private files), and runs it
   with TensorFlow Lite on the scan's 720 px thumbnail. Only the model is downloaded; no photo leaves the phone.
 */
 
@@ -30,8 +30,13 @@ object VisualSorter {
     /**
      * Downloads the model, reporting progress from 0 to 1. Written to a temporary file and moved
      * into place only if its SHA-256 matches. Returns false on any failure (no network, wrong file).
+     * One download at a time (Settings and the scan can both ask); true at once if it is already here.
      */
-    fun download(ctx: Context, progress: (Float) -> Unit): Boolean {
+    fun download(ctx: Context, progress: (Float) -> Unit): Boolean =
+        synchronized(this) { installed(ctx) || fetch(ctx, progress) }
+
+    /** The download itself; see [download]. */
+    private fun fetch(ctx: Context, progress: (Float) -> Unit): Boolean {
         val spec = VisualSort.MODEL
         val target = file(ctx)
         val dir = target.parentFile!!.apply { mkdirs() }

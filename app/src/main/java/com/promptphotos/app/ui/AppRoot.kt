@@ -121,6 +121,7 @@ import com.promptphotos.app.ui.screens.VideoReviewScreen
 import com.promptphotos.app.ui.screens.SplashScreen
 import com.promptphotos.app.ui.screens.PhotosTab
 import com.promptphotos.app.ui.screens.VideosTab
+import com.promptphotos.app.ui.screens.ScanSetupDialog
 import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
@@ -310,6 +311,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     }
     // The one delete confirmation dialog (any screen).
     DeleteMediaDialog(vm)
+    // Shown instead of the first scan the user starts (any screen).
+    ScanSetupDialog(vm)
 }
 
 /**

@@ -160,6 +160,7 @@ import com.promptphotos.app.ui.components.SelectionBackHandler
 import com.promptphotos.app.ui.components.SelectionTopBar
 import com.promptphotos.app.ui.components.mediaItems
 import com.promptphotos.app.ui.theme.Brand
+import com.promptphotos.app.work.ScanWorker
 
 // ------------------------------------------------------------------ shared bits
 
@@ -421,7 +422,7 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
             }
             vm.scanning -> {
                 Text(
-                    if (vm.scanTotal > 0) "Scanning ${"%,d".format(vm.scanDone)} of ${"%,d".format(vm.scanTotal)}…" else "Scanning…",
+                    if (vm.scanTotal > 0) (if (vm.scanStage == ScanWorker.STAGE_DOWNLOAD) "Downloading" else "Scanning") + " ${vm.scanCount}…" else "Scanning…",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
                 )
                 if (vm.scanTotal > 0) LinearProgressIndicator(progress = { vm.scanDone / vm.scanTotal.toFloat() }, modifier = Modifier.fillMaxWidth().testTag("smartScanProgress"))

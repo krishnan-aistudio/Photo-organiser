@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/ScanSetup.kt
+================================================================
+
+PURPOSE
+What the first-scan setup popup offers to download, in pure Kotlin.
+
+CONTENTS
+- SetupItem: one optional download (id, title, size).
+- ITEMS: Smart sorting first, then every text language of IndicText.
+- of / bytes / names: the chosen items, their total size and their names.
+- kb / progressLabel: download progress is counted in KB and shown as "12.3 of 41.0 MB".
+
+USED BY
+ScanSetupDialog.kt, ScanWorker (downloads at the start of a scan), StatusCards.kt, AppViewModel, ScanSetupTest.

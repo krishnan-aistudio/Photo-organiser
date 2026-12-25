@@ -11,7 +11,6 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.os.Build
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -76,7 +75,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
-            /** Settings → Natural sorting; turning it off or on re-sorts every image (no image is read again). */
+            /** Settings → Basic sorting; turning it off or on re-sorts every image (no image is read again). */
             val useLabels = prefs.labelSorting
             val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.
@@ -187,8 +186,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             .setOnlyAlertOnce(true)
             .apply { if (total > 0) setProgress(total, done, false) }
             .build()
-        return if (Build.VERSION.SDK_INT >= 35) ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
-        else ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        return ForegroundInfo(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 }
 

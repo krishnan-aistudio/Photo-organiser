@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "Better photo sorting" (the optional picture model): the prompt table in the assets, the scores,
+  "Smart sorting" (the optional picture model): the prompt table in the assets, the scores,
   how they are stored next to the ML Kit labels, how Smart Categories uses them, and the accuracy
   on 866 labelled pictures (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
 */
@@ -131,7 +131,7 @@ class VisualSortTest {
         assertTrue(SmartCatalog.TECH in topOf(listOf("Laptop" to .95f, "Computer" to .9f), VisualSort.toStored(listOf("other" to 0.8f))))
     }
 
-    // Test: With Natural sorting off, ML Kit labels decide nothing; text and the picture model still count.
+    // Test: With Basic sorting off, ML Kit labels decide nothing; text and the picture model still count.
     @Test fun labelSortingOff() {
         val m = MediaItem(1, "content://media/external/images/media/1", "IMG_1.jpg", "DCIM/Camera/", "Camera", 1L, "image/jpeg", 4000, 3000, 1000)
         fun topOf(labels: List<Pair<String, Float>>, text: String, visual: List<Pair<String, Float>>, useLabels: Boolean) =

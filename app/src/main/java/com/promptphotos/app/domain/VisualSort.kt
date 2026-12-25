@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "Better photo sorting": an optional on-device picture model (TinyCLIP ViT-40M/32, MIT licence)
+  "Smart sorting": an optional on-device picture model (TinyCLIP ViT-40M/32, MIT licence)
   that matches each photo against short descriptions ("a photo of food", "a photo of a temple").
   This file is the pure-Kotlin part: the pinned model download, the prompt table that ships in the
   app's assets, turning one picture's embedding into category scores, and how those scores are kept
@@ -61,7 +61,7 @@ class PromptTable(
     }
 }
 
-/** Scores, storage and the model download of "Better photo sorting". */
+/** Scores, storage and the model download of "Smart sorting". */
 object VisualSort {
     /** Bump when the model or prompts change: every photo then gets a new picture match. */
     const val VERSION = 2

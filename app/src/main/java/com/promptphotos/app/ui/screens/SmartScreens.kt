@@ -85,6 +85,7 @@ import com.promptphotos.app.ui.components.IconBadge
 import com.promptphotos.app.ui.components.SectionTitle
 import com.promptphotos.app.ui.components.StatPill
 import com.promptphotos.app.ui.theme.Brand
+import com.promptphotos.app.work.ScanWorker
 import java.text.DateFormat
 import java.time.ZoneId
 import java.util.Date
@@ -165,7 +166,7 @@ fun OrganisationCard(vm: AppViewModel) {
                 Text(
                     when {
                         s.total == 0 -> "No photos yet."
-                        vm.scanning -> "Organising… ${vm.scanDone} of ${vm.scanTotal}"
+                        vm.scanning -> if (vm.scanStage == ScanWorker.STAGE_DOWNLOAD) "Downloading… ${vm.scanCount}" else "Organising… ${vm.scanCount}"
                         s.pending > 0 -> "${"%,d".format(s.categorised)} of ${"%,d".format(s.total)} organised · ${"%,d".format(s.pending)} waiting"
                         else -> "All ${"%,d".format(s.total)} items organised"
                     },
@@ -216,6 +217,7 @@ fun OrganisationScreen(vm: AppViewModel) {
                     Spacer(Modifier.height(10.dp))
                     Text("Status: " + when {
                         vm.scanning -> when (vm.scanStage) {
+                            ScanWorker.STAGE_DOWNLOAD -> "downloading (${vm.scanCount})"
                             1 -> "checking for copies (${vm.scanDone} of ${vm.scanTotal})"
                             2 -> "analysing photos (${vm.scanDone} of ${vm.scanTotal})"
                             3 -> "organising (${vm.scanDone} of ${vm.scanTotal})"

@@ -32,6 +32,8 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.data.db.ScanHistoryEntity
 import com.promptphotos.app.domain.ScanEta
+import com.promptphotos.app.domain.IndicText
+import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.permissions.Access
@@ -40,6 +42,7 @@ import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.StatPill
 import com.promptphotos.app.ui.theme.Brand
+import com.promptphotos.app.work.ScanWorker
 import java.text.DateFormat
 import java.util.Date
 
@@ -108,6 +111,7 @@ fun ScanCard(vm: AppViewModel) {
     AppCard {
         if (vm.scanning) {
             val stage = when (vm.scanStage) {
+                ScanWorker.STAGE_DOWNLOAD -> "Downloading"
                 1 -> "Checking for identical copies"
                 2 -> "Analysing photos"
                 3 -> "Organising: categories, screenshots and documents"
@@ -134,7 +138,7 @@ fun ScanCard(vm: AppViewModel) {
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (vm.scanTotal > 0) "${vm.scanDone} of ${vm.scanTotal} · keeps going if you leave the app" else "Starting…",
+                    if (vm.scanTotal > 0) "${vm.scanCount} · keeps going if you leave the app" else "Starting…",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = { vm.stopScan() }) { Text("Stop") }
@@ -161,6 +165,19 @@ fun ScanCard(vm: AppViewModel) {
                 Button(onClick = { vm.startScan() }, enabled = vm.media.isNotEmpty()) {
                     Text(if (last == null) "Scan" else "Scan now")
                 }
+            }
+        }
+        // Chosen in the first-scan setup but not downloaded (offline or failed): offered again here.
+        val missing = vm.pendingDownloads
+        if (missing.isNotEmpty() && !(vm.scanning && vm.scanStage in listOf(0, ScanWorker.STAGE_DOWNLOAD))) {
+            Spacer(Modifier.height(8.dp))
+            Text("Not downloaded: ${ScanSetup.names(missing)}", fontSize = 13.sp, modifier = Modifier.testTag("downloadsMissing"))
+            // While the scan runs there is nothing to tap: it must finish before another can start.
+            if (!vm.scanning) Row {
+                TextButton(onClick = { vm.startScan() }, enabled = vm.media.isNotEmpty(), modifier = Modifier.testTag("downloadsRetry")) {
+                    Text("Download · ${IndicText.sizeLabel(ScanSetup.bytes(missing))}")
+                }
+                TextButton(onClick = { vm.dismissDownloads() }) { Text("Not now") }
             }
         }
     }

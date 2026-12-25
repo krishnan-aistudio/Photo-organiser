@@ -80,12 +80,22 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("scanReadsText", true)
         set(v) = p.edit().putBoolean("scanReadsText", v).apply()
 
-    /** "Better photo sorting" (the optional picture model) is on. The model file itself is in VisualSorter. */
+    /** "Smart sorting" (the optional picture model) is on. The model file itself is in VisualSorter. */
     var visualSort: Boolean
         get() = p.getBoolean("visualSort", false)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
 
-    /** Settings → Natural sorting: ML Kit label rules in Smart Categories. Off until the user turns it on (user rule 2026-12-19). */
+    /** The first-scan setup popup was answered (Start scan or Skip); it isn't shown again. */
+    var scanSetupDone: Boolean
+        get() = p.getBoolean("scanSetupDone", false)
+        set(v) = p.edit().putBoolean("scanSetupDone", v).apply()
+
+    /** ScanSetup ids chosen in the popup and not downloaded yet; a scan the user starts downloads them first. */
+    var pendingDownloads: Set<String>
+        get() = p.getStringSet("pendingDownloads", null)?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("pendingDownloads", v).apply()
+
+    /** Settings → Basic sorting: ML Kit label rules in Smart Categories. Off until the user turns it on (user rule 2026-12-19). */
     var labelSorting: Boolean
         get() = p.getBoolean("labelSorting", false)
         set(v) = p.edit().putBoolean("labelSorting", v).apply()

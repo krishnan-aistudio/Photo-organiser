@@ -5,4 +5,4 @@ PURPOSE
 Declares the app to Android: photo/video read permissions per Android version (including "selected
 photos" on 14+), notification and foreground-service permissions for scan progress, internet (ads
 and optional Claude prompts, never photos), the Application class (.App), AdMob ids, the launcher
-Activity (MainActivity) and WorkManager's foreground service types.
+Activity (MainActivity) and WorkManager's foreground service type (data sync only).

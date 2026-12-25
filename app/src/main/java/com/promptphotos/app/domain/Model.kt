@@ -68,7 +68,7 @@ data class IndexInfo(
     val brightness: Double? = null,
     /** Share of pixels that are nearly black or nearly white (0–1): lost detail from bad exposure. */
     val clipped: Double? = null,
-    /** "Better photo sorting" scores (VisualSort, "@" names); empty if the picture model hasn't looked at it. */
+    /** "Smart sorting" scores (VisualSort, "@" names); empty if the picture model hasn't looked at it. */
     val visual: List<Pair<String, Float>> = emptyList(),
 )
 

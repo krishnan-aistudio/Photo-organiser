@@ -140,7 +140,7 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
     }
 
-    // Test: With Better photo sorting, a WhatsApp or Download picture the model is sure is a plain photo (food,
+    // Test: With Smart sorting, a WhatsApp or Download picture the model is sure is a plain photo (food,
     // scenery, a selfie) isn't read (user rule 2026-12-19); bills, papers, cards and memes still are, and so are
     // screenshots, paper-like labels and document names, whatever the model says.
     @Test fun plainPhotosInChatFoldersAreNotRead() {
