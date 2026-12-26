@@ -29,6 +29,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
+import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.domain.VisualSort
@@ -87,7 +88,7 @@ class NewCategoriesE2ETest {
     }
 
     private fun reset() {
-        store.deleteCustom(key)
+        store.categories.filter { it.isFound }.forEach { store.deleteCustom(it.key) }
         prefs.deletedFound = emptySet()
         prefs.newCategories = true
         prefs.visualSort = false
@@ -138,6 +139,7 @@ class NewCategoriesE2ETest {
         assertTrue("subjects $seen", seen.all { it?.first == "cats" })
         assertNull(store.category(key))
         assertTrue(cats.all { store.isProcessed(it) })
+        assertTrue("no homes either", store.categories.none { it.isFound })
 
         // Turned on: photos that were already sorted go into the new category.
         prefs.newCategories = true
@@ -166,6 +168,42 @@ class NewCategoriesE2ETest {
         cats.forEach { assertFalse(key in store.effective(it)); assertNotNull(Library.get(ctx)[it]) }
         scanAndSort()
         assertNull(store.category(key))
+        // Without "Cats" they fit no category, so they are at home in "Animals", not in Unclassified.
+        assertEquals("Animals", store.category("found_home_animals")?.name)
+        cats.forEach { assertEquals(setOf("found_home_animals"), homeOf(it)) }
+
+        // Deleting that home too sends them to where they came from: a folder of nine has its own home.
+        store.deleteCustom("found_home_animals")
+        scanAndSort()
+        cats.forEach { assertEquals(setOf("found_from_folder_po-test"), homeOf(it)) }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
+            Thread.sleep(3000)
+            rule.onNodeWithTag("tab_${Tabs.ORGANISE}").performClick()
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
+            rule.onNodeWithTag("smartCategoriesEntry").performClick()
+            rule.waitUntil(15_000) { rule.onAllNodesWithTag("cat_found_from_folder_po-test").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("cat_found_from_folder_po-test").assertTextContains("9 images")
+            deviceShot("52_homes")
+        }
+    }
+
+    // Test: Without Smart sorting, photos that fit no category still go by where they came from.
+    @Test fun withoutTheModelPhotosGoBySource() {
+        val plain = (1..2).map { i ->
+            val bmp = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF708090.toInt() + i) }
+            media.save("po_test_plain_$i.jpg", "Pictures/PO-Test/", bmp, png = false).toString()
+        }
+        scanAndSort()
+        assertFalse(VisualSorter.installed(ctx))
+        plain.forEach { if (store.effective(it).isEmpty()) assertEquals(setOf("found_from_other"), homeOf(it)) }
+        assertTrue("some photo needed a home", plain.any { store.effective(it).isEmpty() })
+    }
+
+    /** What the screens show a photo in. */
+    private fun homeOf(uri: String): Set<String> {
+        val m = runBlocking { MediaRepo.query(ctx, includeVideos = false) }.first { it.uri == uri }
+        return store.effective(Library.get(ctx).photo(m))
     }
 
     // Test: Clear scan data removes a category the scan made, but not one the user renamed.

@@ -83,6 +83,7 @@ object VisualSorter {
     /** The prompt tables from the app's assets (each read once). */
     @Volatile private var prompts: PromptTable? = null
     @Volatile private var subjects: PromptTable? = null
+    @Volatile private var homes: PromptTable? = null
     private fun table(ctx: Context, asset: String): PromptTable? = try {
         ctx.applicationContext.assets.open(asset).use { PromptTable.parse(it.readBytes()) }
     } catch (_: Exception) { null }
@@ -95,17 +96,18 @@ object VisualSorter {
         val f = file(ctx)
         val table = prompts ?: table(ctx, VisualSort.PROMPTS_ASSET)?.also { prompts = it } ?: return null
         val subj = subjects ?: table(ctx, VisualSort.SUBJECTS_ASSET)?.also { subjects = it } ?: return null
+        val home = homes ?: table(ctx, VisualSort.HOMES_ASSET)?.also { homes = it } ?: return null
         if (!f.isFile) return null
         return try {
             // One thread each: the scan already runs 2 to 4 workers side by side.
-            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table, subj)
+            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table, subj, home)
         } catch (_: Throwable) {
             null
         }
     }
 
     /** Matches one picture at a time. */
-    class Matcher internal constructor(private val tflite: Interpreter, private val table: PromptTable, private val subjects: PromptTable) {
+    class Matcher internal constructor(private val tflite: Interpreter, private val table: PromptTable, private val subjects: PromptTable, private val homes: PromptTable) {
         private val side = VisualSort.INPUT
         /** Input: 1 x 224 x 224 x 3 floats, RGB 0..255 (the model does its own normalising). */
         private val input = ByteBuffer.allocateDirect(side * side * 3 * 4).order(ByteOrder.nativeOrder())
@@ -130,7 +132,7 @@ object VisualSorter {
             input.rewind()
             tflite.run(input, output)
             val picture = VisualSort.normalise(output[0])
-            VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects))
+            VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects), VisualSort.homeOf(picture, homes))
         } catch (_: Throwable) {
             null
         }

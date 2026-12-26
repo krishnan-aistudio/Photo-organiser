@@ -64,7 +64,7 @@ class PromptTable(
 /** Scores, storage and the model download of "Smart sorting". */
 object VisualSort {
     /** Bump when the model or prompts change: every photo then gets a new picture match. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** Bump only when [MODEL] changes: the downloaded file is kept across prompt changes. */
     const val MODEL_VERSION = 1
@@ -82,6 +82,9 @@ object VisualSort {
     /** Subjects that can become new categories (NewCategories), with [PROMPTS_ASSET]'s descriptions as background ("other"). */
     const val SUBJECTS_ASSET = "visual/subjects-v1.bin"
 
+    /** The broad homes of photos that fit no category (Homes), with everything else as background ("other"). */
+    const val HOMES_ASSET = "visual/homes-v1.bin"
+
     /** Side of the square picture the model reads. */
     const val INPUT = 224
 
@@ -96,6 +99,12 @@ object VisualSort {
 
     /** Share a subject needs to be kept; also when the photo goes into that subject's category (98% right on the test photos). */
     const val SUBJECT_KEEP = 0.6f
+
+    /** A photo's broad home is stored with this. */
+    private const val HOME = "$PREFIX~"
+
+    /** Share a broad home needs to be kept (96% right on test photos that fit no other category). */
+    const val HOME_KEEP = 0.4f
 
     /** Start of the done mark of any version. */
     private const val MARK = "${PREFIX}visual_v"
@@ -132,12 +141,21 @@ object VisualSort {
     }
 
     /** What is stored for one picture: the done mark plus its scores, all with [PREFIX]. */
-    fun toStored(scores: List<Pair<String, Float>>, subject: Pair<String, Float>? = null): List<Pair<String, Float>> =
-        listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s } + listOfNotNull(subject?.let { (k, s) -> "$SUBJECT$k" to s })
+    fun toStored(scores: List<Pair<String, Float>>, subject: Pair<String, Float>? = null, home: Pair<String, Float>? = null): List<Pair<String, Float>> =
+        listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s } +
+            listOfNotNull(subject?.let { (k, s) -> "$SUBJECT$k" to s }, home?.let { (k, s) -> "$HOME$k" to s })
 
     /** What one picture mainly shows, out of the subjects table; null if nothing reaches [SUBJECT_KEEP]. */
     fun subjectOf(embedding: FloatArray, subjects: PromptTable): Pair<String, Float>? =
         scores(embedding, subjects).firstOrNull()?.takeIf { it.first != "other" && it.second >= SUBJECT_KEEP }
+
+    /** The broad home that fits a picture best ("people"); null if none reaches [HOME_KEEP]. */
+    fun homeOf(embedding: FloatArray, homes: PromptTable): Pair<String, Float>? =
+        scores(embedding, homes).firstOrNull()?.takeIf { it.first != "other" && it.second >= HOME_KEEP }
+
+    /** The stored broad home of a photo, or null. */
+    fun home(visual: List<Pair<String, Float>>): String? =
+        visual.firstOrNull { it.first.startsWith(HOME) }?.first?.removePrefix(HOME)
 
     /** The stored subject of a photo with its share ("dogs" to 0.9), or null. */
     fun subject(visual: List<Pair<String, Float>>): Pair<String, Float>? =
@@ -159,6 +177,6 @@ object VisualSort {
 
     /** The best group other than "other", with its share, or null. */
     fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
-        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) && !it.first.startsWith(SUBJECT) }.maxByOrNull { it.second }
+        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) && !it.first.startsWith(SUBJECT) && !it.first.startsWith(HOME) }.maxByOrNull { it.second }
             ?.let { it.first.removePrefix(PREFIX) to it.second }?.takeIf { it.first != "other" }
 }

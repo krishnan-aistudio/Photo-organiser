@@ -85,7 +85,7 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("visualSort", false)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
 
-    /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories). Needs Smart sorting. */
+    /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories, needs Smart sorting) and homes for photos that fit none (Homes). */
     var newCategories: Boolean
         get() = p.getBoolean("newCategories", true)
         set(v) = p.edit().putBoolean("newCategories", v).apply()

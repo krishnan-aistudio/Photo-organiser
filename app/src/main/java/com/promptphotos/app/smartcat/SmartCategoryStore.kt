@@ -10,7 +10,9 @@ package com.promptphotos.app.smartcat
 import android.content.Context
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.data.db.AppDatabase
+import com.promptphotos.app.domain.Homes
 import com.promptphotos.app.domain.NewCategories
+import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.Subject
 import com.promptphotos.app.smartcat.data.ImageCategoryEntity
 import com.promptphotos.app.smartcat.data.ImageClassificationEntity
@@ -199,6 +201,19 @@ class SmartCategoryStore private constructor(ctx: Context) {
     fun effective(uri: String): Set<String> = SmartMembership.effective(hits[uri].orEmpty(), ::isEnabled)
 
     /**
+     * Like [effective] by URI, but a sorted photo that fits no category is in its home ([Homes]): the first
+     * one that exists and that the user didn't remove it from. Worked out live, never stored, so the photo
+     * leaves its home by itself once it fits a category.
+     */
+    fun effective(p: Photo): Set<String> {
+        val uri = p.media.uri
+        val own = effective(uri)
+        if (own.isNotEmpty() || !isProcessed(uri)) return own
+        val removed = hits[uri].orEmpty().filter { it.source == Source.REMOVED }.map { it.key }
+        return Homes.candidates(p).firstOrNull { isEnabled(it.categoryKey) && it.categoryKey !in removed }?.let { setOf(it.categoryKey) }.orEmpty()
+    }
+
+    /**
      * Like [effective], plus live categories that are never stored (a video's Large / Long /
      * Recently Added). The user's manual choices still win over them.
      */
@@ -352,7 +367,7 @@ class SmartCategoryStore private constructor(ctx: Context) {
     }
 
     /**
-     * Makes the categories the scan found ([NewCategories.plan]). Their photos are marked to be sorted
+     * Makes the categories the scan found ([NewCategories.plan], [Homes.plan]). Their photos are marked to be sorted
      * again in the same transaction, so a run stopped halfway still fills them the next time.
      */
     fun createFound(plan: Map<Subject, List<String>>) {
@@ -424,7 +439,7 @@ class SmartCategoryStore private constructor(ctx: Context) {
         origins.clear(); language.clear(); contentType.clear(); states.clear()
         // Categories the scan made go too, unless the user made them their own (renamed, keywords, photos added by hand).
         val own = hits.values.flatMapTo(HashSet()) { list -> list.filter { it.source == Source.MANUAL }.map { it.key } }
-        cats.filter { it.isFound && it.key !in own && it.keywords.isEmpty() && it.name == NewCategories.of(it.key)?.name }.forEach(::removeCategory)
+        cats.filter { it.isFound && it.key !in own && it.keywords.isEmpty() && (it.name == NewCategories.of(it.key)?.name || Homes.isOwnName(it.key, it.name)) }.forEach(::removeCategory)
         reloadCategories(); bump()
     }
 

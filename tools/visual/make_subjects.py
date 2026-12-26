@@ -1,6 +1,7 @@
 """
 Makes app/src/main/assets/visual/subjects-v1.bin, the text embeddings of subjects.py plus the prompts of
-prompts.py as background ("other"), in the same "VSP1" format as prompts-v2.bin (see make_model.py).
+prompts.py as background ("other"), in the same "VSP1" format as prompts-v2.bin (see make_model.py),
+and homes-v1.bin, the broad homes of subjects.py.
 Runs the text half of TinyCLIP with numpy alone, so it needs no PyTorch:
 
   pip install numpy safetensors "tokenizers<0.23"
@@ -12,7 +13,7 @@ import math, os, struct, sys
 import numpy as np, safetensors.numpy
 from tokenizers import Tokenizer
 from prompts import P
-from subjects import S, DROP
+from subjects import S, H, DROP
 
 VERSION = 1
 src, out = sys.argv[1], sys.argv[2]
@@ -43,12 +44,16 @@ def embed(text):
     e = norm(x, 'final_layer_norm')[-1] @ W['text_projection.weight'].astype(np.float64).T
     return e / np.linalg.norm(e)
 
-table = {**S, 'other': [t for g in P.values() for t in g if t not in DROP]}
-owner = [i for i, g in enumerate(table) for _ in table[g]]
-vec = np.stack([embed(t) for g in table for t in table[g]]).astype('<f4')
-b = bytearray(b'VSP1') + struct.pack('<iifi', VERSION, vec.shape[1], float(np.exp(W['logit_scale'])), len(table))
-for g in table: b += struct.pack('<h', len(g.encode())) + g.encode()
-b += struct.pack('<i', len(owner)) + struct.pack(f'<{len(owner)}i', *owner) + vec.tobytes()
-name = os.path.join(out, f'subjects-v{VERSION}.bin')
-open(name, 'wb').write(b)
-print(name, len(b), 'bytes,', len(table) - 1, 'subjects,', len(owner), 'descriptions')
+def write(name, table):
+    """Writes one prompt table: group name -> descriptions."""
+    owner = [i for i, g in enumerate(table) for _ in table[g]]
+    vec = np.stack([embed(t) for g in table for t in table[g]]).astype('<f4')
+    b = bytearray(b'VSP1') + struct.pack('<iifi', VERSION, vec.shape[1], float(np.exp(W['logit_scale'])), len(table))
+    for g in table: b += struct.pack('<h', len(g.encode())) + g.encode()
+    b += struct.pack('<i', len(owner)) + struct.pack(f'<{len(owner)}i', *owner) + vec.tobytes()
+    path = os.path.join(out, f'{name}-v{VERSION}.bin')
+    open(path, 'wb').write(b)
+    print(path, len(b), 'bytes,', len(table) - 1, 'groups,', len(owner), 'descriptions')
+
+write('subjects', {**S, 'other': [t for g in P.values() for t in g if t not in DROP]})
+write('homes', H)

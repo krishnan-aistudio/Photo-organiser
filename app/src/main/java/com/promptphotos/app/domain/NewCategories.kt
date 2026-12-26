@@ -8,7 +8,7 @@
 
 package com.promptphotos.app.domain
 
-/** One subject the scan can make a category for. */
+/** One subject the scan can make a category for, or a home for photos that fit no category ([Homes]). */
 data class Subject(
     /** Name in the prompt table (tools/visual/subjects.py) and in the stored scores. Never changes once released. */
     val key: String,

@@ -14,13 +14,33 @@ phone show often: dogs, cars, jewellery and so on (user request, 26 December 202
 3. **Fill it.** Every photo with that subject at 0.6 or more goes in, including photos sorted earlier.
    Later scans add new photos. Screenshots never count.
 
-It needs Smart sorting. Without the picture model no new categories are made.
+This part needs Smart sorting. Without the picture model no subject categories are made.
+
+## A home for every other photo
+
+Photos that still fit no category don't stay in Unclassified (user request, 26 December 2026). After
+sorting, each one goes to the first home that applies (`domain/Homes.kt`):
+
+1. **What it shows:** People, Animals, Vehicles, Home & rooms, Outdoors & buildings, or Things. This comes
+   from the photo's subject (three dog photos are too few for "Dogs", so they go to Animals), or from a
+   broad match at a share of 0.4 or more. "People" doesn't say who is in the photo; faces are not recognised.
+2. **Where it came from:** Camera photos, WhatsApp photos, Downloaded photos, or the folder's name
+   ("Instagram photos") if at least 8 such photos are in it.
+3. **Photos from other folders** for the rest.
+
+- Step 1 needs Smart sorting; steps 2 and 3 work without it.
+- A home is made the first time a photo needs it. Membership is worked out live and not stored
+  (`SmartCategoryStore.effective(Photo)`), so a photo leaves its home once it fits a category.
+- Homes are listed, renamed and deleted like the other auto-created categories. Photos of a deleted home go to
+  their next one, and to Unclassified only if the user deleted them all.
+- The phone's Screenshots folder is left out, because it already has its own album.
+- Unclassified can still show photos for a moment during a scan, and when **New categories** is off.
 
 ## Rules
 
 - The names come from a fixed list. The app doesn't make up names, and photos of a subject that isn't on
   the list don't become a category.
-- No people: no category for a person, babies or children, and faces are not recognised.
+- No subject for people: no category for a person, babies or children, and faces are not recognised. The broad home "People" holds any photo of people that fits nowhere else.
 - A photo can be in a new category and a built-in one. ID & Personal Documents still shows only there.
 - The user can rename or delete a new category (Smart Categories → Manage categories → Auto-created categories).
   A deleted one isn't made again until **Settings → New categories** is turned off and on.
@@ -48,14 +68,27 @@ Measured with the model file the app downloads.
 - COCO and ImageNet pictures and their embeddings are not in the repository, because their licences don't
   clearly allow it. The numbers come from a one-off run.
 
+Broad homes, on the 1,248 of those COCO photos that fit no built-in category and have no subject:
+
+| Home (share 0.4 or more) | Photos | Right |
+|---|---|---|
+| People | 221 | 99% |
+| Animals | 98 | 99% |
+| Vehicles | 85 | 86% |
+| Home & rooms | 70 | 97% |
+| Outdoors & buildings | 108 | not measured: COCO has no labels for it (48 looked at by eye, nearly all fit) |
+
+The other 666 (53%) go by where they came from. Food, sports, objects and text were tried as broad homes too and
+left out: too few were right, or a built-in category with stricter rules covers them.
+
 ## Changing the list
 
-Edit `tools/visual/subjects.py` and `SUBJECTS` in `domain/NewCategories.kt` (same keys), run
+The broad homes are `H` in `tools/visual/subjects.py` and `Homes.BROAD`. For subjects, edit `tools/visual/subjects.py` and `SUBJECTS` in `domain/NewCategories.kt` (same keys), run
 `tools/visual/make_subjects.py`, and raise `VisualSort.VERSION` so photos are matched again. Test a new
 subject on labelled photos first.
 
 ## Cost
 
-- APK: 0.4 MB for the table. No extra download.
+- APK: 0.5 MB for the two tables. No extra download.
 - Scan: no extra picture reading; only a few hundred multiplications per photo after the model has run.
-- After the update every photo is matched again once, because earlier scans didn't store subjects.
+- After the update every photo is matched again once, because earlier scans didn't store subjects and broad homes.

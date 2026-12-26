@@ -24,6 +24,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.domain.MediaItem
@@ -186,12 +187,13 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 internal suspend fun resolveTargets(ctx: Context, ids: Set<String>, media: List<MediaItem>): List<Pair<BackupTarget, List<MediaItem>>> {
     val byUri = media.associateBy { it.uri }
     val store = SmartCategoryStore.get(ctx).apply { ensureLoaded() }
+    val lib = Library.get(ctx).apply { ensureLoaded() }
     val albums = AppDatabase.get(ctx).albums()
     // Membership of every item, worked out once.
     val catIds = ids.mapNotNull { BackupPlanner.parse(it) }.filter { it.first == TargetKind.CATEGORY }.map { it.second }.toSet()
     val inCat = HashMap<String, MutableList<MediaItem>>()
     if (catIds.isNotEmpty()) for (m in media) {
-        for (k in store.effective(m.uri)) if (k in catIds) inCat.getOrPut(k) { ArrayList() } += m
+        for (k in store.effective(lib.photo(m))) if (k in catIds) inCat.getOrPut(k) { ArrayList() } += m
     }
     return ids.sorted().mapNotNull { id ->
         val (kind, value) = BackupPlanner.parse(id) ?: return@mapNotNull null
