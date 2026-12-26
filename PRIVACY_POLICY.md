@@ -1,6 +1,6 @@
 # Privacy Policy: FrameSort – Gallery Organizer
 
-*Last updated: 25 December 2026*
+*Last updated: 26 December 2026*
 
 This policy covers the Android app **FrameSort – Gallery Organizer** ("FrameSort", "the app"),
 published by its developer ("we"). It explains what the app reads, what it keeps, what leaves your
@@ -89,8 +89,9 @@ to the services below. These parts of the app use the internet:
    and version, an identifier for this installation, performance, error codes, and the size of
    inputs and outputs. It does not include your images or the text in them.
    See [ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
-3. **Optional downloads from GitHub.** Smart sorting and extra text languages each need a file,
-   which the app downloads from GitHub. You choose them in the setup shown before your first scan,
+3. **Optional downloads from GitHub.** Smart sorting and extra text languages each need a file.
+   The app downloads the first from our website, krishnan-aistudio.github.io, which GitHub hosts,
+   and the others from GitHub directly. You choose them in the setup shown before your first scan,
    where Smart sorting is already ticked and you can untick it or skip, or later in Settings.
    Nothing about you or your photos is sent, but
    GitHub sees your IP address, as with any download.

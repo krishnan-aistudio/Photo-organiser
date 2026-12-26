@@ -69,9 +69,9 @@ object VisualSort {
     /** Bump only when [MODEL] changes: the downloaded file is kept across prompt changes. */
     const val MODEL_VERSION = 1
 
-    /** The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, in this repository's releases. */
+    /** The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, on the app's public website, so this repository can be private. */
     val MODEL = VisualModelFile(
-        url = "https://github.com/krishnan-aistudio/Photo-organiser/releases/download/model-tinyclip-v1/tinyclip_vit40m32_int8.tflite",
+        url = "https://krishnan-aistudio.github.io/models/tinyclip_vit40m32_int8.tflite",
         bytes = 41_014_464,
         sha256 = "c85a8a1f40c9fba89a945f77342544f49433a053fb0474dd5bc59164494939bb",
     )

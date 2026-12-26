@@ -1,7 +1,7 @@
 """
 Makes the files of "Smart sorting" from TinyCLIP (Microsoft, MIT licence):
-  1. the picture half as a TFLite model with int8 weights (uploaded to the GitHub release
-     model-tinyclip-v1; its size and SHA-256 go in domain/VisualSort.kt), and
+  1. the picture half as a TFLite model with int8 weights (put in models/ of the
+     krishnan-aistudio.github.io repository; its size and SHA-256 go in domain/VisualSort.kt), and
   2. the prompt table (text embeddings of prompts.py) in app/src/main/assets/visual/.
 
   pip install litert-torch litert-quantizer transformers==4.48.3

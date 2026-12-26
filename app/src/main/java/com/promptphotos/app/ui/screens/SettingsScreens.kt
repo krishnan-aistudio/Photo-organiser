@@ -102,8 +102,6 @@ import com.promptphotos.app.ui.openAppSettings
 /** Google Drive backup is hidden from Settings until it is ready to offer. Update the privacy policy before turning it on. */
 const val SHOW_DRIVE_BACKUP = false
 
-private const val SUPPORT_URL = "https://github.com/krishnan-aistudio/photo-organiser/issues"
-
 // ------------------------------------------------------------------ Settings
 
 /** One row of the Settings list. [keywords] make it findable by search. */
@@ -233,7 +231,10 @@ fun SettingsScreen(vm: AppViewModel) {
         },
         listOf(
             SettingRow(Icons.AutoMirrored.Outlined.HelpOutline, "Help & feedback", "set_help", "support report problem") {
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SUPPORT_URL))) } catch (_: Exception) { }
+                // Opens the email app with the version filled in; without one, shows the address instead.
+                val subject = Uri.encode("FrameSort ${BuildConfig.VERSION_NAME} feedback")
+                try { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$PRIVACY_EMAIL?subject=$subject"))) }
+                catch (_: Exception) { vm.showFeedback("Email us at $PRIVACY_EMAIL") }
             },
             SettingRow(Icons.Outlined.Info, "About", "set_about", "version app", BuildConfig.VERSION_NAME) { vm.push(Route.SettingsPage(SettingsPages.ABOUT)) },
         ),
@@ -438,16 +439,16 @@ private fun FolderRow(label: String, count: Int?, checked: Boolean, enabled: Boo
 
 // ------------------------------------------------------------------ Privacy policy
 
-/** Public contact for privacy questions; the same address is in PRIVACY_POLICY.md. */
+/** Public contact for support and privacy questions; the same address is in PRIVACY_POLICY.md. */
 private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
 
 /**
- * The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md).
+ * The privacy policy text shown in the app (keep in step with PRIVACY_POLICY.md and the website page made from it).
  * It describes only what the app offers now: before turning on [SHOW_DRIVE_BACKUP] or Tabs.SHOW_DOCS,
  * add Drive backup or documents to both copies.
  */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "24 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "Last updated" to "26 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
     "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
         "Nothing is deleted without your confirmation in Android's own dialog. " +
         "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
@@ -477,7 +478,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "See policies.google.com/technologies/partner-sites",
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
-    "Optional downloads (GitHub)" to "Smart sorting and extra text languages each need a file, which the app downloads from GitHub. You choose them in the setup shown before your first scan, where Smart sorting is already ticked and you can untick it or skip, or later in Settings. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Optional downloads (GitHub)" to "Smart sorting and extra text languages each need a file. The app downloads the first from our website, krishnan-aistudio.github.io, which GitHub hosts, and the others from GitHub directly. You choose them in the setup shown before your first scan, where Smart sorting is already ticked and you can untick it or skip, or later in Settings. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
