@@ -22,7 +22,7 @@ It needs Smart sorting. Without the picture model no new categories are made.
   the list don't become a category.
 - No people: no category for a person, babies or children, and faces are not recognised.
 - A photo can be in a new category and a built-in one. ID & Personal Documents still shows only there.
-- The user can rename or delete a new category (Smart Categories → Manage categories → Found by the scan).
+- The user can rename or delete a new category (Smart Categories → Manage categories → Auto-created categories).
   A deleted one isn't made again until **Settings → New categories** is turned off and on.
 - Turning **New categories** off keeps the categories already made, and scans still add photos to them.
 - No category is made if the user already has one with the same name.

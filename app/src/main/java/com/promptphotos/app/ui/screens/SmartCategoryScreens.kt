@@ -798,7 +798,7 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
             }
             items(custom, key = { it.key }) { c -> OwnCategoryRow(m, c, onEdit = { editing = c }, onDelete = { deleting = c }) }
             if (found.isNotEmpty()) {
-                item { SectionTitle("Found by the scan") }
+                item { SectionTitle("Auto-created categories") }
                 items(found, key = { it.key }) { c -> OwnCategoryRow(m, c, onEdit = { editing = c }, onDelete = { deleting = c }) }
             }
             item { SectionTitle("Built-in photo categories") }
