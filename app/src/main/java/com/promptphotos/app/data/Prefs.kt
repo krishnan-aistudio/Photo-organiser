@@ -85,6 +85,16 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("visualSort", false)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
 
+    /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories). Needs Smart sorting. */
+    var newCategories: Boolean
+        get() = p.getBoolean("newCategories", true)
+        set(v) = p.edit().putBoolean("newCategories", v).apply()
+
+    /** Keys of scan-made categories the user deleted; they are not made again. */
+    var deletedFound: Set<String>
+        get() = p.getStringSet("deletedFound", null)?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("deletedFound", v).apply()
+
     /** The first-scan setup popup was answered (Start scan or Skip); it isn't shown again. */
     var scanSetupDone: Boolean
         get() = p.getBoolean("scanSetupDone", false)

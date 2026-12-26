@@ -5,6 +5,8 @@ matches every photo against short descriptions ("a photo of food", "a photo of a
 best match is one more piece of evidence for Smart Categories, next to ML Kit labels and the text
 read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no photo is sent anywhere.
 
+The same look at each photo also finds subjects for new categories: see [NEW_CATEGORIES.md](NEW_CATEGORIES.md).
+
 ## Model
 
 - **TinyCLIP ViT-40M/32, Text-19M, LAION-400M** (Microsoft, MIT licence):

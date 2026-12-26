@@ -16,7 +16,7 @@
 |---|---|
 | App entry | `App.kt`, `MainActivity.kt`, `AppViewModel.kt` |
 | Data | `data/Library.kt`, `data/MediaRepo.kt`, `data/Prefs.kt`, `data/LabelCodec.kt`, `data/LegacyImport.kt`, `data/db/Entities.kt`, `data/db/AppDatabase.kt` |
-| Domain logic | `domain/Model.kt`, `Detection.kt`, `ImageQuality.kt`, `Insights.kt`, `Categories.kt`, `ScreenshotIntel.kt`, `DocumentIntel.kt`, `SmartAlbums.kt`, `SmartSearch.kt`, `IndexPolicy.kt` |
+| Domain logic | `domain/Model.kt`, `Detection.kt`, `ImageQuality.kt`, `Insights.kt`, `Categories.kt`, `ScreenshotIntel.kt`, `DocumentIntel.kt`, `SmartAlbums.kt`, `SmartSearch.kt`, `IndexPolicy.kt`, `NewCategories.kt` |
 | Background work | `work/ScanWorker.kt`, `work/Analyzer.kt` |
 | Smart Categories | `smartcat/SmartCatalog.kt`, `SmartClassifier.kt`, `SmartRules.kt`, `OriginAnalyser.kt`, `ProvenanceParser.kt`, `MetadataReader.kt`, `TextLanguage.kt`, `SmartCategoryStore.kt`, `SmartCategoryWorker.kt`, `SmartCategoriesModel.kt`, `data/SmartEntities.kt` |
 | Prompt organiser | `organise/Planner.kt`, `organise/Organizer.kt` |

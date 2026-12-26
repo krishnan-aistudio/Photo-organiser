@@ -64,7 +64,7 @@ class PromptTable(
 /** Scores, storage and the model download of "Smart sorting". */
 object VisualSort {
     /** Bump when the model or prompts change: every photo then gets a new picture match. */
-    const val VERSION = 2
+    const val VERSION = 3
 
     /** Bump only when [MODEL] changes: the downloaded file is kept across prompt changes. */
     const val MODEL_VERSION = 1
@@ -79,6 +79,9 @@ object VisualSort {
     /** Prompt table in the app's assets, made from the same model. */
     const val PROMPTS_ASSET = "visual/prompts-v2.bin"
 
+    /** Subjects that can become new categories (NewCategories), with [PROMPTS_ASSET]'s descriptions as background ("other"). */
+    const val SUBJECTS_ASSET = "visual/subjects-v1.bin"
+
     /** Side of the square picture the model reads. */
     const val INPUT = 224
 
@@ -87,6 +90,12 @@ object VisualSort {
 
     /** Stored scores start with this, so they never mix with ML Kit labels. */
     const val PREFIX = "@"
+
+    /** A photo's subject is stored with this, so it never mixes with the groups above. */
+    private const val SUBJECT = "$PREFIX+"
+
+    /** Share a subject needs to be kept; also when the photo goes into that subject's category (98% right on the test photos). */
+    const val SUBJECT_KEEP = 0.6f
 
     /** Start of the done mark of any version. */
     private const val MARK = "${PREFIX}visual_v"
@@ -123,8 +132,16 @@ object VisualSort {
     }
 
     /** What is stored for one picture: the done mark plus its scores, all with [PREFIX]. */
-    fun toStored(scores: List<Pair<String, Float>>): List<Pair<String, Float>> =
-        listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s }
+    fun toStored(scores: List<Pair<String, Float>>, subject: Pair<String, Float>? = null): List<Pair<String, Float>> =
+        listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s } + listOfNotNull(subject?.let { (k, s) -> "$SUBJECT$k" to s })
+
+    /** What one picture mainly shows, out of the subjects table; null if nothing reaches [SUBJECT_KEEP]. */
+    fun subjectOf(embedding: FloatArray, subjects: PromptTable): Pair<String, Float>? =
+        scores(embedding, subjects).firstOrNull()?.takeIf { it.first != "other" && it.second >= SUBJECT_KEEP }
+
+    /** The stored subject of a photo with its share ("dogs" to 0.9), or null. */
+    fun subject(visual: List<Pair<String, Float>>): Pair<String, Float>? =
+        visual.firstOrNull { it.first.startsWith(SUBJECT) }?.let { it.first.removePrefix(SUBJECT) to it.second }
 
     /** Splits the stored labels column into ML Kit labels and picture-model scores (prefix kept). */
     fun split(all: List<Pair<String, Float>>): Pair<List<Pair<String, Float>>, List<Pair<String, Float>>> =
@@ -142,6 +159,6 @@ object VisualSort {
 
     /** The best group other than "other", with its share, or null. */
     fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
-        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) }.maxByOrNull { it.second }
+        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) && !it.first.startsWith(SUBJECT) }.maxByOrNull { it.second }
             ?.let { it.first.removePrefix(PREFIX) to it.second }?.takeIf { it.first != "other" }
 }

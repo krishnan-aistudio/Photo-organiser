@@ -22,8 +22,11 @@ import androidx.work.workDataOf
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
+import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Scope
+import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.work.ScanStep
 import com.promptphotos.app.work.ScanTimer
@@ -80,6 +83,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.
             val custom = store.customRules().filter { !SmartCatalog.isVideoKey(it.key) }
+            if (prefs.visualSort && prefs.newCategories) findNewCategories(lib, store, scoped, prefs.deletedFound)
             val todo = scoped.filter { needs(lib, store, it, rules) }
             if (todo.isEmpty()) return@withContext Result.success()
             tryForeground(0, todo.size)
@@ -108,6 +112,18 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             if (e is kotlinx.coroutines.CancellationException) throw e
             Result.retry()
         }
+    }
+
+    /** Makes a category for every subject enough photos show; those photos are then sorted (again) in this run. */
+    private fun findNewCategories(lib: Library, store: SmartCategoryStore, images: List<MediaItem>, deleted: Set<String>) {
+        val matches = images.mapNotNull { m ->
+            val subject = VisualSort.subject(lib[m.uri]?.visual.orEmpty()) ?: return@mapNotNull null
+            // Same limit as the classifier: a screenshot of a car is a screenshot.
+            if (lib.photo(m).categories.any { it.category == Category.SCREENSHOTS && it.confidence >= 0.5f }) null else m.uri to subject
+        }
+        val cats = store.categories
+        val plan = NewCategories.plan(matches, images.size, cats.mapTo(HashSet()) { it.key }, deleted, cats.map { it.name })
+        if (plan.isNotEmpty()) store.createFound(plan)
     }
 
     /** Processes one image: origin (re-read only if needed) + classification. */

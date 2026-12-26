@@ -94,6 +94,24 @@ import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wallpaper
+import androidx.compose.material.icons.automirrored.filled.DirectionsBike
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Bathtub
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Chair
+import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.DirectionsBoat
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Kitchen
+import androidx.compose.material.icons.filled.LocalShipping
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.material.icons.filled.Toys
+import androidx.compose.material.icons.filled.Train
+import androidx.compose.material.icons.filled.TwoWheeler
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -213,6 +231,25 @@ fun smartIcon(name: String): ImageVector = when (name) {
     "Wallpaper" -> Icons.Filled.Wallpaper
     "HelpOutline" -> Icons.AutoMirrored.Filled.HelpOutline
     "Label" -> Icons.AutoMirrored.Filled.Label
+    // Categories the scan makes (NewCategories)
+    "Pets" -> Icons.Filled.Pets
+    "DirectionsCar" -> Icons.Filled.DirectionsCar
+    "TwoWheeler" -> Icons.Filled.TwoWheeler
+    "DirectionsBike" -> Icons.AutoMirrored.Filled.DirectionsBike
+    "LocalShipping" -> Icons.Filled.LocalShipping
+    "Train" -> Icons.Filled.Train
+    "DirectionsBoat" -> Icons.Filled.DirectionsBoat
+    "Chair" -> Icons.Filled.Chair
+    "Kitchen" -> Icons.Filled.Kitchen
+    "Bathtub" -> Icons.Filled.Bathtub
+    "Checkroom" -> Icons.Filled.Checkroom
+    "Diamond" -> Icons.Filled.Diamond
+    "Watch" -> Icons.Filled.Watch
+    "Toys" -> Icons.Filled.Toys
+    "MenuBook" -> Icons.AutoMirrored.Filled.MenuBook
+    "MusicNote" -> Icons.Filled.MusicNote
+    "Build" -> Icons.Filled.Build
+    "AcUnit" -> Icons.Filled.AcUnit
     else -> Icons.Filled.Category
 }
 
@@ -451,6 +488,8 @@ internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim:
     val cover: Photo? = g?.items?.firstOrNull()
     /** Images added in the last 7 days. */
     val recent = g?.recent ?: 0
+    /** "New" on the tile: new images, or a category the scan made this week. */
+    val isNew = recent > 0 || (c.justFound() && count > 0)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
@@ -458,7 +497,7 @@ internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim:
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.alpha(if (dim) 0.55f else 1f).testTag("cat_${c.key}")
             .semantics(mergeDescendants = true) {
-                contentDescription = "${c.name}, ${plural(count, if (c.isVideo) "video" else "image")}" + if (recent > 0) ", $recent new" else ""
+                contentDescription = "${c.name}, ${plural(count, if (c.isVideo) "video" else "image")}" + if (recent > 0) ", $recent new" else if (isNew) ", new" else ""
             },
     ) {
         Column {
@@ -474,7 +513,7 @@ internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim:
                     ) { Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(14.dp)) }
                 }
                 g?.items?.let { TileShareButton(c.name, it, "share_cat_${c.key}", Modifier.align(Alignment.BottomEnd)) }
-                if (recent > 0) {
+                if (isNew) {
                     Text(
                         "New", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Brand.Green, RoundedCornerShape(6.dp))
@@ -732,8 +771,8 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
     val system = m.categories.filter { it.isSystem && it.isTop && !it.isVideo }
     /** Built-in video categories. */
     val systemVideo = m.categories.filter { it.isSystem && it.isTop && it.isVideo }
-    /** Custom categories. */
-    val custom = m.categories.filter { !it.isSystem }
+    /** Custom categories, and the ones the scan made. */
+    val (found, custom) = m.categories.filter { !it.isSystem }.partition { it.isFound }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -757,22 +796,10 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
                     )
                 }
             }
-            items(custom, key = { it.key }) { c ->
-                AppCard(padding = 12.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(smartIcon(c.icon), tintFor(c))
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(c.name, fontWeight = FontWeight.Bold)
-                            Text(
-                                (if (c.keywords.isEmpty()) "No keywords: assign images by hand" else "Keywords: " + c.keywords.joinToString(", ")) +
-                                    " · " + plural(m.groups[c.key]?.items?.size ?: 0, "image"),
-                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(onClick = { editing = c }) { Icon(Icons.Filled.Edit, contentDescription = "Rename ${c.name}") }
-                        IconButton(onClick = { deleting = c }) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${c.name}") }
-                    }
-                }
+            items(custom, key = { it.key }) { c -> OwnCategoryRow(m, c, onEdit = { editing = c }, onDelete = { deleting = c }) }
+            if (found.isNotEmpty()) {
+                item { SectionTitle("Auto-created categories") }
+                items(found, key = { it.key }) { c -> OwnCategoryRow(m, c, onEdit = { editing = c }, onDelete = { deleting = c }) }
             }
             item { SectionTitle("Built-in photo categories") }
             item { Text("Turn off categories you don't want to see. Nothing is deleted; turn them back on any time.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -824,10 +851,33 @@ fun SmartCategoryManageScreen(vm: AppViewModel) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete \"${c.name}\"?") },
-            text = { Text("Only the category is deleted. Your photos stay on your phone and in your albums.") },
+            text = { Text("Only the category is deleted. Your photos stay on your phone and in your albums." + if (c.isFound) " Scans won't make it again." else "") },
             confirmButton = { TextButton(onClick = { m.deleteCustom(c.key); deleting = null }) { Text("Delete category") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/** One category the user can rename or delete: their own, or one the scan made. */
+@Composable
+private fun OwnCategoryRow(m: SmartCategoriesModel, c: SmartCategory, onEdit: () -> Unit, onDelete: () -> Unit) {
+    AppCard(padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(smartIcon(c.icon), tintFor(c))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(c.name, fontWeight = FontWeight.Bold)
+                Text(
+                    when {
+                        c.keywords.isNotEmpty() -> "Keywords: " + c.keywords.joinToString(", ") + " · "
+                        c.isFound -> ""
+                        else -> "No keywords: assign images by hand · "
+                    } + plural(m.groups[c.key]?.items?.size ?: 0, "image"),
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Rename ${c.name}") }
+            IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete ${c.name}") }
+        }
     }
 }
 

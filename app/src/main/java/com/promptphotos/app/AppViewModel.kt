@@ -1015,6 +1015,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         SmartCategoryScheduler.runSoon(getApplication())
     }
 
+    /** Settings → New categories: the scan may make categories by itself. */
+    var newCategories by mutableStateOf(prefs.newCategories)
+        private set
+
+    /** Turning it on also lets categories the user deleted come back; turning it off keeps the ones already made. */
+    fun updateNewCategories(on: Boolean) {
+        newCategories = on; prefs.newCategories = on
+        if (on) { prefs.deletedFound = emptySet(); SmartCategoryScheduler.runSoon(getApplication()) }
+    }
+
     /** Model download progress from 0 to 1, or null when not downloading. */
     var visualProgress by mutableStateOf<Float?>(null)
         private set

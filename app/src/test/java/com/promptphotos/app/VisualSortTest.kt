@@ -10,6 +10,7 @@ package com.promptphotos.app
 import com.promptphotos.app.data.LabelCodec
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.PromptTable
 import com.promptphotos.app.domain.VisualSort
@@ -29,6 +30,9 @@ import java.util.Base64
 class VisualSortTest {
     /** The prompt table shipped in the app. */
     private val table: PromptTable = PromptTable.parse(File("src/main/assets/${VisualSort.PROMPTS_ASSET}").readBytes())!!
+
+    /** The subjects table shipped in the app. */
+    private val subjects: PromptTable = PromptTable.parse(File("src/main/assets/${VisualSort.SUBJECTS_ASSET}").readBytes())!!
 
     /** Mean of one group's prompt vectors, normalised: a picture that is exactly that group. */
     private fun groupVector(group: String): FloatArray {
@@ -240,5 +244,40 @@ class VisualSortTest {
             assertTrue("$prefix $found", found >= need * set.size)
             assertTrue("$prefix wrong $wrong", wrong <= 1)
         }
+    }
+
+    // Test: The subjects table and the app's list of subjects are the same, every one has its own name, and a
+    // picture that is exactly a subject is found as that subject.
+    @Test fun subjectsTableMatchesTheList() {
+        assertEquals(NewCategories.SUBJECTS.map { it.key } + "other", subjects.groups)
+        assertEquals(NewCategories.SUBJECTS.size, NewCategories.SUBJECTS.map { it.name.lowercase() }.toSet().size)
+        val builtIn = SmartCatalog.TOP.map { it.name.lowercase() }
+        assertTrue(NewCategories.SUBJECTS.none { it.name.lowercase() in builtIn })
+        subjects.groups.forEachIndexed { g, name ->
+            val v = FloatArray(subjects.dim)
+            subjects.owner.forEachIndexed { i, o -> if (o == g) for (d in 0 until subjects.dim) v[d] += subjects.vectors[i * subjects.dim + d] }
+            val found = VisualSort.subjectOf(VisualSort.normalise(v), subjects)
+            if (name == "other") assertEquals(null, found) else assertEquals(name, found?.first)
+        }
+    }
+
+    // Test: A stored subject comes back apart from the category groups, and only makes sense of its own prefix.
+    @Test fun subjectIsStoredNextToGroups() {
+        val vis = VisualSort.toStored(listOf("nature" to 0.4f), "dogs" to 0.9f)
+        assertEquals("dogs" to 0.9f, VisualSort.subject(vis))
+        assertEquals("nature" to 0.4f, VisualSort.best(vis))
+        assertEquals(null, VisualSort.subject(VisualSort.toStored(listOf("nature" to 0.4f))))
+        assertTrue("found_dogs" in top(vis))
+        assertFalse("found_dogs" in top(vis, path = "Pictures/Screenshots/", name = "Screenshot_20261201-101010_Chrome.jpg"))
+    }
+
+    // Test: On the labelled pictures, watches are found, and receipts, dishes, greeting cards, x-rays and the app's
+    // own screenshots never have a subject.
+    @Test fun subjectsOnLabelledPictures() {
+        val found = labelled.associate { it.name to VisualSort.subjectOf(it.embedding, subjects)?.first }
+        val watches = found.filterKeys { it.startsWith("cal_watch_") }
+        assertTrue("watches ${watches.values}", watches.values.count { it == "watches" } >= 12)
+        val wrong = found.filter { (n, s) -> s != null && listOf("receipt", "food", "greet_", "xray_", "shot_").any(n::startsWith) }
+        assertTrue("wrong $wrong", wrong.isEmpty())
     }
 }

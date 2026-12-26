@@ -80,10 +80,11 @@ object VisualSorter {
     /** Deletes the model. */
     fun remove(ctx: Context) { file(ctx).parentFile?.deleteRecursively() }
 
-    /** The prompt table from the app's assets (read once). */
+    /** The prompt tables from the app's assets (each read once). */
     @Volatile private var prompts: PromptTable? = null
-    private fun prompts(ctx: Context): PromptTable? = prompts ?: try {
-        ctx.applicationContext.assets.open(VisualSort.PROMPTS_ASSET).use { PromptTable.parse(it.readBytes()) }?.also { prompts = it }
+    @Volatile private var subjects: PromptTable? = null
+    private fun table(ctx: Context, asset: String): PromptTable? = try {
+        ctx.applicationContext.assets.open(asset).use { PromptTable.parse(it.readBytes()) }
     } catch (_: Exception) { null }
 
     /**
@@ -92,18 +93,19 @@ object VisualSorter {
      */
     fun matcher(ctx: Context): Matcher? {
         val f = file(ctx)
-        val table = prompts(ctx) ?: return null
+        val table = prompts ?: table(ctx, VisualSort.PROMPTS_ASSET)?.also { prompts = it } ?: return null
+        val subj = subjects ?: table(ctx, VisualSort.SUBJECTS_ASSET)?.also { subjects = it } ?: return null
         if (!f.isFile) return null
         return try {
             // One thread each: the scan already runs 2 to 4 workers side by side.
-            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table)
+            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table, subj)
         } catch (_: Throwable) {
             null
         }
     }
 
     /** Matches one picture at a time. */
-    class Matcher internal constructor(private val tflite: Interpreter, private val table: PromptTable) {
+    class Matcher internal constructor(private val tflite: Interpreter, private val table: PromptTable, private val subjects: PromptTable) {
         private val side = VisualSort.INPUT
         /** Input: 1 x 224 x 224 x 3 floats, RGB 0..255 (the model does its own normalising). */
         private val input = ByteBuffer.allocateDirect(side * side * 3 * 4).order(ByteOrder.nativeOrder())
@@ -127,7 +129,8 @@ object VisualSorter {
             input.asFloatBuffer().put(rgb)
             input.rewind()
             tflite.run(input, output)
-            VisualSort.toStored(VisualSort.scores(VisualSort.normalise(output[0]), table))
+            val picture = VisualSort.normalise(output[0])
+            VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects))
         } catch (_: Throwable) {
             null
         }

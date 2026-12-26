@@ -1,0 +1,6 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/NewCategoriesE2ETest.kt
+===========================================================================
+
+PURPOSE
+Emulator test with the real picture model: nine cat photos make a "Cats" category, it shows on the
+screens, and after the user deletes it a scan doesn't bring it back. Also: Clear scan data.
