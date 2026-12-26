@@ -49,6 +49,7 @@ class SelectTextE2ETest {
 
     // Test: With a language pack on, Malayalam words can be selected too.
     @Test fun malayalamWordsComeFromThePack() {
+        assumeTrue("this Android image has no Malayalam font", android.graphics.Paint().hasGlyph("മ"))
         val had = "mal" in IndicOcr.installed(ctx)
         assumeTrue("no network for the language pack", IndicOcr.download(ctx, IndicText.of("mal")!!) {})
         try {

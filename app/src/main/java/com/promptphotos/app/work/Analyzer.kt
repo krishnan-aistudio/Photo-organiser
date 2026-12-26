@@ -184,9 +184,9 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                     clear = line.confidence >= IndicText.CLEAR_LATIN,
                 )
             }
-            val packs = if (indic == null || !IndicText.worthPackRead(read.map { it.text to it.confidence })) emptyList()
-            else indic?.words(bmp).orEmpty()
-            PhotoText.merge(bmp.width, bmp.height, latin, packs)
+            // Unlike a scan, always with the packs the user turned on: they asked for this photo, and the
+            // English reader sometimes doesn't notice Indian text at all.
+            PhotoText.merge(bmp.width, bmp.height, latin, indic?.words(bmp).orEmpty())
         } catch (_: Exception) {
             null
         } finally {
