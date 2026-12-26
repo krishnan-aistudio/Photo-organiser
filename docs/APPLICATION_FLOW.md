@@ -206,7 +206,7 @@ ML Kit label, existing category, document or screenshot type, or app folder adds
 evidence, combined as `1 − Π(1 − w)`.
 - One ordinary word (0.45) is never enough on its own.
 - Results of 0.40 or more are stored, results of 0.60 or more are shown, and anything under 0.75 is worded "possibly".
-- Images with nothing confident go to **Unclassified**.
+- Images with nothing confident go to a home (People, Camera photos...; see New categories below), or to **Unclassified** if Settings → New categories is off.
 
 **AI Generated** comes only from provenance, in this order:
 1. **Confirmed AI provenance:** the file declares itself AI-made (IPTC/C2PA "trainedAlgorithmicMedia"), or it carries generator settings (Stable Diffusion, ComfyUI and others).
@@ -222,8 +222,9 @@ category removes only its assignments; photos are never touched. All of these ru
 `smartcat/SmartRules.kt`.
 
 **New categories:** before sorting, the worker makes a category for every subject (dogs, cars...) that
-enough photos show, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
-[NEW_CATEGORIES.md](NEW_CATEGORIES.md)).
+at least one photo clearly shows, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
+[NEW_CATEGORIES.md](NEW_CATEGORIES.md)). After sorting it makes homes for the photos that fit no category
+(`domain/Homes.kt`), with or without Smart sorting.
 
 **Screens:** Organise tab → Smart Categories row → grid (`SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,

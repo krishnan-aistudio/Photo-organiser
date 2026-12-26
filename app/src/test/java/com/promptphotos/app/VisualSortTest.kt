@@ -10,6 +10,7 @@ package com.promptphotos.app
 import com.promptphotos.app.data.LabelCodec
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.Homes
 import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.PromptTable
@@ -33,6 +34,8 @@ class VisualSortTest {
 
     /** The subjects table shipped in the app. */
     private val subjects: PromptTable = PromptTable.parse(File("src/main/assets/${VisualSort.SUBJECTS_ASSET}").readBytes())!!
+    /** The broad homes table. */
+    private val homes: PromptTable = PromptTable.parse(File("src/main/assets/${VisualSort.HOMES_ASSET}").readBytes())!!
 
     /** Mean of one group's prompt vectors, normalised: a picture that is exactly that group. */
     private fun groupVector(group: String): FloatArray {
@@ -279,5 +282,28 @@ class VisualSortTest {
         assertTrue("watches ${watches.values}", watches.values.count { it == "watches" } >= 12)
         val wrong = found.filter { (n, s) -> s != null && listOf("receipt", "food", "greet_", "xray_", "shot_").any(n::startsWith) }
         assertTrue("wrong $wrong", wrong.isEmpty())
+    }
+
+    // Test: Every broad home of the table is a home of the app, and it is stored apart from groups and subjects.
+    @Test fun broadHomesAreStoredApart() {
+        assertEquals(Homes.BROAD.keys - "things" + "other", homes.groups.toSet())
+        val vis = VisualSort.toStored(listOf("nature" to 0.4f), null, "people" to 0.5f)
+        assertEquals("people", VisualSort.home(vis))
+        assertEquals(null, VisualSort.subject(vis))
+        assertEquals("nature" to 0.4f, VisualSort.best(vis))
+        assertEquals(null, VisualSort.home(VisualSort.toStored(listOf("nature" to 0.4f), "dogs" to 0.9f)))
+    }
+
+    // Test: Broad homes on the labelled pictures: offices and bedrooms are rooms, buildings and fields are outdoors,
+    // and greeting cards, x-rays and the app's own screenshots have none.
+    @Test fun broadHomesOnLabelledPictures() {
+        val found = labelled.associate { it.name to VisualSort.homeOf(it.embedding, homes)?.first }
+        fun of(vararg prefix: String) = found.filterKeys { n -> prefix.any(n::startsWith) }.values
+        val rooms = of("sun_office", "sun_dorm_room", "sun_hotel_room", "sun_home_office", "sun_dining_room")
+        val outside = of("sun_house", "sun_highway", "sun_kasbah", "sun_hayfield", "sun_abbey", "sun_mausoleum")
+        assertTrue("rooms $rooms", rooms.count { it == "rooms" } >= 0.8 * rooms.size)
+        assertTrue("outside $outside", outside.count { it == "outdoors" } >= 0.8 * outside.size)
+        val graphics = found.filter { (n, h) -> h != null && listOf("greet_", "xray_", "shot_").any(n::startsWith) }
+        assertTrue("graphics $graphics", graphics.size <= 3)
     }
 }

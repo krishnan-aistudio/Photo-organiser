@@ -1,0 +1,5 @@
+FILE: app/src/test/java/com/promptphotos/app/HomesTest.kt
+=========================================================
+
+PURPOSE
+JVM tests of Homes: which home a photo goes to, and which homes are made.

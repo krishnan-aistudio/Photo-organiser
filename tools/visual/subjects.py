@@ -40,3 +40,18 @@ S={
 
 # Descriptions of prompts.py left out of the background: they are subjects here.
 DROP={'a photo of an animal','a photo of a dog','a photo of a car','a photo of a room','a photo of a kitchen'}
+
+# Broad homes for photos that fit no category at all (docs/NEW_CATEGORIES.md, domain/Homes.kt has the same keys).
+# "other" holds what a photo of one of them is told apart from; those four were too often wrong, or are
+# covered by built-in categories, so a photo that looks like one of them has no broad home.
+H={
+ 'people':['a photo of a person','a photo of people','a portrait of a man','a portrait of a woman','a group photo of friends','a family photo','a photo of a child','a photo of a baby'],
+ 'animals':['a photo of an animal','a photo of a pet','a photo of a bird','a photo of a farm animal'],
+ 'vehicles':['a photo of a vehicle','a photo of a car','a photo of a motorcycle','a photo of a bus or truck','a photo of a train','a photo of a boat','a photo of an aeroplane'],
+ 'rooms':['a photo of a room','a photo of furniture','a photo of a kitchen','a photo of a bathroom','a photo of a bedroom','a photo of an office'],
+ 'outdoors':['a photo of a street','a photo of a building','a photo of a house','a photo of a road','a photo of a garden','a photo of a landscape','a photo of a park'],
+ 'other':[
+  'a photo of an object','a close-up photo of an object','a product photo','a photo of tools','a photo of clothes','a photo of electronics',
+  'a photo of food','a photo of a drink','a photo of fruit','a photo of people playing a sport',
+  'a page of text','a screenshot','a poster with text','a drawing or illustration','a sign'],
+}

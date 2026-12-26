@@ -97,6 +97,9 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.automirrored.filled.DirectionsBike
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Bathtub
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Chair
@@ -250,6 +253,9 @@ fun smartIcon(name: String): ImageVector = when (name) {
     "MusicNote" -> Icons.Filled.MusicNote
     "Build" -> Icons.Filled.Build
     "AcUnit" -> Icons.Filled.AcUnit
+    "Groups" -> Icons.Filled.Groups
+    "PhotoCamera" -> Icons.Filled.PhotoCamera
+    "Folder" -> Icons.Filled.Folder
     else -> Icons.Filled.Category
 }
 

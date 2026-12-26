@@ -205,9 +205,9 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
                 checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
-            // Categories the scan makes by itself (dogs, cars, jewellery...); they come from the picture model above.
+            // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
-                checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) }.takeIf { vm.visualSort },
+                checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
             // ML Kit label rules (the older way of sorting by what is in the picture).
             SettingRow(Icons.AutoMirrored.Outlined.Label, "Basic sorting", "set_labelSorting", "natural sorting ml kit labels smart categories",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },

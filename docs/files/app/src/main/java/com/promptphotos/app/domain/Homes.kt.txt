@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/Homes.kt
+============================================================
+
+PURPOSE
+A home for every photo that fits no category, in pure Kotlin, so Unclassified stays empty.
+
+CONTENTS
+- BROAD: People, Animals, Vehicles, Home & rooms, Outdoors & buildings, Things.
+- candidates: the homes a photo can go to, best first (what it shows, then its source, then "other folders").
+- plan: the homes to make now; skips deleted and same-named ones.
+- isOwnName: true if the user didn't rename a home (Clear scan data removes only those).
+
+USED BY
+SmartCategoryWorker (makes them after sorting), SmartCategoryStore (puts photos in), HomesTest, VisualSortTest.

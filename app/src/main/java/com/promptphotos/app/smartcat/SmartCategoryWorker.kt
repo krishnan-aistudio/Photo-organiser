@@ -23,6 +23,7 @@ import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.Category
+import com.promptphotos.app.domain.Homes
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Scope
@@ -85,7 +86,10 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             val custom = store.customRules().filter { !SmartCatalog.isVideoKey(it.key) }
             if (prefs.visualSort && prefs.newCategories) findNewCategories(lib, store, scoped, prefs.deletedFound)
             val todo = scoped.filter { needs(lib, store, it, rules) }
-            if (todo.isEmpty()) return@withContext Result.success()
+            if (todo.isEmpty()) {
+                if (prefs.newCategories) makeHomes(lib, store, scoped, prefs.deletedFound)
+                return@withContext Result.success()
+            }
             tryForeground(0, todo.size)
 
             /** Images sorted at the same time; reading file metadata is mostly waiting on storage. */
@@ -106,6 +110,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 setProgress(workDataOf(DONE to done, TOTAL to todo.size))
                 tryForeground(done, todo.size)
             }
+            if (prefs.newCategories && !isStopped) makeHomes(lib, store, scoped, prefs.deletedFound)
             try { ScanTimingReport.addToLatest(ctx, timer) } catch (_: Exception) { /* optional */ }
             Result.success()
         } catch (e: Exception) {
@@ -114,7 +119,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         }
     }
 
-    /** Makes a category for every subject enough photos show; those photos are then sorted (again) in this run. */
+    /** Makes a category for every subject at least one photo clearly shows; those photos are then sorted (again) in this run. */
     private fun findNewCategories(lib: Library, store: SmartCategoryStore, images: List<MediaItem>, deleted: Set<String>) {
         val matches = images.mapNotNull { m ->
             val subject = VisualSort.subject(lib[m.uri]?.visual.orEmpty()) ?: return@mapNotNull null
@@ -122,8 +127,19 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             if (lib.photo(m).categories.any { it.category == Category.SCREENSHOTS && it.confidence >= 0.5f }) null else m.uri to subject
         }
         val cats = store.categories
-        val plan = NewCategories.plan(matches, images.size, cats.mapTo(HashSet()) { it.key }, deleted, cats.map { it.name })
+        val plan = NewCategories.plan(matches, cats.mapTo(HashSet()) { it.key }, deleted, cats.map { it.name })
         if (plan.isNotEmpty()) store.createFound(plan)
+    }
+
+    /** Makes the homes needed by sorted photos that fit no category ([Homes]); the photos are in them at once. */
+    private fun makeHomes(lib: Library, store: SmartCategoryStore, images: List<MediaItem>, deleted: Set<String>) {
+        val leftovers = images.filter { store.isProcessed(it.uri) && store.effective(it.uri).isEmpty() }.map { m ->
+            val removed = store.hitsFor(m.uri).mapTo(HashSet()) { it.key }
+            Homes.candidates(lib.photo(m)).filter { it.categoryKey !in removed }
+        }
+        val cats = store.categories
+        val plan = Homes.plan(leftovers, cats.filter { it.enabled }.mapTo(HashSet()) { it.key }, deleted, cats.map { it.name })
+        if (plan.isNotEmpty()) store.createFound(plan.associateWith { emptyList() })
     }
 
     /** Processes one image: origin (re-read only if needed) + classification. */

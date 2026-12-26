@@ -164,7 +164,7 @@ dependencies {
     ksp("androidx.room:room-compiler:$room")
 
     // Background jobs.
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
     // Thumbnails (images and video frames).
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-video:2.7.0")
@@ -210,7 +210,7 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     androidTestImplementation("androidx.room:room-testing:$room")
-    androidTestImplementation("androidx.work:work-testing:2.10.0")
+    androidTestImplementation("androidx.work:work-testing:2.10.5")
     androidTestImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

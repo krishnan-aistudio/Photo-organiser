@@ -250,7 +250,8 @@ killed run resumes from the last saved batch; unreadable files are retried up to
 **Confidence.** Each word, phrase or label adds weighted evidence, combined as 1 − Π(1 − w). One
 ordinary word (0.45) is never enough; results under 0.60 are stored but not shown (so a future
 threshold change needs no rescan), 0.60–0.75 is "possibly", above is "likely". Images with
-nothing confident are in **Unclassified**.
+nothing confident go to a broad category or to where they came from (Camera photos, WhatsApp photos...),
+and to **Unclassified** only if Settings → New categories is off.
 
 **AI provenance.** *Confirmed* needs an IPTC/C2PA "trainedAlgorithmicMedia" declaration or
 embedded generator settings (Stable Diffusion, ComfyUI, NovelAI, InvokeAI). *Likely* is a known AI

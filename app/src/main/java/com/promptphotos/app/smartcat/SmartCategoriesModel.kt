@@ -149,7 +149,7 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
             if (p.info != null) analysed++
             val uri = p.media.uri
             val isNew = now - SmartAlbums.addedAt(p.media) <= week
-            val eff = store.effective(uri)
+            val eff = store.effective(p)
             val done = store.isProcessed(uri)
             if (done) processed++
             val keys = if (store.isEnabled(SmartCatalog.UNCLASSIFIED) && SmartMembership.isUnclassified(eff, done) { inAlbumCategory(p) }) {
@@ -174,7 +174,7 @@ class SmartCategoriesModel(app: Application) : AndroidViewModel(app) {
     /** Effective categories of one item; videos include their live categories. */
     private fun effectiveFor(p: Photo, now: Long): Set<String> =
         if (p.media.isVideo) store.effectiveWith(p.media.uri, VideoClassifier.dynamicHits(p.media, videoStore.facts(p.media.uri), now))
-        else store.effective(p.media.uri)
+        else store.effective(p)
 
     /** One category's group. */
     fun group(key: String): CategoryGroup? = groups[key]
