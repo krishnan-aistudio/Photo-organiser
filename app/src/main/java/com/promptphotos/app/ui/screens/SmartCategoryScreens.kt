@@ -867,8 +867,11 @@ private fun OwnCategoryRow(m: SmartCategoriesModel, c: SmartCategory, onEdit: ()
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(c.name, fontWeight = FontWeight.Bold)
                 Text(
-                    (if (c.keywords.isEmpty()) "No keywords: assign images by hand" else "Keywords: " + c.keywords.joinToString(", ")) +
-                        " · " + plural(m.groups[c.key]?.items?.size ?: 0, "image"),
+                    when {
+                        c.keywords.isNotEmpty() -> "Keywords: " + c.keywords.joinToString(", ") + " · "
+                        c.isFound -> ""
+                        else -> "No keywords: assign images by hand · "
+                    } + plural(m.groups[c.key]?.items?.size ?: 0, "image"),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

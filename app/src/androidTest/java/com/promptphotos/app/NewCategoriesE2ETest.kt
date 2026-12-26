@@ -157,6 +157,7 @@ class NewCategoriesE2ETest {
             rule.onNodeWithTag("manageCategories").performClick()
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Found by the scan"))
             rule.onNodeWithText("Cats").assertExists()
+            rule.onNodeWithText("9 images").assertExists()
             deviceShot("51_manage_found")
         }
 
