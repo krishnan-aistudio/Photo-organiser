@@ -215,7 +215,7 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
 | 7.8 | **Restoring single items from the recycle bin.** Only "restore all" and "empty bin" exist. | Confirmed |
 | 7.9 | **Automatic deletion.** None; every delete is chosen and confirmed by the owner. | Confirmed |
 | 7.10 | **Telling the owner which photos failed to sort**, or letting them retry. Not built yet; the owner has decided it should be (see section 9). | Inference |
-| 7.11 | **Support email in Help & feedback.** That link opens the project's public issue page. The privacy policy gives a contact email. | Confirmed |
+| 7.11 | **A help centre or public issue page.** Help & feedback in Settings opens an email to the support address, which is also the privacy contact. | Confirmed |
 
 ## 8. Open questions for the product owner
 

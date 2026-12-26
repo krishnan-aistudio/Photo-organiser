@@ -2,8 +2,8 @@ FILE: PRIVACY_POLICY.md
 =======================
 
 PURPOSE
-The public privacy policy, linked from Google Play (keep this file's path the same) and shown in the
-app: what is read, what is worked out on the phone, how long it is kept and how to delete it, what
+The privacy policy. Its public copy, linked from Google Play, is privacy-policy.html in the
+krishnan-aistudio.github.io repository (update it too); the app also shows it. It says: what is read, what is worked out on the phone, how long it is kept and how to delete it, what
 Google AdMob, ML Kit and GitHub downloads receive, and the contact email. Covers only features that
 are on: add Google Drive backup or the Docs tab before turning either on. Keep in step with
 PRIVACY_POLICY in ui/screens/SettingsScreens.kt.

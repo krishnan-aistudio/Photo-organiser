@@ -10,7 +10,8 @@ read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no ph
 - **TinyCLIP ViT-40M/32, Text-19M, LAION-400M** (Microsoft, MIT licence):
   https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M
 - Only the picture half runs on the phone. It was converted to TFLite with int8 weights
-  (`tools/visual/make_model.py`) and is served from this repository's release `model-tinyclip-v1`.
+  (`tools/visual/make_model.py`) and is served from the public website repository, `krishnan-aistudio.github.io`, in `models/`.
+  App versions before 26 December 2026 download it from this repository's release `model-tinyclip-v1`.
   The app checks its size and SHA-256 (`domain/VisualSort.kt`) before using it.
 - The text half ran once on a computer: the prompt embeddings are in
   `app/src/main/assets/visual/prompts-v2.bin` (243 KB). The prompts are in `tools/visual/prompts.py`.
