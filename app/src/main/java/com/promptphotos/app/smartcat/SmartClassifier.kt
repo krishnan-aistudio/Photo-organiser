@@ -10,6 +10,7 @@ package com.promptphotos.app.smartcat
 import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.DocType
 import com.promptphotos.app.domain.IndexPolicy
+import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.domain.VisualSort
@@ -937,6 +938,8 @@ object SmartClassifier {
      * (memes, documents, greeting cards, ID cards) only need not to be a screenshot.
      */
     private fun visualRules(ev: Evidence, visual: List<Pair<String, Float>>, photoLike: Boolean, isShot: Boolean) {
+        // The photo's subject (dogs, cars...) counts for its new category; dropped when saving if there is no such category.
+        if (!isShot) VisualSort.subject(visual)?.let { (s, share) -> ev.add(NewCategories.PREFIX + s, share, reason = "looks like: ${s.replace('_', ' ')}") }
         val (group, share) = VisualSort.best(visual) ?: return
         val key = VISUAL_KEYS[group] ?: return
         if (share < VISUAL_HINT) return

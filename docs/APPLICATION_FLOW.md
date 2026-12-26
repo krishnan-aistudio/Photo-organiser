@@ -221,6 +221,10 @@ even after a full rescan. Disabled categories are hidden, not deleted. Deleting 
 category removes only its assignments; photos are never touched. All of these rules are in
 `smartcat/SmartRules.kt`.
 
+**New categories:** before sorting, the worker makes a category for every subject (dogs, cars...) that
+enough photos show, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
+[NEW_CATEGORIES.md](NEW_CATEGORIES.md)).
+
 **Screens:** Organise tab → Smart Categories row → grid (`SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
 add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens

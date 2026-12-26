@@ -8,7 +8,10 @@
 package com.promptphotos.app.smartcat
 
 import android.content.Context
+import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.data.db.AppDatabase
+import com.promptphotos.app.domain.NewCategories
+import com.promptphotos.app.domain.Subject
 import com.promptphotos.app.smartcat.data.ImageCategoryEntity
 import com.promptphotos.app.smartcat.data.ImageClassificationEntity
 import com.promptphotos.app.smartcat.data.ImageOriginAnalysisEntity
@@ -42,6 +45,8 @@ data class SmartCategory(
     val keywords: List<String>,
     /** Seed position in the catalog (screens show categories A to Z instead, see [ALPHABETICAL]). */
     val sortOrder: Int,
+    /** Created (ms). */
+    val createdAt: Long = 0L,
 ) {
     /** True for top-level categories. */
     val isTop: Boolean get() = parentKey == null
@@ -49,6 +54,10 @@ data class SmartCategory(
     val isUnclassified: Boolean get() = key == SmartCatalog.UNCLASSIFIED
     /** True for video categories (built-in "vid_" or the user's "custom_vid_"). */
     val isVideo: Boolean get() = SmartCatalog.isVideoKey(key)
+    /** True if the scan made this category (NewCategories). */
+    val isFound: Boolean get() = NewCategories.isFound(key)
+    /** True for the first week of a category the scan made, when its tile says "New". */
+    fun justFound(now: Long = System.currentTimeMillis()): Boolean = isFound && now - createdAt <= 7L * 24 * 60 * 60 * 1000
 
     companion object {
         /** Display order on every screen: A to Z by name (ignoring case), Unclassified last. */
@@ -85,6 +94,8 @@ data class Processed(
 class SmartCategoryStore private constructor(ctx: Context) {
     /** The Room database. */
     private val db = AppDatabase.get(ctx.applicationContext)
+    /** Settings (which scan-made categories the user deleted). */
+    private val prefs = Prefs(ctx.applicationContext)
     /** Smart Categories queries. */
     private val dao = db.smartCategories()
 
@@ -163,7 +174,7 @@ class SmartCategoryStore private constructor(ctx: Context) {
         cats = rows.map { r ->
             SmartCategory(
                 r.id, r.categoryKey, r.name, r.description, r.icon, r.parentCategoryId?.let { idToKey[it] }, r.isSystemCategory,
-                r.isEnabled, r.keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }, r.sortOrder,
+                r.isEnabled, r.keywords.split(',').map { it.trim() }.filter { it.isNotEmpty() }, r.sortOrder, r.createdAt,
             )
         }.sortedWith(SmartCategory.ALPHABETICAL)
         byKey = cats.associateBy { it.key }
@@ -340,6 +351,26 @@ class SmartCategoryStore private constructor(ctx: Context) {
         return key
     }
 
+    /**
+     * Makes the categories the scan found ([NewCategories.plan]). Their photos are marked to be sorted
+     * again in the same transaction, so a run stopped halfway still fills them the next time.
+     */
+    fun createFound(plan: Map<Subject, List<String>>) {
+        val now = System.currentTimeMillis()
+        val again = plan.values.flatten().mapNotNull { states[it] }.map { it.copy(rulesStamp = "") }
+        db.runInTransaction {
+            plan.keys.forEach { s ->
+                dao.insertCategory(ImageCategoryEntity(
+                    categoryKey = s.categoryKey, name = s.name, description = "Found in your photos by the scan", icon = s.icon,
+                    isSystemCategory = false, sortOrder = 10_000, createdAt = now,
+                ))
+            }
+            dao.putStates(again)
+        }
+        again.forEach { states[it.mediaId] = it }
+        reloadCategories(); bump()
+    }
+
     /** Renames a custom category and replaces its keywords. */
     fun updateCustom(key: String, name: String, keywords: List<String>) {
         /** Only custom categories can be renamed. */
@@ -350,16 +381,23 @@ class SmartCategoryStore private constructor(ctx: Context) {
         reloadCategories(); bump()
     }
 
-    /** Deletes one of the user's categories and its assignments. Photos are never touched. */
+    /** Deletes a category of the user's or one the scan made, and its assignments. Photos are never touched. */
     fun deleteCustom(key: String) {
         /** Only custom categories can be deleted. */
         val c = byKey[key]?.takeIf { !it.isSystem } ?: return
+        // The next scan must not bring it back.
+        if (c.isFound) prefs.deletedFound = prefs.deletedFound + key
+        removeCategory(c)
+        reloadCategories(); bump()
+    }
+
+    /** Removes a category's row and assignments, in the database and in [hits]. */
+    private fun removeCategory(c: SmartCategory) {
         db.runInTransaction {
             dao.deleteClassificationsOf(c.id)
             dao.deleteCustomCategory(c.id)
         }
-        hits.replaceAll { _, list -> list.filter { it.key != key } }
-        reloadCategories(); bump()
+        hits.replaceAll { _, list -> list.filter { it.key != c.key } }
     }
 
     /** Turns a category on or off (hidden, nothing deleted). */
@@ -384,7 +422,10 @@ class SmartCategoryStore private constructor(ctx: Context) {
         }
         hits.replaceAll { _, list -> list.filter { !Source.isAuto(it.source) } }
         origins.clear(); language.clear(); contentType.clear(); states.clear()
-        bump()
+        // Categories the scan made go too, unless the user made them their own (renamed, keywords, photos added by hand).
+        val own = hits.values.flatMapTo(HashSet()) { list -> list.filter { it.source == Source.MANUAL }.map { it.key } }
+        cats.filter { it.isFound && it.key !in own && it.keywords.isEmpty() && it.name == NewCategories.of(it.key)?.name }.forEach(::removeCategory)
+        reloadCategories(); bump()
     }
 
     /** Tidies keywords: trimmed, short, unique, at most 30. */

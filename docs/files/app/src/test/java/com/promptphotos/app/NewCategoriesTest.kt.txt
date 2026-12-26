@@ -1,0 +1,5 @@
+FILE: app/src/test/java/com/promptphotos/app/NewCategoriesTest.kt
+=================================================================
+
+PURPOSE
+JVM tests of NewCategories.plan: how many photos make a category, and when none is made.

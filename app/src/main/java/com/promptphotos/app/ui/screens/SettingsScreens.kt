@@ -46,6 +46,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Folder
@@ -194,7 +195,7 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.VideoLibrary, "Videos", "set_videos", "include scan", checked = vm.includeVideos) { vm.setVideos(!vm.includeVideos) },
             SettingRow(Icons.AutoMirrored.Outlined.InsertDriveFile, "Large file size", "set_large", "clean up big", "${vm.largeThresholdMb} MB") { picking = "large" },
         ),
-        listOf(
+        listOfNotNull(
             SettingRow(Icons.Outlined.Autorenew, "Auto-scan", "set_autoScan", "daily charging new photos", checked = vm.autoScan) { vm.setAuto(!vm.autoScan) },
             SettingRow(Icons.Outlined.AutoAwesome, "Auto-organise", "set_autoOrganise", "smart categories new photos", checked = vm.autoOrganise) { vm.updateAutoOrganise(!vm.autoOrganise) },
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
@@ -204,6 +205,9 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports download",
                 vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
                 checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
+            // Categories the scan makes by itself (dogs, cars, jewellery...); they come from the picture model above.
+            SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
+                checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) }.takeIf { vm.visualSort },
             // ML Kit label rules (the older way of sorting by what is in the picture).
             SettingRow(Icons.AutoMirrored.Outlined.Label, "Basic sorting", "set_labelSorting", "natural sorting ml kit labels smart categories",
                 checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
