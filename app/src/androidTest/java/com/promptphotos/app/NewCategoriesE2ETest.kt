@@ -98,7 +98,8 @@ class NewCategoriesE2ETest {
     /** Nine crops of the cat photo, as nine photos. */
     private fun saveCats(): List<String> {
         val cat = inst.context.assets.open("po_cat.jpg").use { BitmapFactory.decodeStream(it) }
-        return (0 until 9).map { i ->
+        // From 1: an uncropped createBitmap returns the same bitmap, and save() recycles what it saved.
+        return (1..9).map { i ->
             val crop = Bitmap.createBitmap(cat, i * 8, i * 4, cat.width - i * 11, cat.height - i * 4)
             media.save("po_test_cat_$i.jpg", "Pictures/PO-Test/", crop, png = false).toString()
         }
