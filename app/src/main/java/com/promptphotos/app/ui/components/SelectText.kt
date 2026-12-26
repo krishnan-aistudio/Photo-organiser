@@ -10,6 +10,7 @@ package com.promptphotos.app.ui.components
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
@@ -142,6 +143,11 @@ fun Modifier.selectTextGestures(state: SelectTextState, scaleOf: () -> Float, of
             ((p - whole.centre() - offsetOf()) / scaleOf() + whole.centre() - corner) / k
         /** A distance on the screen, in photo pixels. */
         fun reach(px: Float) = px / (k * scaleOf())
+        /** Selects just the word at [p], or nothing if it is an empty spot. */
+        fun tap(p: Offset) {
+            val word = text.wordAt(p.x, p.y, reach(12.dp.toPx()))
+            if (word != null) state.select(word, word) else state.clear()
+        }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val at = toPhoto(down.position)
@@ -160,11 +166,15 @@ fun Modifier.selectTextGestures(state: SelectTextState, scaleOf: () -> Float, of
                 val word = text.words[if (first) range.first else range.last]
                 val aim = Offset(point.x, word.centreY) - at
                 if (first) state.select(range.last, range.first) else state.select(range.first, range.last)
-                drag(down.id) { c ->
+                var moved = false
+                val lifted = drag(down.id) { c ->
                     c.consume()
+                    if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                     val p = toPhoto(c.position) + aim
-                    text.wordAt(p.x, p.y)?.let(state::moveTo)
+                    if (moved) text.wordAt(p.x, p.y)?.let(state::moveTo)
                 }
+                // Handles reach over the words beside them: a tap there still picks the word.
+                if (lifted && !moved) tap(at)
                 return@awaitEachGesture
             }
             val held = awaitLongPressOrCancellation(down.id)
@@ -181,11 +191,7 @@ fun Modifier.selectTextGestures(state: SelectTextState, scaleOf: () -> Float, of
             } else {
                 // Let go early without moving: a tap. (Moving or a second finger zooms and moves the photo.)
                 val up = currentEvent.changes.singleOrNull { it.id == down.id } ?: return@awaitEachGesture
-                val tap = !up.pressed && !up.isConsumed && (up.position - down.position).getDistance() < viewConfiguration.touchSlop
-                if (tap) {
-                    val word = text.wordAt(at.x, at.y, reach(12.dp.toPx()))
-                    if (word != null) state.select(word, word) else state.clear()
-                }
+                if (!up.pressed && !up.isConsumed && (up.position - down.position).getDistance() < viewConfiguration.touchSlop) tap(at)
             }
         }
     }
@@ -202,7 +208,7 @@ private val SelectBlue = Color(0xFF2F80FF)
 @Composable
 fun SelectedTextOverlay(state: SelectTextState, scaleOf: () -> Float) {
     val text = state.text ?: return
-    val words = remember(text) { Path().apply { text.words.forEach { addOutline(it, it) } } }
+    val words = remember(text) { Path().apply { text.linesIn(text.words.indices).forEach { addOutline(text.words[it.first], text.words[it.last]) } } }
     Canvas(
         Modifier.fillMaxSize().testTag("textOverlay")
             .semantics { contentDescription = state.selected.ifEmpty { "No text selected" } },
@@ -253,7 +259,8 @@ fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (Strin
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (state.active && state.range == null) Text(
             "Hold a word, then drag", color = Color.White,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.padding(bottom = 8.dp).background(Color(0xE6202124), RoundedCornerShape(16.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         )
         Surface(shape = RoundedCornerShape(28.dp), color = Color(0xE6202124), contentColor = Color.White) {
             if (state.active) Row(
