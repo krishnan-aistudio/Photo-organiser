@@ -10,9 +10,11 @@ package com.promptphotos.app.work
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Rect
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.TextLang
+import com.promptphotos.app.domain.TextWord
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -110,6 +112,37 @@ object IndicOcr {
             }
         } catch (_: Throwable) {
             ""
+        }
+
+        /** The same words with their places on the picture, line by line; empty on failure. */
+        fun words(bmp: Bitmap): List<List<TextWord>> = try {
+            val argb = if (bmp.config == Bitmap.Config.ARGB_8888) bmp else bmp.copy(Bitmap.Config.ARGB_8888, false)
+            try {
+                tess.setImage(argb)
+                tess.getUTF8Text()
+                val lines = LinkedHashMap<Rect, MutableList<TextWord>>()
+                tess.resultIterator?.let { at ->
+                    try {
+                        at.begin()
+                        do {
+                            val text = at.getUTF8Text(TessBaseAPI.PageIteratorLevel.RIL_WORD)?.trim().orEmpty()
+                            if (text.any(IndicText::isIndic) && at.confidence(TessBaseAPI.PageIteratorLevel.RIL_WORD) >= MIN_CONFIDENCE) {
+                                val r = at.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_WORD)
+                                lines.getOrPut(at.getBoundingRect(TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE)) { ArrayList() } +=
+                                    TextWord.box(text, r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())
+                            }
+                        } while (at.next(TessBaseAPI.PageIteratorLevel.RIL_WORD))
+                    } finally {
+                        at.delete()
+                    }
+                }
+                lines.values.toList()
+            } finally {
+                if (argb !== bmp) argb.recycle()
+                tess.clear()
+            }
+        } catch (_: Throwable) {
+            emptyList()
         }
 
         /** Frees the native reader. */

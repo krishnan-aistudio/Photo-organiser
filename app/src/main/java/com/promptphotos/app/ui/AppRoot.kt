@@ -295,6 +295,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
                     // Opened from a photo's page: that page follows, so closing shows the photo swiped to.
                     (vm.stack.last() as? Route.PhotoDetail)?.let { top -> if (top.uri != shown) vm.replaceTop(top.copy(uri = shown)) }
                 },
+                readWords = vm::wordsOn,
             ) { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.

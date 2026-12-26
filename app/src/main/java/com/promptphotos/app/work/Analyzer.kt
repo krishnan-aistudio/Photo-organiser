@@ -4,7 +4,8 @@
   ML Kit image labelling, computes the look-alike fingerprint, sharpness and brightness. Text
   recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
   and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
-  turned on (IndicOcr). With "Smart sorting" on, the same thumbnail also goes through the
+  turned on (IndicOcr). words() reads the same way but also says where each word is, for "Select text"
+  in the full-screen viewer. With "Smart sorting" on, the same thumbnail also goes through the
   optional picture model (VisualSorter). Also streaming SHA-256 for copy detection.
 */
 
@@ -29,6 +30,9 @@ import com.promptphotos.app.domain.ImageQuality
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
+import com.promptphotos.app.domain.PhotoText
+import com.promptphotos.app.domain.ReadLine
+import com.promptphotos.app.domain.TextWord
 import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.brightness
 import kotlinx.coroutines.tasks.await
@@ -155,6 +159,34 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
             val lines = read.textBlocks.flatMap { b -> b.lines.map { it.text to it.confidence } }
             val packs = if (indic == null || !IndicText.worthPackRead(lines)) "" else timer.timed(ScanStep.INDIAN_TEXT) { indic?.read(bmp).orEmpty() }
             cleanText(IndicText.merge(read.text, packs))
+        } catch (_: Exception) {
+            null
+        } finally {
+            bmp.recycle()
+        }
+    }
+
+    /**
+     * The words on the photo and where they are, read from the same larger copy as [deepText].
+     * Nothing is saved. Returns null if the file can't be read.
+     */
+    suspend fun words(item: MediaItem): PhotoText? {
+        if (item.isVideo) return null
+        val bmp = loadLarge(item) ?: return null
+        return try {
+            val read = textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().textBlocks.flatMap { it.lines }
+            val latin = read.map { line ->
+                ReadLine(
+                    line.elements.mapNotNull { e ->
+                        val corners = e.cornerPoints?.takeIf { it.size == 4 } ?: return@mapNotNull null
+                        TextWord(e.text, corners.flatMap { listOf(it.x.toFloat(), it.y.toFloat()) })
+                    },
+                    clear = line.confidence >= IndicText.CLEAR_LATIN,
+                )
+            }
+            val packs = if (indic == null || !IndicText.worthPackRead(read.map { it.text to it.confidence })) emptyList()
+            else indic?.words(bmp).orEmpty()
+            PhotoText.merge(bmp.width, bmp.height, latin, packs)
         } catch (_: Exception) {
             null
         } finally {

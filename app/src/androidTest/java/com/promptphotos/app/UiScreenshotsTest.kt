@@ -7,6 +7,7 @@
 package com.promptphotos.app
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -24,6 +25,11 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -114,6 +120,53 @@ class UiScreenshotsTest {
         val bmp = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(outDir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bmp
+    }
+
+    /** Full screen on the receipt: hold "Cafe" and drag to "Mumbai" on the next line, then copy, tap, select all and leave. */
+    private fun selectTextOnReceipt() {
+        rule.onNodeWithTag("selectText").performClick()
+        rule.waitUntil(30_000) { rule.onAllNodesWithTag("textOverlay").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("textCopy").assertIsNotEnabled()
+        deviceShot("08d_select_text")
+        fun selected() = rule.onNodeWithTag("textOverlay").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        /** A point of the 1200 x 1600 receipt, on the screen. */
+        fun TouchInjectionScope.onReceipt(x: Float, y: Float): Offset {
+            val k = minOf(width / 1200f, height / 1600f)
+            return Offset((width - 1200 * k) / 2 + x * k, (height - 1600 * k) / 2 + y * k)
+        }
+        rule.onNodeWithTag("textOverlay").performTouchInput {
+            down(onReceipt(90f, 88f))
+            advanceEventTime(1000)
+            moveTo(onReceipt(250f, 130f))
+            moveTo(onReceipt(450f, 170f))
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals("Cafe Mocha\nBandra West, Mumbai", selected())
+        deviceShot("08e_text_selected")
+        rule.onNodeWithTag("textCopy").performClick()
+        var copied = ""
+        scenario.onActivity { a -> copied = a.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text.toString() }
+        assertEquals("Cafe Mocha\nBandra West, Mumbai", copied)
+        rule.onNodeWithTag("textOverlay").performTouchInput { click(onReceipt(90f, 88f)) }
+        rule.waitForIdle()
+        assertEquals("a tap picks one word", "Cafe", selected())
+        // Drag the handle under the word's right end to the word beside it.
+        rule.onNodeWithTag("textOverlay").performTouchInput {
+            val knob = onReceipt(160f, 106f) + Offset(0f, 9.dp.toPx())
+            down(knob)
+            moveTo(knob + Offset(20f, 0f))
+            moveTo(onReceipt(260f, 106f) + Offset(0f, 9.dp.toPx()))
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals("a handle moves its end", "Cafe Mocha", selected())
+        rule.onNodeWithTag("textSelectAll").performClick()
+        rule.waitForIdle()
+        assertTrue(selected(), selected().startsWith("Cafe Mocha") && selected().endsWith("visit again"))
+        deviceShot("08f_text_all")
+        rule.onNodeWithTag("textDone").performClick()
+        rule.onNodeWithTag("textOverlay").assertDoesNotExist()
     }
 
     /** The activity under test (set by each test). */
@@ -249,6 +302,7 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("fullscreenPhoto").assertExists()
             Thread.sleep(500)
             deviceShot("08c_photo_fullscreen")
+            selectTextOnReceipt()
             rule.onNodeWithTag("fullscreenClose").performClick()
             rule.onNodeWithTag("fullscreenPhoto").assertDoesNotExist()
             // The text read from the photo can be selected and copied.

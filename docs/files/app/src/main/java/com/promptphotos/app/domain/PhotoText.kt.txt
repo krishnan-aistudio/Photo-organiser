@@ -1,0 +1,14 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/PhotoText.kt
+================================================================
+
+PURPOSE
+The words on one photo and where they are, for "Select text" in the full-screen viewer.
+
+CONTENTS
+- TextWord: a word and its outline (four corners, so tilted pages work).
+- PhotoText: words in reading order; wordAt() finds the word nearest a finger, textOf() gives the text of
+  a selection with the photo's line breaks, linesIn() the parts of lines to mark.
+- PhotoText.merge(): puts words from the Indian-language packs in place of what the English reader misread.
+
+USED BY
+Analyzer.words, AppViewModel.wordsOn, SelectText.kt. Tested by PhotoTextTest and SelectTextE2ETest.
