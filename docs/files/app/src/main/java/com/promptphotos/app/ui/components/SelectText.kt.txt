@@ -1,0 +1,16 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/components/SelectText.kt
+========================================================================
+
+PURPOSE
+"Select text" in the full-screen photo viewer: hold a word on the photo, drag to select more, copy or share.
+
+CONTENTS
+- SelectTextState: finding / selecting, the words found, and the selection. Kept only while the photo shows.
+- Modifier.selectTextGestures: hold and drag, tap a word, drag a handle; works on a zoomed photo.
+- SelectedTextOverlay: darkens the photo around its words and draws the selection and its handles.
+- SelectTextBar: the "Select text" button, then Copy, Select all, Share and Done. Copied text with an
+  identity number is marked sensitive, so Android hides it in the clipboard preview.
+
+USED BY
+FullscreenPhoto.kt. The words come from AppViewModel.wordsOn (AppRoot.kt passes it as readWords; without
+it the button isn't shown).

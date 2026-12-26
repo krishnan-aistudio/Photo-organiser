@@ -58,6 +58,7 @@ import com.promptphotos.app.domain.DupGroup
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.OrganizeResult
 import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.PhotoText
 import com.promptphotos.app.domain.SavedView
 import com.promptphotos.app.domain.ScanEta
 import com.promptphotos.app.domain.ScanSetup
@@ -71,6 +72,7 @@ import com.promptphotos.app.smartcat.SmartCategoryScheduler
 import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
+import com.promptphotos.app.work.Analyzer
 import com.promptphotos.app.work.IndicOcr
 import com.promptphotos.app.work.VisualSorter
 import com.promptphotos.app.work.ScanScheduler
@@ -80,6 +82,7 @@ import com.promptphotos.app.work.TextReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -928,6 +931,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (photos.isEmpty()) return
         TextReader.request(getApplication(), photos)
         showFeedback(if (photos.size == 1) "Reading the text in this photo…" else "Reading the text in ${photos.size} photos…")
+    }
+
+    /**
+     * The words on a photo and where they are, for "Select text" in the full-screen viewer. Read on the
+     * phone each time and not saved. Null if the photo can't be read.
+     */
+    suspend fun wordsOn(uri: String): PhotoText? {
+        val item = photoByUri(uri)?.media ?: return null
+        // Not cancelled half way: the picture must stay in memory until the text reader is done with it.
+        return withContext(NonCancellable + Dispatchers.Default) {
+            val reader = Analyzer(getApplication())
+            try { reader.words(item) } finally { reader.close() }
+        }
     }
 
     /** Reads the text in every photo whose text hasn't been read yet. */

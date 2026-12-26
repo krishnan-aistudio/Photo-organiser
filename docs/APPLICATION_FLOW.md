@@ -113,6 +113,9 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
   recycle bin. Smart organisation status is in Settings.
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
+- A photo opened full screen (`vm.viewing`, `FullscreenPhoto`) has a **Select text** button
+  (`SelectText.kt`): `vm.wordsOn(uri)` reads the words and their places (`Analyzer.words`), and the user
+  selects, copies or shares them. The words are not saved.
 - The Back button pops the stack; on the main tabs it first returns to Photos.
 
 The stack lives in the view model, so it survives screen rotation.

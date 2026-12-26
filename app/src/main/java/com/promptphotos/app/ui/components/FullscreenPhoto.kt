@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   Full-screen photo viewer shared by the photo screen, Clean up and Compare. Swipe left/right moves
-  through the list it was opened from.
+  through the list it was opened from. "Select text" (SelectText.kt) marks the words on the photo.
 */
 
 package com.promptphotos.app.ui.components
@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -50,12 +51,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import com.promptphotos.app.domain.PhotoText
 import coil.request.ImageRequest
 
 /**
  * The photo on a black screen. Swipe left or right for the next or previous photo of [uris] (the list it
  * was opened from). Pinch or double-tap to zoom, drag to move when zoomed. Leave with the close button,
  * the back gesture, or a swipe down. [onPage] tells which photo is showing after a swipe.
+ * With [readWords] there is a "Select text" button: hold a word on the photo, drag to select more, and
+ * copy or share it. Swiping between photos and swiping down are off meanwhile; Back or Done ends it.
  */
 @Composable
 fun FullscreenPhoto(
@@ -63,6 +67,7 @@ fun FullscreenPhoto(
     start: String,
     nameOf: (String) -> String,
     onPage: (String) -> Unit = {},
+    readWords: (suspend (String) -> PhotoText?)? = null,
     onClose: () -> Unit,
 ) {
     val list = remember(uris, start) { if (start in uris) uris else listOf(start) }
@@ -70,9 +75,12 @@ fun FullscreenPhoto(
     // Swiping between photos is off while the shown one is zoomed in (a drag moves the photo instead).
     var zoomed by remember { mutableStateOf(false) }
     var dragY by remember { mutableFloatStateOf(0f) }
+    val select = remember { SelectTextState() }
+    // Another photo: its text hasn't been looked for yet.
+    LaunchedEffect(pager.currentPage) { select.reset() }
     LaunchedEffect(pager.settledPage) { list.getOrNull(pager.settledPage)?.let(onPage) }
     Dialog(
-        onDismissRequest = onClose,
+        onDismissRequest = { if (select.active) select.stop() else onClose() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         val dismissPx = with(LocalDensity.current) { 120.dp.toPx() }
@@ -82,13 +90,14 @@ fun FullscreenPhoto(
             HorizontalPager(
                 pager,
                 modifier = Modifier.fillMaxSize().testTag("fullscreenPager"),
-                userScrollEnabled = !zoomed,
+                userScrollEnabled = !zoomed && !select.active,
                 key = { list[it] },
                 pageSpacing = 16.dp,
             ) { i ->
                 ZoomablePhoto(
                     list[i], nameOf(list[i]),
                     current = i == pager.currentPage,
+                    select = select.takeIf { i == pager.currentPage },
                     onZoomed = { if (i == pager.currentPage) zoomed = it },
                     onDragDown = { dragY = it },
                     onClose = onClose,
@@ -106,6 +115,10 @@ fun FullscreenPhoto(
                     .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 4.dp).testTag("fullscreenPosition"),
             )
+            if (readWords != null) SelectTextBar(
+                select, list[pager.currentPage], readWords,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 24.dp),
+            )
         }
     }
 }
@@ -117,6 +130,7 @@ private fun ZoomablePhoto(
     uriString: String,
     name: String,
     current: Boolean,
+    select: SelectTextState?,
     onZoomed: (Boolean) -> Unit,
     onDragDown: (Float) -> Unit,
     onClose: () -> Unit,
@@ -134,22 +148,31 @@ private fun ZoomablePhoto(
         if (scale > 1f) offset += pan
     }
     val swipe = rememberDraggableState { dragY = (dragY + it).coerceAtLeast(0f); onDragDown(dragY) }
-    AsyncImage(
-        model = ImageRequest.Builder(ctx).data(Uri.parse(uriString)).size(4096).build(),
-        contentDescription = "$name, full screen",
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize()
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { setScale(if (scale > 1f) 1f else 2.5f) })
+    val selecting = select?.active == true
+    Box(
+        Modifier.fillMaxSize()
+            .pointerInput(selecting) {
+                // While selecting text a tap picks a word instead.
+                if (!selecting) detectTapGestures(onDoubleTap = { setScale(if (scale > 1f) 1f else 2.5f) })
             }
             .transformable(zoom, canPan = { scale > 1f })
             .draggable(
-                swipe, Orientation.Vertical, enabled = scale == 1f,
+                swipe, Orientation.Vertical, enabled = scale == 1f && !selecting,
                 onDragStopped = { if (dragY > dismissPx) onClose() else { dragY = 0f; onDragDown(0f) } },
             )
+            // Last, so a drag that selects text is taken before it can move the zoomed photo.
+            .then(if (selecting && select != null) Modifier.selectTextGestures(select, scaleOf = { scale }, offsetOf = { offset }) else Modifier)
             .graphicsLayer {
                 scaleX = scale; scaleY = scale
                 translationX = offset.x; translationY = offset.y + dragY
             },
-    )
+    ) {
+        AsyncImage(
+            model = ImageRequest.Builder(ctx).data(Uri.parse(uriString)).size(4096).build(),
+            contentDescription = "$name, full screen",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (selecting && select != null) SelectedTextOverlay(select, scaleOf = { scale })
+    }
 }
