@@ -147,6 +147,19 @@ class ScanSetupE2ETest {
         assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
     }
 
+    // Test: Smart sorting's real 41 MB file comes from the public website, starts, and is turned on by the scan.
+    @Test fun scanDownloadsSmartSorting() = runBlocking {
+        prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING)
+        assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())
+        assertTrue("model downloaded", VisualSorter.installed(ctx))
+        assertTrue("nothing left to download", prefs.pendingDownloads.isEmpty())
+        assertTrue("turned on", prefs.visualSort)
+        val matcher = VisualSorter.matcher(ctx)
+        assertTrue("model starts", matcher != null)
+        matcher!!.close()
+        assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
+    }
+
     // Test: With no connection the scan still finishes, and the scan card offers the download again.
     @Test fun offlineScanStillFinishes() {
         val net = ctx.getSystemService(ConnectivityManager::class.java)
