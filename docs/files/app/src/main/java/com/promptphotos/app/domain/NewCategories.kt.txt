@@ -7,8 +7,7 @@ Which categories the scan makes by itself (dogs, cars, jewellery...), in pure Ko
 CONTENTS
 - Subject: key in the prompt table, category name, icon.
 - SUBJECTS: the 33 subjects, same keys as tools/visual/subjects.py.
-- needed: sure photos that make a category (8, or 1 in 1,000).
-- plan: the categories to make now and their photos; skips existing, deleted and same-named ones.
+- plan: the categories to make now (one sure photo is enough) and their photos; skips existing, deleted and same-named ones.
 - of / isFound: from a category key ("found_dogs") back to its subject.
 
 USED BY

@@ -172,7 +172,7 @@ class NewCategoriesE2ETest {
         assertEquals("Animals", store.category("found_home_animals")?.name)
         cats.forEach { assertEquals(setOf("found_home_animals"), homeOf(it)) }
 
-        // Deleting that home too sends them to where they came from: a folder of nine has its own home.
+        // Deleting that home too sends them to where they came from, their folder.
         store.deleteCustom("found_home_animals")
         scanAndSort()
         cats.forEach { assertEquals(setOf("found_from_folder_po-test"), homeOf(it)) }
@@ -188,6 +188,15 @@ class NewCategoriesE2ETest {
         }
     }
 
+    // Test: A single clear photo is enough for a category.
+    @Test fun onePhotoMakesACategory() {
+        val cat = inst.context.assets.open("po_cat.jpg").use { BitmapFactory.decodeStream(it) }
+        val uri = media.save("po_test_cat_one.jpg", "Pictures/PO-Test/", cat, png = false).toString()
+        prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING)
+        scanAndSort()
+        assertTrue("$uri in ${store.effective(uri)}", key in store.effective(uri))
+    }
+
     // Test: Without Smart sorting, photos that fit no category still go by where they came from.
     @Test fun withoutTheModelPhotosGoBySource() {
         val plain = (1..2).map { i ->
@@ -196,7 +205,7 @@ class NewCategoriesE2ETest {
         }
         scanAndSort()
         assertFalse(VisualSorter.installed(ctx))
-        plain.forEach { if (store.effective(it).isEmpty()) assertEquals(setOf("found_from_other"), homeOf(it)) }
+        plain.forEach { if (store.effective(it).isEmpty()) assertEquals(setOf("found_from_folder_po-test"), homeOf(it)) }
         assertTrue("some photo needed a home", plain.any { store.effective(it).isEmpty() })
     }
 

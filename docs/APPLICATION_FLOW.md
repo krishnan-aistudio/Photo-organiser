@@ -222,7 +222,7 @@ category removes only its assignments; photos are never touched. All of these ru
 `smartcat/SmartRules.kt`.
 
 **New categories:** before sorting, the worker makes a category for every subject (dogs, cars...) that
-enough photos show, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
+at least one photo clearly shows, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
 [NEW_CATEGORIES.md](NEW_CATEGORIES.md)). After sorting it makes homes for the photos that fit no category
 (`domain/Homes.kt`), with or without Smart sorting.
 

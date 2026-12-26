@@ -21,7 +21,7 @@ object Homes {
         Subject("home_things", "Things", "Category"),
     ).associateBy { it.key.removePrefix("home_") }
 
-    /** Subject -> broad home, for subjects with too few photos for a category of their own. The rest are things. */
+    /** Subject -> broad home, for subjects without a category (deleted, or no photo sure enough). The rest are things. */
     private val OF_SUBJECT: Map<String, String> =
         listOf("dogs", "cats", "birds", "cattle", "horses", "elephants", "monkeys", "wild_animals", "rabbits", "fish", "insects", "reptiles").associateWith { "animals" } +
             listOf("cars", "motorbikes", "bicycles", "trucks", "trains", "planes", "boats").associateWith { "vehicles" } +
@@ -35,13 +35,10 @@ object Homes {
         "downloads" to Subject("from_downloads", "Downloaded photos", "Download"),
     )
 
-    /** Photos from folders too small for a home of their own. */
+    /** Photos from a folder without a name, or whose folder home the user deleted. */
     val OTHER = Subject("from_other", "Photos from other folders", "Folder")
 
     private const val FOLDER = "from_folder_"
-
-    /** A folder gets its own home from this many photos without a category. */
-    const val MIN_FOLDER = 8
 
     /** The home of a folder, by its name, so two folders called "Edited" share one; null without a name. */
     private fun folder(bucket: String): Subject? {
@@ -66,17 +63,13 @@ object Homes {
 
     /**
      * Homes to make now, for the photos that fit no category ([leftovers]: each one's [candidates]).
-     * Each photo asks for its best home that isn't [deleted] by the user and whose name isn't taken
-     * ([names]); a folder needs [MIN_FOLDER] photos asking for it. [existing]: category keys there are.
+     * Each photo gets its best home that isn't [deleted] by the user and whose name isn't taken
+     * ([names]). [existing]: category keys there are.
      */
     fun plan(leftovers: List<List<Subject>>, existing: Set<String>, deleted: Set<String>, names: Collection<String>): Set<Subject> {
         val taken = names.mapTo(HashSet()) { it.trim().lowercase() }
         fun usable(s: Subject) = s.categoryKey in existing || (s.categoryKey !in deleted && s.name.lowercase() !in taken)
-        val left = leftovers.map { it.filter(::usable) }
-        val asking = left.mapNotNull { it.firstOrNull()?.categoryKey }.groupingBy { it }.eachCount()
-        fun ready(s: Subject) = s.categoryKey in existing || !s.key.startsWith(FOLDER) || (asking[s.categoryKey] ?: 0) >= MIN_FOLDER
-        return left.mapNotNull { list -> list.firstOrNull(::ready) }.filter { it.categoryKey !in existing }
-            .distinctBy { it.categoryKey }.toSet()
+        return leftovers.mapNotNull { it.firstOrNull(::usable) }.filter { it.categoryKey !in existing }.toSet()
     }
 
     /** True if [name] is the name the app gave the home [categoryKey] (the user didn't rename it). */

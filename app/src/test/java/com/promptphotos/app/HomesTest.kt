@@ -60,12 +60,12 @@ class HomesTest {
         assertTrue(NewCategories.isFound(dotted.categoryKey))
     }
 
-    // Test: One photo is enough for a home, but a small folder shares "Photos from other folders".
-    @Test fun smallFoldersShareAHome() {
+    // Test: One photo is enough for a home; one that is there already is not made again.
+    @Test fun onePhotoIsEnough() {
         val insta = Homes.candidates(photo("Pictures/Instagram/", "Instagram"))
         assertEquals(setOf("People"), plan(listOf(Homes.candidates(photo(home = "people")))))
-        assertEquals(setOf("Photos from other folders"), plan(List(7) { insta }))
-        assertEquals(setOf("Instagram photos"), plan(List(8) { insta }))
+        assertEquals(setOf("Instagram photos"), plan(listOf(insta)))
+        assertEquals(setOf("Photos from other folders"), plan(listOf(insta), deleted = setOf("found_from_folder_instagram")))
         assertTrue(plan(List(9) { insta }, existing = setOf("found_from_folder_instagram")).isEmpty())
         assertTrue(plan(emptyList()).isEmpty())
     }

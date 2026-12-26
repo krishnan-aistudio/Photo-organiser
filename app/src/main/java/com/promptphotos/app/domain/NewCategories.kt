@@ -26,13 +26,7 @@ object NewCategories {
     /** Keys of categories made by the scan start with this. */
     const val PREFIX = "found_"
 
-    /** A category is made from this many sure photos, so a few odd matches don't make one... */
-    const val MIN_PHOTOS = 8
-
-    /** ...or from one in this many photos in a large library, where odd matches add up. */
-    const val ONE_IN = 1000
-
-    /** Share at which a photo counts towards making a category (99% right on the test photos). */
+    /** Share at which one photo is enough to make a category (99% right on the test photos). */
     const val SURE = 0.7f
 
     /** Every subject. Same keys as tools/visual/subjects.py. */
@@ -81,22 +75,19 @@ object NewCategories {
     /** True for a category the scan made. */
     fun isFound(categoryKey: String): Boolean = categoryKey.startsWith(PREFIX)
 
-    /** Sure photos needed to make a category when [photos] photos are in the scan. */
-    fun needed(photos: Int): Int = maxOf(MIN_PHOTOS, (photos + ONE_IN - 1) / ONE_IN)
-
     /**
      * The categories to make now, with every photo that belongs in each.
-     * [matches]: photo URI and its subject with share, screenshots left out. [photos]: photos in the scan.
+     * [matches]: photo URI and its subject with share, screenshots left out. One photo at
+     * [SURE] is enough (user rule, 26 December 2026).
      * Skipped: subjects that already have a category, ones the user deleted ([deleted], category keys),
      * and ones whose name the user already gave to a category ([names]).
      */
-    fun plan(matches: List<Pair<String, Pair<String, Float>>>, photos: Int, existing: Set<String>, deleted: Set<String>, names: Collection<String>): Map<Subject, List<String>> {
+    fun plan(matches: List<Pair<String, Pair<String, Float>>>, existing: Set<String>, deleted: Set<String>, names: Collection<String>): Map<Subject, List<String>> {
         val taken = names.mapTo(HashSet()) { it.trim().lowercase() }
-        val need = needed(photos)
         return matches.groupBy { it.second.first }.mapNotNull { (key, list) ->
             val s = bySubject[key] ?: return@mapNotNull null
             if (s.categoryKey in existing || s.categoryKey in deleted || s.name.lowercase() in taken) return@mapNotNull null
-            if (list.count { it.second.second >= SURE } < need) null else s to list.map { it.first }
+            if (list.none { it.second.second >= SURE }) null else s to list.map { it.first }
         }.toMap()
     }
 }

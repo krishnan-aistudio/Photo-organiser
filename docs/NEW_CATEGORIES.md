@@ -1,16 +1,15 @@
 # New categories made by the scan
 
 Besides the built-in Smart Categories, the scan makes categories by itself for what the photos on the
-phone show often: dogs, cars, jewellery and so on (user request, 26 December 2026).
+phone show: dogs, cars, jewellery and so on (user request, 26 December 2026).
 
 ## How it works
 
 1. **Recognise.** Smart sorting's picture model already looks at every photo. The same look is also
    compared with the descriptions of 33 subjects (`tools/visual/subjects.py`). The best subject is stored
    with the photo if its share is 0.6 or more (`VisualSort.subject`, "@+dogs" in the labels column).
-2. **Make the category.** When the scan ends, `SmartCategoryWorker` counts the photos per subject. A subject
-   becomes a category when at least 8 photos show it at 0.7 or more, or 1 in 1,000 photos in a library of
-   more than 8,000 (`NewCategories.plan`). In a large library a few odd matches would otherwise be enough.
+2. **Make the category.** When the scan ends, `SmartCategoryWorker` makes a category for every subject that
+   at least one photo shows at 0.7 or more (`NewCategories.plan`). One photo is enough: user rule, 26 December 2026.
 3. **Fill it.** Every photo with that subject at 0.6 or more goes in, including photos sorted earlier.
    Later scans add new photos. Screenshots never count.
 
@@ -22,11 +21,11 @@ Photos that still fit no category don't stay in Unclassified (user request, 26 D
 sorting, each one goes to the first home that applies (`domain/Homes.kt`):
 
 1. **What it shows:** People, Animals, Vehicles, Home & rooms, Outdoors & buildings, or Things. This comes
-   from the photo's subject (three dog photos are too few for "Dogs", so they go to Animals), or from a
+   from the photo's subject (dog photos go to Animals if the user deleted "Dogs"), or from a
    broad match at a share of 0.4 or more. "People" doesn't say who is in the photo; faces are not recognised.
 2. **Where it came from:** Camera photos, WhatsApp photos, Downloaded photos, or the folder's name
-   ("Instagram photos") if at least 8 such photos are in it.
-3. **Photos from other folders** for the rest.
+   ("Instagram photos").
+3. **Photos from other folders** if the folder has no name.
 
 - Step 1 needs Smart sorting; steps 2 and 3 work without it.
 - A home is made the first time a photo needs it. Membership is worked out live and not stored
@@ -61,6 +60,9 @@ Measured with the model file the app downloads.
 
 - ImageNet is the harder set: most of its classes are rare things, and many "wrong" answers are near misses
   (lynx as a cat, a sloth as a monkey, a scuba diver as sea life).
+- One wrong photo can now make a wrong category. In random galleries of 300 and 1,000 of these COCO photos, that
+  happened about once in 10 and once in 7 galleries, with 18 and 22 categories made each. A stricter share
+  (0.8) didn't make it rarer, and 0.9 lost up to 5 good categories per gallery, so it stays at 0.7.
 - On the 866 pictures in `visual-eval.tsv`, no receipt, dish, greeting card, x-ray or app screenshot gets a
   subject. 12 or more of the 14 watches are found. `VisualSortTest` checks this on every build.
 - Least certain: jewellery, bags, and cows & goats. Dogs, cats, birds, vehicles and rooms are the surest.

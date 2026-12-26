@@ -7,7 +7,7 @@ A home for every photo that fits no category, in pure Kotlin, so Unclassified st
 CONTENTS
 - BROAD: People, Animals, Vehicles, Home & rooms, Outdoors & buildings, Things.
 - candidates: the homes a photo can go to, best first (what it shows, then its source, then "other folders").
-- plan: the homes to make now; skips deleted and same-named ones, and folders with fewer than 8 photos.
+- plan: the homes to make now; skips deleted and same-named ones.
 - isOwnName: true if the user didn't rename a home (Clear scan data removes only those).
 
 USED BY
