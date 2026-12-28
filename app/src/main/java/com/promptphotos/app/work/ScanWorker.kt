@@ -120,8 +120,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var workersUsed = 0
         var visualOn = false
         try {
-            // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed)
-            if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual") downloadChosen(prefs)
+            // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed,
+            // or once Pro is locked, as they serve only Pro features.
+            if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual" && ProAccess.unlocked(ctx)) downloadChosen(prefs)
 
             /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)

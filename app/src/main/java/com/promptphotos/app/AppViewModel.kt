@@ -24,8 +24,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.promptphotos.app.data.DeviceInfo
+import com.promptphotos.app.pro.PlayBilling
 import com.promptphotos.app.pro.ProAccess
 import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ShopEvent
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.DeletionResult
@@ -546,6 +548,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { if (prefs.apiKey.isNotEmpty()) prefs.apiKey = "" }
         viewModelScope.launch { lib.version.collect { invalidate() } }
         viewModelScope.launch { recomputeLoop() }
+        viewModelScope.launch { PlayBilling.events.collect(::onShopEvent) }
         viewModelScope.launch {
             // Mirror the scan job's state and progress into the UI.
             wm.getWorkInfosForUniqueWorkFlow(ScanWorker.NAME).collect { infos ->
@@ -901,7 +904,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts a scan (manual, auto or new-media). The first one the user starts opens the setup popup instead. */
     fun startScan(type: String = "manual") {
-        if (type == "manual" && !prefs.scanSetupDone && lib.indexedCount == 0) scanSetup = true
+        if (type == "manual" && !prefs.scanSetupDone && lib.indexedCount == 0 && ProAccess.unlocked(getApplication())) scanSetup = true
         else ScanScheduler.runNow(getApplication(), type)
     }
 
@@ -1286,13 +1289,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return false
     }
 
-    /** Called once Pro is bought. */
-    fun proBought() { ProAccess.setPaid(getApplication(), true); refreshPro(); showFeedback("Pro is on") }
+    /** Asks Google Play whether Pro is (still) paid; the answer arrives in [onShopEvent]. Called on every return to the app. */
+    fun checkPro() { refreshPro(); PlayBilling.refresh(getApplication()) }
+
+    /** Google Play answered: update the Pro status and tell the user what they need to know. */
+    private fun onShopEvent(e: ShopEvent) {
+        refreshPro()
+        when (e) {
+            ShopEvent.CHECKED -> {}
+            ShopEvent.BOUGHT, ShopEvent.RESTORED -> { upgradeFor = null; showFeedback("Pro is on") }
+            ShopEvent.PENDING -> { upgradeFor = null; showFeedback("Payment pending. Pro turns on once Google confirms it.") }
+            ShopEvent.FAILED -> { upgradeFor = null; showFeedback("Payment didn't go through") }
+            ShopEvent.NOTHING_TO_RESTORE -> { upgradeFor = null; showFeedback("No Pro subscription on this Google account") }
+            ShopEvent.UNREACHABLE -> { upgradeFor = null; showFeedback("Can't reach Google Play. Check your internet.") }
+        }
+    }
 
     /** Test switches (Settings > Pro test switches): restart the trial, end it, or act as paid. */
     fun proTestStartTrial() { ProAccess.startTrialNow(getApplication()); refreshPro() }
     fun proTestExpire() { ProAccess.expireTrial(getApplication()); refreshPro() }
-    fun proTestPaid() { ProAccess.setPaid(getApplication(), true); refreshPro() }
+    fun proTestPaid() { ProAccess.pretendPaid(getApplication()); refreshPro() }
 
     // ---------- deletion (one central service: MediaDeletionManager) ----------
 

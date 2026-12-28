@@ -97,6 +97,7 @@ app/src/main/java/com/promptphotos/app/
   permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
   organise/                   Prompt organiser (Planner, Organizer) from v1
   ads/Ads.kt                  AdMob + UMP consent + labelled banner
+  pro/                        FrameSort Pro: which features, free trial, Google Play payments
   ui/
     AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
     theme/Theme.kt            Design system (colours, shapes, type)
@@ -171,6 +172,12 @@ Release builds show real ads; debug builds and the emulator tests show Google's 
 `adsEnabled = false` to ship without ads. The banner shows until Pro is bought. Set up the
 consent message in AdMob → *Privacy & messaging*. The Play *Data safety*
 form must declare the AdMob SDK.
+
+## FrameSort Pro (payments)
+
+The app is free to install. Pro features work for 7 days, then need a subscription bought through
+Google Play, which also removes the ads. Prices are set in Play Console, never in the code. Product
+names, setup and testing: [docs/PRO_PAYMENTS.md](docs/PRO_PAYMENTS.md).
 
 ## Tests
 

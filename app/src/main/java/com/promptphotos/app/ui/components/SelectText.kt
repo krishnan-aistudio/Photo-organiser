@@ -243,9 +243,12 @@ private fun Path.addOutline(first: TextWord, last: TextWord) {
     moveTo(l[0], l[1]); lineTo(r[2], r[3]); lineTo(r[4], r[5]); lineTo(l[6], l[7]); close()
 }
 
-/** The bar at the bottom of the viewer: the "Select text" button, then Copy, Select all, Share and Done. */
+/** The bar at the bottom of the viewer: the "Select text" button (starts only when [allowed]), then Copy, Select all, Share and Done. */
 @Composable
-fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (String) -> PhotoText?, modifier: Modifier = Modifier) {
+fun SelectTextBar(
+    state: SelectTextState, uri: String, readWords: suspend (String) -> PhotoText?, modifier: Modifier = Modifier,
+    pro: Boolean = false, allowed: () -> Boolean = { true },
+) {
     val ctx = LocalContext.current
     LaunchedEffect(state.finding, uri) {
         if (state.finding) {
@@ -280,7 +283,7 @@ fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (Strin
                 }
                 BarButton("Done", "textDone") { state.stop() }
             } else TextButton(
-                onClick = { state.start() }, enabled = !state.finding, modifier = Modifier.testTag("selectText"),
+                onClick = { if (allowed()) state.start() }, enabled = !state.finding, modifier = Modifier.testTag("selectText"),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White, disabledContentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {
@@ -288,6 +291,7 @@ fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (Strin
                 else Icon(Icons.Filled.TextFields, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (state.finding) "Finding text…" else state.note ?: "Select text")
+                if (pro) ProBadge(Modifier.padding(start = 8.dp))
             }
         }
     }

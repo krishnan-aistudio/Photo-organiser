@@ -207,9 +207,9 @@ fun SettingsScreen(vm: AppViewModel) {
     fun locked(f: ProFeature) = f.isPro && !vm.proUnlocked
     fun proTap(f: ProFeature, open: () -> Unit): () -> Unit = { if (locked(f)) vm.askUpgrade(f) else open() }
     val groups: List<List<SettingRow>> = listOf(
-        // Pro status; tapping explains Upgrade. The test switches show only while PRO_TEST_MENU is on.
+        // Pro status; tapping opens the plans, or the running subscription. The test switches show only while PRO_TEST_MENU is on.
         buildList {
-            add(SettingRow(Icons.Outlined.WorkspacePremium, "Gallery Organiser Pro", "set_pro", "pro upgrade trial subscription buy",
+            add(SettingRow(Icons.Outlined.WorkspacePremium, "FrameSort Pro", "set_pro", "pro upgrade trial subscription buy manage cancel restore",
                 when (pro.state) {
                     ProState.PAID -> "On"
                     ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
@@ -490,11 +490,12 @@ private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
  * add Drive backup or documents to both copies.
  */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "26 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "Last updated" to "28 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
     "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
         "Nothing is deleted without your confirmation in Android's own dialog. " +
         "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
-        "We receive none of this data ourselves, and there is no account to create.",
+        "FrameSort Pro is optional and paid through Google Play; we never see your card or bank details. " +
+        "We receive none of the ad or diagnostic data ourselves, and there is no account to create.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates and video length; " +
         "a small copy of the picture (about 720 px) for sorting and a larger one (about 1600 px) when text is read; " +
         "information inside the image file, such as camera model, editing software and marks that say it was made or edited with AI; " +
@@ -521,6 +522,9 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
     "Optional downloads (GitHub)" to "Smart sorting and extra text languages each need a file. The app downloads the first from our website, krishnan-aistudio.github.io, which GitHub hosts, and the others from GitHub directly. You choose them in the setup shown before your first scan, where Smart sorting is already ticked and you can untick it or skip, or later in Settings. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
+        "Google shows us order records, such as the order number, plan, price, country and date, so we can handle refunds and taxes. We never receive your card or bank details. " +
+        "The phone keeps the day the free trial started and whether Pro is on. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
@@ -529,7 +533,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Ads: Settings → Ad choices changes your consent, and appears where the law requires that choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under Privacy → Ads (the name can differ between phones).",
     "Deleting photos" to "The app never deletes a photo or video by itself. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin first, unless you turn that off, and can be restored for about 30 days.",
     "Permissions" to "Photos and videos: to find, sort and show them. Notifications and background work: to show progress during scans and text reads. " +
-        "Internet and network state: for ads and consent, ML Kit diagnostics, and the optional downloads. Advertising ID and Android's ad services: used by Google AdMob. " +
+        "Internet and network state: for ads and consent, ML Kit diagnostics, the optional downloads, and Google Play payments. Google Play billing: to sell FrameSort Pro and check that it is running. Advertising ID and Android's ad services: used by Google AdMob. " +
         "Fingerprint and face unlock: to open locked categories; Android does the check and the app never receives your fingerprint or face.",
     "Security" to "Data is in the app's private storage, protected by Android's app sandbox and your phone's encryption and screen lock. Text containing identity numbers is also encrypted by the app. Internet connections are encrypted in transit.",
     "Children" to "The app is not directed at children under 13, and we do not knowingly collect data from them.",

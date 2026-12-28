@@ -372,7 +372,8 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 - **Organisation → Clear derived data** removes labels, text, categories, document details and
   automatic Smart Categories. Copy fingerprints are kept.
 - **Organisation → Clear viewed history** clears Recently Viewed.
-- Network use is limited to ads (after consent).
+- Network use is limited to ads (after consent), ML Kit diagnostics, the optional downloads, and
+  Google Play payments.
 
 ---
 
@@ -403,4 +404,6 @@ understood (`SearchQuery.explain()`) and says honestly that this is keyword sear
 | Change how deletion works | `data/MediaDeletionManager.kt` only |
 | Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
 | Change colours or fonts | `ui/theme/Theme.kt` |
+| Choose which features are Pro | `PRO_FEATURES` in `pro/ProFeature.kt` |
+| Change prices or plans | Play Console only ([PRO_PAYMENTS.md](PRO_PAYMENTS.md)) |
 | Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |

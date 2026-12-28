@@ -169,7 +169,7 @@ fun ScanCard(vm: AppViewModel) {
         }
         // Chosen in the first-scan setup but not downloaded (offline or failed): offered again here.
         val missing = vm.pendingDownloads
-        if (missing.isNotEmpty() && !(vm.scanning && vm.scanStage in listOf(0, ScanWorker.STAGE_DOWNLOAD))) {
+        if (missing.isNotEmpty() && vm.proUnlocked && !(vm.scanning && vm.scanStage in listOf(0, ScanWorker.STAGE_DOWNLOAD))) {
             Spacer(Modifier.height(8.dp))
             Text("Not downloaded: ${ScanSetup.names(missing)}", fontSize = 13.sp, modifier = Modifier.testTag("downloadsMissing"))
             // While the scan runs there is nothing to tap: it must finish before another can start.

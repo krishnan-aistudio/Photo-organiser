@@ -5,7 +5,7 @@ package com.promptphotos.app.pro
  * and, once the free trial is over and Pro is not bought, the Upgrade overlay.
  */
 enum class ProFeature(val title: String) {
-    SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Better photo sorting"),
+    SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart sorting"),
     LOCKED_CATEGORIES("Locked categories"), READ_TEXT("Read text in photos"), DOCS("Docs"),
     SIMILAR_PHOTOS("Similar photos"), BLURRED_PHOTOS("Blurred photos"), VIDEO_REVIEW("Video Review Centre"),
     STORAGE_INSIGHTS("Storage insights");

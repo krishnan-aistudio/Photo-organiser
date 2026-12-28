@@ -1,6 +1,6 @@
 # Privacy Policy: FrameSort – Gallery Organizer
 
-*Last updated: 26 December 2026*
+*Last updated: 28 December 2026*
 
 This policy covers the Android app **FrameSort – Gallery Organizer** ("FrameSort", "the app"),
 published by its developer ("we"). It explains what the app reads, what it keeps, what leaves your
@@ -19,7 +19,8 @@ phone, and how to delete it.
   dialog.
 - **The app shows ads.** Google AdMob collects data such as your advertising ID and IP address to
   show them. Google ML Kit sends Google technical diagnostics, without your images or text.
-- **We receive none of this data ourselves**, and there is no account to create.
+- **FrameSort Pro is optional and paid through Google Play.** We never see your card or bank details.
+- **We receive none of the ad or diagnostic data ourselves**, and there is no account to create.
 
 ## 2. What the app reads from your phone
 
@@ -46,6 +47,7 @@ accounts, microphone or camera. It does not recognise or identify faces.
 | **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
 | **Search and prompts** | Runs on the phone | Your last 10 searches and the prompt results you save |
 | **Viewing** | Remembers what you opened and where you stopped a video | Recently viewed, favourites and video positions |
+| **FrameSort Pro** | Counts the free trial and remembers whether Google Play says you have Pro | The day the trial started, and whether Pro is on |
 | **Clean up** | Suggests duplicates, similar, large and blurred items. You choose what to delete | A history of scans and clean-ups (counts and sizes) |
 
 Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving
@@ -96,6 +98,12 @@ to the services below. These parts of the app use the internet:
    Nothing about you or your photos is sent, but
    GitHub sees your IP address, as with any download.
    See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).
+4. **Payments: Google Play.** If you buy FrameSort Pro, Google Play takes the payment under your
+   Google account. The app asks Google Play for the prices and whether your subscription is running;
+   the Google Play software it uses may also send Google technical diagnostics. Google
+   shows us order records, such as the order number, plan, price, country and date, so we can handle
+   refunds and taxes. We never receive your card or bank details.
+   See [Google's privacy policy](https://policies.google.com/privacy).
 
 **Sharing by you.** When you tap Share or Open in Gallery, the items you chose are passed to the
 app you pick, and that app's own privacy policy applies.
@@ -116,6 +124,7 @@ you, and delete it if you ask.
   remove it.
 - **What is scanned:** Settings → Folders, Videos, Auto-scan and Auto-organise.
 - **Text reading:** Settings → Read text in photos → Read text while scanning.
+- **Pro:** Settings → FrameSort Pro → Manage subscription opens Google Play, where you can cancel.
 - **Ads:** Settings → Ad choices changes your consent, and appears where the law requires that
   choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under
   Privacy → Ads (the name can differ between phones).
@@ -132,7 +141,8 @@ unless you turn that off, and can be restored for about 30 days.
 |---|---|
 | Photos and videos (storage on Android 10 to 12) | To find, sort and show your photos and videos |
 | Notifications and background work | To show progress while a scan or text read runs |
-| Internet and network state | For ads and consent, ML Kit diagnostics, and the optional downloads |
+| Internet and network state | For ads and consent, ML Kit diagnostics, the optional downloads, and Google Play payments |
+| Google Play billing | To sell FrameSort Pro and check that it is running |
 | Advertising ID and Android's ad services | Used by Google AdMob, as described in section 5 |
 | Fingerprint and face unlock | To open locked categories. Android does the check; the app never receives your fingerprint or face |
 

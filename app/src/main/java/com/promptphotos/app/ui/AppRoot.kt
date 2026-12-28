@@ -136,7 +136,6 @@ import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
 
-/** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
 /** The Pro feature a screen belongs to, so it gets the Upgrade overlay after the trial; null for free screens. */
 private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
     Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
@@ -157,6 +156,7 @@ private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
     else -> null
 }
 
+/** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
 fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -325,6 +325,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
                     (vm.stack.last() as? Route.PhotoDetail)?.let { top -> if (top.uri != shown) vm.replaceTop(top.copy(uri = shown)) }
                 },
                 readWords = vm::wordsOn,
+                selectPro = ProFeature.READ_TEXT.isPro, selectAllowed = { vm.proAllows(ProFeature.READ_TEXT) },
             ) { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.

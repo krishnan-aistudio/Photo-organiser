@@ -2,12 +2,13 @@
   FILE OVERVIEW
   Pro access: a 7-day free trial of the Pro features, then Pro only after paying. ProPlan is the
   plain rule (easy to unit test); ProAccess stores the trial start and paid flag on the phone.
-  Payments are not wired yet: Billing is a stub until the app is on Google Play.
+  PlayBilling.kt sets the paid flag from Google Play; the copy kept here works offline.
 */
 
 package com.promptphotos.app.pro
 
 import android.content.Context
+import com.promptphotos.app.BuildConfig
 
 /** Where the user is: in the free trial, trial over and not paid, or paid. */
 enum class ProState { TRIAL, EXPIRED, PAID }
@@ -56,8 +57,11 @@ object ProAccess {
         return now
     }
 
-    /** True once Pro is bought (or switched on by the test menu). */
-    fun paid(ctx: Context): Boolean = p(ctx).getBoolean("paid", false)
+    /** True when Google Play last said Pro is bought. */
+    fun bought(ctx: Context): Boolean = p(ctx).getBoolean("paid", false)
+
+    /** True when Pro is bought, or switched on by the test menu (builds that have one). */
+    fun paid(ctx: Context): Boolean = bought(ctx) || (BuildConfig.PRO_TEST_MENU && p(ctx).getBoolean("testPaid", false))
 
     /** Current status. */
     fun status(ctx: Context): ProStatus = ProPlan.status(trialStart(ctx), paid(ctx), System.currentTimeMillis())
@@ -65,12 +69,15 @@ object ProAccess {
     /** Pro features can be used now. Workers check this before Pro-only background work. */
     fun unlocked(ctx: Context): Boolean = status(ctx).unlocked
 
-    /** Records a purchase (called by Billing once Google Play confirms it). */
+    /** Records what Google Play says (called by PlayBilling). */
     fun setPaid(ctx: Context, paid: Boolean) { p(ctx).edit().putBoolean("paid", paid).apply() }
 
     /** Test switches: restart the trial from now. */
-    fun startTrialNow(ctx: Context) { p(ctx).edit().putLong("trialStart", System.currentTimeMillis()).putBoolean("paid", false).apply() }
+    fun startTrialNow(ctx: Context) { p(ctx).edit().putLong("trialStart", System.currentTimeMillis()).putBoolean("testPaid", false).apply() }
+
+    /** Test switches: act as paid. */
+    fun pretendPaid(ctx: Context) { p(ctx).edit().putBoolean("testPaid", true).apply() }
 
     /** Test switches: jump past the end of the trial, not paid. */
-    fun expireTrial(ctx: Context) { p(ctx).edit().putLong("trialStart", ProPlan.expiredStart(System.currentTimeMillis())).putBoolean("paid", false).apply() }
+    fun expireTrial(ctx: Context) { p(ctx).edit().putLong("trialStart", ProPlan.expiredStart(System.currentTimeMillis())).putBoolean("testPaid", false).apply() }
 }

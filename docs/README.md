@@ -21,6 +21,7 @@
 | Smart Categories | `smartcat/SmartCatalog.kt`, `SmartClassifier.kt`, `SmartRules.kt`, `OriginAnalyser.kt`, `ProvenanceParser.kt`, `MetadataReader.kt`, `TextLanguage.kt`, `SmartCategoryStore.kt`, `SmartCategoryWorker.kt`, `SmartCategoriesModel.kt`, `data/SmartEntities.kt` |
 | Prompt organiser | `organise/Planner.kt`, `organise/Organizer.kt` |
 | Other | `permissions/MediaAccess.kt`, `ads/Ads.kt` |
+| FrameSort Pro | `pro/ProFeature.kt`, `pro/ProPlan.kt`, `pro/ProOffers.kt`, `pro/PlayBilling.kt`, `ui/components/ProBadge.kt` ([PRO_PAYMENTS.md](PRO_PAYMENTS.md)) |
 | UI | `ui/AppRoot.kt`, `ui/theme/Theme.kt`, `ui/components/Components.kt`, `ui/screens/*` |
 | Tests | `app/src/test/*` (JVM), `app/src/androidTest/*` (emulator) |
 | Build & CI | `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `gradle.properties`, `app/proguard-rules.pro`, `.github/workflows/*.yml`, `AndroidManifest.xml`, `res/*` |

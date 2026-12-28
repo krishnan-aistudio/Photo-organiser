@@ -1,12 +1,29 @@
 /*
   FILE OVERVIEW
   The Pro look: the small "PRO" badge next to Pro feature titles, the overlay that covers a Pro
-  screen once the free trial is over, and the Upgrade dialog.
+  screen once the free trial is over, and the Upgrade dialog with the plans from Google Play.
 */
 
 package com.promptphotos.app.ui.components
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.RadioButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,8 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.pro.ProFeature
-import com.promptphotos.app.pro.ProPlan
-import com.promptphotos.app.pro.billing
+import com.promptphotos.app.domain.plural
+import com.promptphotos.app.pro.PlayBilling
+import com.promptphotos.app.pro.ProOffer
+import com.promptphotos.app.pro.ProOffers
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.pro.ShopState
 import com.promptphotos.app.ui.findActivity
 
 /** Small rounded "PRO" pill in the accent colour, shown next to a feature's title. */
@@ -96,32 +117,90 @@ private fun ProOverlay(vm: AppViewModel, feature: ProFeature) {
     }
 }
 
-/** The Upgrade dialog, shown for [ProFeature] in vm.upgradeFor (from the overlay or a Pro switch). */
+/** Pro as a dialog, shown while vm.upgradeFor is set: the plans to choose from, or the running subscription once paid. */
 @Composable
 fun UpgradeDialog(vm: AppViewModel) {
     val feature = vm.upgradeFor ?: return
     val ctx = LocalContext.current
+    val paid = vm.proStatus.state == ProState.PAID
+    // Prices are asked for each time: Google Play refuses a purchase with old ones.
+    LaunchedEffect(paid) { if (!paid) PlayBilling.loadPlans(ctx) }
+    val plans = PlayBilling.plans
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val plan = plans.firstOrNull { it.basePlanId == picked } ?: plans.firstOrNull()
     AlertDialog(
         onDismissRequest = { vm.upgradeFor = null },
+        modifier = Modifier.testTag("upgradeDialog"),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Gallery Organiser")
+                Text("FrameSort")
                 ProBadge(Modifier.padding(start = 8.dp))
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (vm.proUnlocked) "${feature.title} is included in Pro." else "Your ${ProPlan.TRIAL_DAYS}-day free trial has ended. Upgrade to keep using ${feature.title}.")
-                if (!billing.available) Text("Payments aren't available yet.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when {
+                    paid -> Text("Pro is on. Thank you!")
+                    vm.proUnlocked -> Text("Free trial: ${plural(vm.proStatus.daysLeft, "day")} left. Pro keeps every feature and removes ads.")
+                    else -> Text("Your free trial has ended. Upgrade to use ${feature.title} and every Pro feature, without ads.")
+                }
+                if (!paid) {
+                    if (PlayBilling.pending) Text("Payment pending. Pro turns on once Google confirms it.", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    when {
+                        plans.isNotEmpty() -> {
+                            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                plans.forEach { p -> PlanRow(p, ProOffers.savingPercent(p, plans), selected = p == plan) { picked = p.basePlanId } }
+                            }
+                            Text(
+                                (plan?.takeIf { it.freeDays > 0 }?.let { "${plural(it.freeDays, "day")} free, then ${it.price} ${it.per}. " } ?: "") +
+                                    "Renews automatically. Cancel any time in Google Play.",
+                                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        PlayBilling.state == ShopState.UNAVAILABLE -> Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Can't load the plans from Google Play.", fontSize = 14.sp, modifier = Modifier.weight(1f).testTag("plansUnavailable"))
+                            TextButton(onClick = { PlayBilling.loadPlans(ctx) }) { Text("Retry") }
+                        }
+                        else -> CircularProgressIndicator(Modifier.size(24.dp).align(Alignment.CenterHorizontally), strokeWidth = 2.dp)
+                    }
+                    TextButton(onClick = { PlayBilling.restore(ctx) }, contentPadding = PaddingValues(0.dp), modifier = Modifier.testTag("proRestore")) { Text("Restore purchase") }
+                }
             }
         },
         confirmButton = {
-            if (billing.available) TextButton(onClick = {
-                ctx.findActivity()?.let { act -> billing.buyPro(act) { ok -> if (ok) vm.proBought() } }
+            if (paid) TextButton(onClick = {
                 vm.upgradeFor = null
-            }, modifier = Modifier.testTag("proBuy")) { Text("Upgrade") }
-            else TextButton(onClick = { vm.upgradeFor = null }) { Text("OK") }
+                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, PlayBilling.manageUri(ctx))) } catch (_: ActivityNotFoundException) { vm.showFeedback("Google Play isn't on this phone") }
+            }, modifier = Modifier.testTag("proManage")) { Text("Manage subscription") }
+            else Button(
+                onClick = { val act = ctx.findActivity(); if (act != null && plan != null) PlayBilling.buy(act, plan) },
+                enabled = plan != null && !PlayBilling.pending && PlayBilling.state != ShopState.LOADING, modifier = Modifier.testTag("proBuy"),
+            ) { Text(if ((plan?.freeDays ?: 0) > 0) "Start free trial" else "Upgrade") }
         },
-        dismissButton = { if (billing.available) TextButton(onClick = { vm.upgradeFor = null }) { Text("Not now") } },
+        dismissButton = { TextButton(onClick = { vm.upgradeFor = null }) { Text(if (paid) "Close" else "Not now") } },
     )
+}
+
+/** One plan to pick: its name, how much it saves, and its price. */
+@Composable
+private fun PlanRow(plan: ProOffer, saving: Int?, selected: Boolean, onPick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clip(shape)
+            .border(if (selected) 2.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant, shape)
+            .selectable(selected, role = Role.RadioButton, onClick = onPick)
+            .padding(horizontal = 14.dp, vertical = 12.dp).testTag("plan_${plan.basePlanId}"),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(plan.title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = scheme.onSurface)
+            if (saving != null) Text("Save $saving%", fontSize = 13.sp, color = scheme.primary)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(plan.price, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = scheme.onSurface)
+            Text(plan.per, fontSize = 13.sp)
+        }
+    }
 }
