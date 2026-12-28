@@ -134,16 +134,6 @@ fun GalleryEntryCard(vm: AppViewModel) {
     }
 }
 
-/** Entry row on the Clean up screen: the Video Review Centre. */
-@Composable
-fun VideoReviewEntryRow(vm: AppViewModel) {
-    val videos = remember(vm.photos) { vm.photos.filter { it.media.isVideo } }
-    CategoryRow(
-        Icons.Filled.VideoLibrary, Brand.Purple, "Video Review Centre",
-        "Large, old, long, duplicate and similar videos · ${plural(videos.size, "video")}", formatBytes(videos.sumOf { it.media.size }),
-    ) { vm.push(Route.VideoReview) }
-}
-
 // ------------------------------------------------------------------ gallery
 
 /** Sections of the Gallery. */

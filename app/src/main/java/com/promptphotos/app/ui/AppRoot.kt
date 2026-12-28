@@ -302,7 +302,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         FeedbackSnackbar(
             vm,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                .padding(bottom = if (vm.stack.size == 1) FloatingBarSpace + 8.dp else 8.dp),
+                .padding(bottom = if (vm.stack.size == 1 || r is Route.PhotoDetail) FloatingBarSpace + 8.dp else 8.dp),
         )
     }
     if (showAds) BannerAd(

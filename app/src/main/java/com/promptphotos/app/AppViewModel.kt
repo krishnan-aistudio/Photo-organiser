@@ -346,6 +346,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun replaceTop(r: Route) { stack = stack.dropLast(1) + r }
     /** Back to the main tabs, optionally switching tab. */
     fun home(toTab: Int? = null) { stack = listOf(Route.Main); toTab?.let { selectTab(it) } }
+    /** Opens the screen of a shortcut on the app icon ([Shortcuts]), with its tab underneath for Back. */
+    fun openShortcut(id: String) {
+        viewing = null; filterSheet = false; endSelection()
+        when (id) {
+            Shortcuts.SEARCH -> { home(Tabs.PHOTOS); push(Route.Search) }
+            Shortcuts.CATEGORIES -> home(Tabs.ORGANISE)
+            Shortcuts.DUPLICATES -> { home(Tabs.CLEANUP); openCleanup(Route.Duplicates) }
+            Shortcuts.CLEANUP -> home(Tabs.CLEANUP)
+        }
+    }
 
     // ---------- library ----------
     var access by mutableStateOf(Access.NONE)

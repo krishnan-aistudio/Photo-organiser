@@ -5,7 +5,8 @@
   The Photos and Videos tabs (a large title with round Search, Video review on Videos, and Settings
   buttons; photos grouped under day headers in an edge-to-edge grid; sort and filters in a bottom
   sheet opened from the round filter button; long-press a tile to select): every photo (or video) in the chosen folders with
-  search, sorting (date, size, name; length for videos), a Smart Category filter, an album filter
+  search, one-tap filter chips above the grid (Favourites, Large on Videos, then Smart Categories),
+  sorting (date, size, name; length for videos), a Smart Category filter, an album filter
   (your albums and phone folders), a Large videos filter, file size and length on video tiles, the
   built-in player, and the app-wide selection: long-press to select, Select all of the filtered
   result, Share, Add to album, Delete. Deleting goes through the shared dialog and
@@ -14,6 +15,11 @@
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -97,6 +103,10 @@ fun VideosTab(vm: AppViewModel) = LibraryGrid(vm, video = true)
 /** Album filter key for one of your albums. */
 private fun userAlbumKey(id: Long) = "user:$id"
 
+/** The tick on a filter chip that is on (its tint alone is faint on glass). */
+private fun chipTick(on: Boolean): (@Composable () -> Unit)? =
+    if (on) ({ Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(16.dp)) }) else null
+
 /** Shared Photos / Videos grid. */
 @Composable
 private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
@@ -109,6 +119,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
     var category by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var album by rememberSaveable(scope) { mutableStateOf<String?>(null) }
     var largeOnly by rememberSaveable(scope) { mutableStateOf(false) }
+    var favouritesOnly by rememberSaveable(scope) { mutableStateOf(false) }
     val threshold = vm.largeThresholdMb * 1024L * 1024L
 
     /** Categories that fit this tab (video categories on Videos) and have items. */
@@ -129,17 +140,28 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
         catUris != null && albumUris != null -> catUris intersect albumUris
         else -> catUris ?: albumUris
     }
-    val items = remember(vm.photos, video, inSet, query, sort, largeOnly, threshold, g.factsVersion) {
+    val items = remember(vm.photos, video, inSet, query, sort, largeOnly, favouritesOnly, vm.favourites, threshold, g.factsVersion) {
         GalleryRules.apply(vm.photos, if (video) MediaFilter.VIDEOS else MediaFilter.PHOTOS, DateFilter.ANY, inSet, query, sort, threshold, durationOf = g::durationOf)
             .let { list -> if (largeOnly) list.filter { it.media.size >= threshold } else list }
+            .let { list -> if (favouritesOnly) list.filter { vm.isFavourite(it) } else list }
     }
-    val filtered = query.isNotBlank() || category != null || album != null || largeOnly
+    val filtered = query.isNotBlank() || category != null || album != null || largeOnly || favouritesOnly
     val selecting = vm.isSelecting(scope)
     SelectionBackHandler(vm, scope)
     /** Day headers when sorted by date, like a phone gallery. */
     val byDate = sort == GallerySort.NEWEST || sort == GallerySort.OLDEST
     val days = remember(items, byDate) { if (byDate) DayGroups.group(items, System.currentTimeMillis()) else emptyList() }
-    val categoryName = category?.let { k -> cm.categories.firstOrNull { it.key == k }?.name }
+    /** True while [key] is a locked category: its photos show only on its own page, after unlocking. */
+    fun locked(key: String) = !vm.idUnlocked && IdLock.isPrivateKey(key, vm.lockedCategories)
+    /** Shows only category [key] (again: shows everything); a locked one opens its own page, which asks to unlock. */
+    fun pickCategory(key: String) {
+        if (locked(key)) { vm.filterSheet = false; vm.push(Route.SmartCategoryDetail(key)) }
+        else category = if (category == key) null else key
+    }
+    // The app was left and locked again: stop showing a locked category's photos here.
+    LaunchedEffect(vm.idUnlocked, category) { if (category?.let { locked(it) } == true) category = null }
+    val anyFavourite = remember(vm.photos, vm.favourites, video) { vm.photos.any { it.media.isVideo == video && vm.isFavourite(it) } }
+    val chipRow = rememberLazyListState()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -184,12 +206,32 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         modifier = Modifier.fillMaxWidth().testTag("${scope}SearchField"),
                     )
-                    // Active filters, each with a tap to clear (the filter button opens the full list).
-                    if (category != null || album != null || largeOnly || !byDate) {
+                    // One tap shows one kind of photo, a second tap shows everything again. The category in use comes first.
+                    if (!selecting && (anyFavourite || favouritesOnly || video || cats.isNotEmpty())) {
+                        LazyRow(state = chipRow, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("${scope}Chips")) {
+                            if (anyFavourite || favouritesOnly) item(key = "favourites") {
+                                FilterChip(
+                                    favouritesOnly, { favouritesOnly = !favouritesOnly }, { Text("Favourites") },
+                                    leadingIcon = { Icon(if (favouritesOnly) Icons.Filled.Check else Icons.Filled.Favorite, null, Modifier.size(16.dp)) }, modifier = Modifier.testTag("chip_favourites"),
+                                )
+                            }
+                            if (video) item(key = "large") {
+                                FilterChip(largeOnly, { largeOnly = !largeOnly }, { Text("Large (${vm.largeThresholdMb} MB+)") }, leadingIcon = chipTick(largeOnly), modifier = Modifier.testTag("chip_large"))
+                            }
+                            items(cats.sortedByDescending { it.key == category }, key = { it.key }) { c ->
+                                FilterChip(
+                                    category == c.key, { pickCategory(c.key) }, { Text(c.name) },
+                                    leadingIcon = if (locked(c.key)) ({ Icon(Icons.Filled.Lock, "Locked", Modifier.size(16.dp)) }) else chipTick(category == c.key),
+                                    modifier = Modifier.testTag("chip_${c.key}"),
+                                )
+                            }
+                        }
+                        LaunchedEffect(category) { if (category != null) chipRow.animateScrollToItem(0) }
+                    }
+                    // Sort and album picked in the filter sheet, each with a tap to clear.
+                    if (album != null || !byDate) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!byDate) item { InputChip(true, { sort = GallerySort.NEWEST }, { Text(sort.label) }, trailingIcon = { Icon(Icons.Filled.Close, "Reset sort", Modifier.size(16.dp)) }) }
-                            if (largeOnly) item { InputChip(true, { largeOnly = false }, { Text("Large (${vm.largeThresholdMb} MB+)") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear", Modifier.size(16.dp)) }) }
-                            if (category != null) item { InputChip(true, { category = null }, { Text(categoryName ?: "Category") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear category", Modifier.size(16.dp)) }) }
                             if (album != null) item { InputChip(true, { album = null }, { Text(albumName ?: "Album") }, trailingIcon = { Icon(Icons.Filled.Close, "Clear album", Modifier.size(16.dp)) }) }
                         }
                     }
@@ -246,7 +288,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                     FilterChip(category == null, { category = null }, { Text("All") })
                     if (cats.isEmpty()) Text("No categories yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                     cats.forEach { c ->
-                        FilterChip(category == c.key, { category = c.key }, { Text("${c.name} (${cm.groups[c.key]?.items?.size ?: 0})") })
+                        FilterChip(category == c.key, { pickCategory(c.key) }, { Text("${c.name} (${cm.groups[c.key]?.items?.size ?: 0})") })
                     }
                 }
                 Text("Album", fontWeight = FontWeight.Bold, fontSize = 16.sp)

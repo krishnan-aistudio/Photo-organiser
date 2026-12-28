@@ -5,9 +5,10 @@ PURPOSE
 The Organise tab of the bottom bar.
 
 CONTENTS
-- OrganiseTab: access banner, ScanCard (scan status, Scan / Stop), OrganisationCard (progress,
-  opens Route.Organisation), Smart Categories row (Route.SmartCategories) and Organise with a
-  prompt row (Route.Organise).
+- OrganiseTab: access banner, ScanCard (scan status, Scan / Stop), PromptBox, a tile for every
+  Smart Category in use (View all opens Route.SmartCategories) and OrganisationCard (progress,
+  opens Route.Organisation).
+- PromptBox: type a prompt or tap a saved or ready-made one; the result opens on Route.Organise.
 
 USED BY
 MainTabs (AppRoot.kt) for Tabs.ORGANISE.

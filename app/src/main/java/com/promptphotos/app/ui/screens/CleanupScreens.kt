@@ -9,6 +9,12 @@
 
 package com.promptphotos.app.ui.screens
 
+import com.promptphotos.app.ui.components.SearchAction
+import com.promptphotos.app.ui.components.IconBadge
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.VideoLibrary
 import android.net.Uri
 import android.os.Build
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -97,7 +103,6 @@ import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.LargeTitleHeader
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
-import com.promptphotos.app.ui.components.CategoryRow
 import com.promptphotos.app.ui.components.DeleteBar
 import com.promptphotos.app.ui.components.EmptyState
 import com.promptphotos.app.ui.components.SectionTitle
@@ -115,14 +120,13 @@ private fun selectedBytes(vm: AppViewModel) = vm.selectedItems().sumOf { it.size
 
 // ------------------------------------------------------------------ Clean Up tab
 
-/** The Clean up tab: storage overview, suggestions and the list of clean-up tools (the scan lives on Organise). */
+/** The Clean up tab: storage overview, the clean-up tools as tiles, and suggestions (the scan lives on Organise). */
 @Composable
 fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
-    val a = vm.analysis
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title bar.
-        topBar = { LargeTitleHeader("Clean up") { SettingsAction(vm) } },
+        topBar = { LargeTitleHeader("Clean up") { SearchAction(vm); SettingsAction(vm) } },
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(top = pad.calculateTopPadding()),
@@ -130,54 +134,52 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { AccessBanner(vm, access) }
+            // Tap for storage insights.
             item { StorageOverview(vm) }
-            // Clean-up suggestions with the space they can free (from the old Home screen).
-            item { RecommendationsCard(vm, vm.storage) }
-            item {
-                CategoryRow(
-                    Icons.Filled.PieChart, Brand.Green, "Storage insights",
-                    "What uses space",
-                    vm.storage?.let { if (it.recoverableBytes > 0) "up to " + formatBytes(it.recoverableBytes) else "" } ?: "",
-                ) { vm.push(Route.Insights) }
-            }
-            item {
-                CategoryRow(
-                    Icons.Filled.ContentCopy, Brand.Purple, "Duplicate photos",
-                    "Exact copies", formatBytes(a.exactBytes),
-                ) { vm.openCleanup(Route.Duplicates) }
-            }
-            item {
-                CategoryRow(
-                    Icons.Filled.Collections, Brand.Blue, "Similar photos",
-                    plural(a.similar.size, "group"), formatBytes(a.similarBytes),
-                ) { vm.openCleanup(Route.Similar) }
-            }
-            item {
-                CategoryRow(
-                    Icons.Filled.InsertDriveFile, Brand.Amber, "Large files",
-                    "${plural(a.large.size, "file")} of ${vm.largeThresholdMb} MB or more", formatBytes(a.largeBytes),
-                ) { vm.openCleanup(Route.LargeFiles) }
-            }
-            item {
-                CategoryRow(
-                    Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred photos",
-                    "${a.blurred.size} blurred · ${a.lowSharpness.size} soft", formatBytes(a.blurredBytes),
-                ) { vm.openCleanup(Route.Blurred) }
-            }
-            item {
-                CategoryRow(
-                    Icons.Filled.Screenshot, Brand.Cyan, "Screenshots",
-                    plural(a.screenshots.size, "screenshot"), formatBytes(a.breakdown.screenshotBytes),
-                ) { vm.openCleanup(Route.Screenshots) }
-            }
-            if (vm.includeVideos) item { VideoReviewEntryRow(vm) }
-            if (Build.VERSION.SDK_INT >= 30) {
-                item {
-                    CategoryRow(
-                        Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin",
-                        "Restore deleted items", if (vm.trashed.isEmpty()) "" else "${vm.trashed.size}",
-                    ) { vm.loadTrash(); vm.push(Route.RecycleBin) }
+            // Every tool in view without scrolling, two to a row.
+            items(cleanupTools(vm).chunked(2), key = { it.first().tag }) { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { ToolTile(it, Modifier.weight(1f)) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+            // Clean-up suggestions with the space they can free (from the old Home screen).
+            item { RecommendationsCard(vm, vm.storage, Modifier.fillMaxWidth()) }
+        }
+    }
+}
+
+/** One clean-up tool: what it finds and how much, and where it opens. */
+private class CleanupTool(val icon: ImageVector, val tint: Color, val title: String, val detail: String, val tag: String, val open: () -> Unit)
+
+/** The clean-up tools, most useful first. */
+private fun cleanupTools(vm: AppViewModel): List<CleanupTool> {
+    val a = vm.analysis
+    /** "12 · 340 MB", or "None". */
+    fun found(n: Int, bytes: Long) = if (n == 0) "None" else "${"%,d".format(n)} · ${formatBytes(bytes)}"
+    return buildList {
+        add(CleanupTool(Icons.Filled.ContentCopy, Brand.Purple, "Duplicates", found(a.exactFiles, a.exactBytes), "clean_duplicates") { vm.openCleanup(Route.Duplicates) })
+        add(CleanupTool(Icons.Filled.Collections, Brand.Blue, "Similar", found(a.similarFiles, a.similarBytes), "clean_similar") { vm.openCleanup(Route.Similar) })
+        add(CleanupTool(Icons.Filled.InsertDriveFile, Brand.Amber, "Large files", found(a.large.size, a.largeBytes), "clean_large") { vm.openCleanup(Route.LargeFiles) })
+        add(CleanupTool(Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred", found(a.blurred.size, a.blurredBytes), "clean_blurred") { vm.openCleanup(Route.Blurred) })
+        add(CleanupTool(Icons.Filled.Screenshot, Brand.Cyan, "Screenshots", found(a.screenshots.size, a.breakdown.screenshotBytes), "clean_screenshots") { vm.openCleanup(Route.Screenshots) })
+        if (vm.includeVideos) add(CleanupTool(Icons.Filled.VideoLibrary, Brand.Purple, "Video review", found(a.breakdown.videoCount, a.breakdown.videoBytes), "clean_videos") { vm.push(Route.VideoReview) })
+        if (Build.VERSION.SDK_INT >= 30) add(
+            CleanupTool(Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin", if (vm.trashed.isEmpty()) "Restore" else "Restore ${"%,d".format(vm.trashed.size)}", "clean_bin") { vm.loadTrash(); vm.push(Route.RecycleBin) },
+        )
+        add(CleanupTool(Icons.Filled.PieChart, Brand.Green, "Storage", "What uses space", "clean_insights") { vm.push(Route.Insights) })
+    }
+}
+
+/** A clean-up tool as a tile: icon, short name, and what it found. */
+@Composable
+private fun ToolTile(t: CleanupTool, modifier: Modifier) {
+    AppCard(modifier.testTag(t.tag), onClick = t.open, padding = 12.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(t.icon, t.tint, 36.dp)
+            Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                Text(t.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -246,10 +248,14 @@ private fun GroupsScreen(
                 item { EmptyState(Icons.Filled.TaskAlt, emptyTitle, emptyBody) }
             } else {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { vm.select(groups.flatMap { DeleteGuard.allButBest(it) }) }) {
-                            Text(if (exact) "Select all except best copy" else "Select all except best")
+                    val extras = { groups.flatMap { DeleteGuard.allButBest(it) } }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Identical copies: straight to the review page with the best of each group kept. It still asks before deleting.
+                        if (exact) Button(onClick = { vm.clearSelection(); vm.select(extras()); vm.reviewSelection() }, modifier = Modifier.testTag("reviewExtras")) {
+                            Text("Review all extra copies")
                         }
+                        if (exact) OutlinedButton(onClick = { vm.select(extras()) }) { Text("Select them") }
+                        else Button(onClick = { vm.select(extras()) }) { Text("Select all except best") }
                         if (vm.selection.isNotEmpty()) OutlinedButton(onClick = { vm.clearSelection() }) { Text("Clear") }
                     }
                 }

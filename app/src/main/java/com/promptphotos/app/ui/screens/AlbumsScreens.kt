@@ -1,6 +1,7 @@
 /*
   FILE OVERVIEW
-  Album screens: the Albums tab of the bottom bar (a link to the Gallery; two sections: phone
+  Album screens: the Albums tab of the bottom bar (chips for all media, favourites and recently
+  added; two sections: phone
   folders such as Camera, Screenshots, WhatsApp and Downloads, then Smart Categories; your own
   albums after them once you have any; all as compact tiles with photo and video counts), one album's
   photos and videos with sorting and the app-wide selection (select, share, delete, remove from
@@ -11,6 +12,7 @@
 
 package com.promptphotos.app.ui.screens
 
+import com.promptphotos.app.ui.components.SearchAction
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -138,6 +140,7 @@ fun AlbumsTab(vm: AppViewModel) {
         // Large title with "New album" and Settings buttons.
         topBar = {
             LargeTitleHeader("Albums") {
+                SearchAction(vm)
                 RoundButton(Icons.Filled.Add, "New album", "newAlbum") { creating = true }
                 SettingsAction(vm)
             }
@@ -153,8 +156,12 @@ fun AlbumsTab(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AlbumLink(Icons.Filled.PhotoLibrary, Brand.Cyan, "All media", "Photos and videos", "galleryEntry") { vm.push(Route.Gallery(0)) }
+                // Everything, and the automatic albums that have something in them, one tap away.
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("albumChips")) {
+                    item { AssistChip({ vm.push(Route.Gallery(0)) }, { Text("All media") }, modifier = Modifier.testTag("galleryEntry")) }
+                    items(QUICK_ALBUMS.filter { vm.smartItems(it).isNotEmpty() }, key = { it }) { k ->
+                        AssistChip({ vm.push(Route.AlbumDetail(AlbumRef.Smart(k))) }, { Text(SmartAlbums.byKey(k)?.name ?: k) }, modifier = Modifier.testTag("quick_$k"))
+                    }
                 }
             }
 
@@ -216,28 +223,14 @@ fun AlbumsTab(vm: AppViewModel) {
     }
 }
 
+/** Automatic albums offered as chips at the top of the Albums tab. */
+private val QUICK_ALBUMS = listOf("favourites", "recent")
+
 /** "3 photos · 1 video" style count. */
 fun countLabel(photos: Int, videos: Int): String = when {
     videos == 0 -> plural(photos, "photo")
     photos == 0 -> plural(videos, "video")
     else -> "${"%,d".format(photos)} · ${plural(videos, "video")}"
-}
-
-/** A compact link row (icon, title, one line) used at the top of the Albums screen. */
-@Composable
-private fun AlbumLink(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, title: String, sub: String, tag: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().testTag(tag),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(icon, tint, 36.dp)
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
 }
 
 /** Compact album tile: square cover (or icon), name and photo/video counts. */
@@ -527,7 +520,7 @@ fun AddToAlbumScreen(vm: AppViewModel, uris: Set<String>) {
 // ------------------------------------------------------------------ Organise with a prompt
 
 /** Example prompts offered as chips. */
-private val PRESETS = listOf(
+internal val PRESETS = listOf(
     "Group by trip or event",
     "Separate screenshots, documents and real photos",
     "People, food, nature, pets and other",
@@ -562,7 +555,7 @@ fun OrganiseScreen(vm: AppViewModel) {
                         shape = RoundedCornerShape(16.dp),
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PRESETS.forEach { p -> SuggestionChip(onClick = { vm.prompt = p }, label = { Text(p) }) }
+                        PRESETS.forEach { p -> SuggestionChip(onClick = { vm.organize(p) }, label = { Text(p) }) }
                     }
                     Button(
                         onClick = { vm.organize() },
