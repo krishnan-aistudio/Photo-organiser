@@ -17,6 +17,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.outlined.Lock
+import com.promptphotos.app.ui.components.ProBadge
+import com.promptphotos.app.pro.ProFeature
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi

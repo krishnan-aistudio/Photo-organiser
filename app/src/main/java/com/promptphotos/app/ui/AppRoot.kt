@@ -127,11 +127,36 @@ import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.BuildConfig
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.ui.screens.SettingsPages
+import com.promptphotos.app.ui.components.ProGate
+import com.promptphotos.app.ui.components.UpgradeDialog
 import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
 
 /** Walks up the context wrappers to find the hosting Activity (needed for permission and ad APIs). */
+/** The Pro feature a screen belongs to, so it gets the Upgrade overlay after the trial; null for free screens. */
+private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
+    Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
+    Route.Blurred -> ProFeature.BLURRED_PHOTOS
+    Route.Organise -> ProFeature.PROMPT_ORGANISE
+    Route.Insights -> ProFeature.STORAGE_INSIGHTS
+    Route.SmartCategories, Route.SmartCategoryManage, is Route.SmartCategoryAssign -> ProFeature.SMART_CATEGORIES
+    // Category pages too, except categories the user locked: those always stay reachable.
+    is Route.SmartCategoryDetail ->
+        if (vm.lockedCategories.any { r.key == it || r.key.startsWith("$it.") }) null else ProFeature.SMART_CATEGORIES
+    Route.VideoReview, is Route.VideoReviewList -> ProFeature.VIDEO_REVIEW
+    is Route.DocCategory, is Route.DocFile -> ProFeature.DOCS
+    is Route.SettingsPage -> when (r.page) {
+        SettingsPages.TEXT -> ProFeature.READ_TEXT
+        SettingsPages.LOCK -> ProFeature.LOCKED_CATEGORIES
+        else -> null
+    }
+    else -> null
+}
+
 fun Context.findActivity(): Activity? {
     var c: Context? = this
     while (c is ContextWrapper) {
@@ -220,8 +245,9 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         onDispose { }
     }
 
-    // One ad banner under every screen; the screens above it lose the navigation-bar space it takes.
-    val showAds = BuildConfig.ADS_ENABLED
+    // Until Pro is bought, one ad banner sits under every screen; the screens above it lose the
+    // navigation-bar space it takes. Paid: no banner anywhere.
+    val showAds = BuildConfig.ADS_ENABLED && vm.proStatus.state != ProState.PAID
     Column(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().weight(1f).then(if (showAds) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
     // The screen for the route on top of the stack. Locked category screens ask for unlock first.
@@ -234,6 +260,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     // so Back returns to the same spot instead of the top. Keyed by stack position + route.
     val key = screenKey(vm.stack.lastIndex, r)
     screenStates.SaveableStateProvider(key) {
+    // Pro screens get the Upgrade overlay once the free trial is over.
+    ProGate(vm, proFeatureOf(vm, r)) {
     when (r) {
         Route.Main -> MainTabs(vm, access)
         Route.Duplicates -> DuplicatesScreen(vm)
@@ -269,6 +297,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         is Route.SettingsPage -> SettingsPageScreen(vm, r.page)
         is Route.DocCategory -> DocCategoryScreen(vm, r.key)
         is Route.DocFile -> DocFileScreen(vm, r.path)
+    }
     }
     }
     }
@@ -314,6 +343,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     DeleteMediaDialog(vm)
     // Shown instead of the first scan the user starts (any screen).
     ScanSetupDialog(vm)
+    // The Upgrade dialog (Pro overlay or a Pro switch after the trial).
+    UpgradeDialog(vm)
 }
 
 /**
@@ -333,7 +364,7 @@ private fun MainTabs(vm: AppViewModel, access: AccessActions) {
             Tabs.VIDEOS -> VideosTab(vm)
             Tabs.ALBUMS -> AlbumsTab(vm)
             Tabs.ORGANISE -> OrganiseTab(vm, access)
-            Tabs.DOCS -> if (Tabs.SHOW_DOCS) DocsTab(vm, access) else PhotosTab(vm)
+            Tabs.DOCS -> if (Tabs.SHOW_DOCS) ProGate(vm, ProFeature.DOCS) { DocsTab(vm, access) } else PhotosTab(vm)
             else -> CleanUpTab(vm, access)
         }
         }
