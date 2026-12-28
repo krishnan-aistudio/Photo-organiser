@@ -9,6 +9,7 @@
 
 package com.promptphotos.app.ui.components
 
+import androidx.compose.material.icons.filled.Search
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -364,6 +365,12 @@ fun BackTopBar(title: String, onBack: () -> Unit, subtitle: String? = null, acti
 @Composable
 fun SettingsAction(vm: AppViewModel) {
     RoundButton(Icons.Filled.Settings, "Settings", "settingsButton") { vm.push(Route.Settings) }
+}
+
+/** Search button for the header of the tabs without a search of their own: opens Search in one tap. */
+@Composable
+fun SearchAction(vm: AppViewModel) {
+    RoundButton(Icons.Filled.Search, "Search", "searchButton") { vm.push(Route.Search) }
 }
 
 /** Centered icon, title and explanation for empty lists. */

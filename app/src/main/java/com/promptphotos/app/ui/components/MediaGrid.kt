@@ -295,7 +295,7 @@ fun DeleteMediaDialog(vm: AppViewModel) {
                     Text("${DeletionText.mix(items)} · ${formatBytes(bytes)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("deleteSummary"))
                 }
                 Text(
-                    if (bin) "They go to the phone's recycle bin and can be restored for about 30 days (More → Recycle bin)."
+                    if (bin) "They go to the phone's recycle bin and can be restored for about 30 days (Clean-up → Recycle bin)."
                     else "They are removed from this phone and can't be restored by this app.",
                     fontSize = 14.sp,
                 )

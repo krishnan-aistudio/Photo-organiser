@@ -8,6 +8,7 @@
 
 package com.promptphotos.app.ui.screens
 
+import androidx.compose.material.icons.filled.Lock
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -354,7 +355,7 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
             }
             if (photosOpen) {
                 items(shown, key = { it.key }) { c ->
-                    CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
+                    CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0, locked = !vm.idUnlocked && IdLock.isPrivateKey(c.key, vm.lockedCategories)) { vm.push(Route.SmartCategoryDetail(c.key)) }
                 }
                 if (m.ready && shown.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -381,7 +382,7 @@ fun SmartCategoriesScreen(vm: AppViewModel) {
             if (videosOpen) {
                 if (vm.includeVideos && videoCount > 0) {
                     items(vShown, key = { it.key }) { c ->
-                        CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0) { vm.push(Route.SmartCategoryDetail(c.key)) }
+                        CompactCategoryTile(m, c, dim = (m.groups[c.key]?.items?.size ?: 0) == 0, locked = !vm.idUnlocked && IdLock.isPrivateKey(c.key, vm.lockedCategories)) { vm.push(Route.SmartCategoryDetail(c.key)) }
                     }
                 }
                 if (!vm.includeVideos || videoCount == 0 || vShown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -482,16 +483,16 @@ private fun StatusBanner(vm: AppViewModel, m: SmartCategoriesModel) {
 /**
  * One compact category tile: small thumbnail (newest image) or the category icon, the name on up
  * to two lines, and the count. Neutral surface with a thin border; tiles in a row line up because
- * the name always reserves two lines.
+ * the name always reserves two lines. While [locked] the tile shows no photo and can't share.
  */
 @Composable
-internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, onClick: () -> Unit) {
+internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim: Boolean = false, locked: Boolean = false, onClick: () -> Unit) {
     /** The category's images (existing data, newest first). */
     val g = m.groups[c.key]
     /** Number of images. */
     val count = g?.items?.size ?: 0
     /** Newest image as the thumbnail. */
-    val cover: Photo? = g?.items?.firstOrNull()
+    val cover: Photo? = if (locked) null else g?.items?.firstOrNull()
     /** Images added in the last 7 days. */
     val recent = g?.recent ?: 0
     /** "New" on the tile: new images, or a category the scan made this week. */
@@ -518,7 +519,8 @@ internal fun CompactCategoryTile(m: SmartCategoriesModel, c: SmartCategory, dim:
                         contentAlignment = Alignment.Center,
                     ) { Icon(smartIcon(c.icon), contentDescription = null, tint = tintFor(c), modifier = Modifier.size(14.dp)) }
                 }
-                g?.items?.let { TileShareButton(c.name, it, "share_cat_${c.key}", Modifier.align(Alignment.BottomEnd)) }
+                if (locked) Icon(Icons.Filled.Lock, contentDescription = "Locked", tint = tintFor(c), modifier = Modifier.align(Alignment.TopStart).padding(8.dp).size(16.dp))
+                else g?.items?.let { TileShareButton(c.name, it, "share_cat_${c.key}", Modifier.align(Alignment.BottomEnd)) }
                 if (isNew) {
                     Text(
                         "New", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,

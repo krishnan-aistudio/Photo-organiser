@@ -1,14 +1,22 @@
 /*
   FILE OVERVIEW
   Full preview of one photo or video with its details: size, date, folder, quality estimate,
-  categories, Smart Categories and labels (under a collapsed Details section), text, actions (open in
-  gallery, share, add to album, delete), and a full-screen view with zoom.
+  categories, Smart Categories and labels (under a collapsed Details section), text, a bar of actions
+  that is always in view (share, album, category, read text, open with; delete and favourite are at the
+  top), and a full-screen view with zoom.
 */
 
 @file:OptIn(ExperimentalLayoutApi::class)
 
 package com.promptphotos.app.ui.screens
 
+import com.promptphotos.app.ui.theme.LocalGlass
+import com.promptphotos.app.domain.Photo
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material.icons.filled.Category
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -44,7 +52,6 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import com.promptphotos.app.security.IdText
@@ -133,7 +140,6 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
     LaunchedEffect(uriString) { vm.recordView(uriString) }
     val fav = vm.isFavourite(p)
     var showDetails by rememberSaveable(uriString) { mutableStateOf(false) }
-    var showTools by rememberSaveable(uriString) { mutableStateOf(false) }
     // Next/previous photo for a swipe (locked private photos are skipped).
     val swipeList = remember(list, vm.idUnlocked) { IdLock.swipeable(vm, list, uriString) }
     val near = neighbours(swipeList, uriString)
@@ -160,6 +166,8 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
                 }
             }
         },
+        // Every action one tap away, wherever the page is scrolled.
+        bottomBar = { PhotoActions(vm, p) },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad)
@@ -224,36 +232,6 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
                     }
                 }
             }
-            // Tools start hidden too: read text, open, share, add to album, delete.
-            CollapsibleHeader(Icons.Outlined.Handyman, "Tools", "toolsToggle", expanded = showTools) { showTools = !showTools }
-            AnimatedVisibility(visible = showTools) {
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().testTag("photoTools")) {
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
-                        if (!p.media.isVideo) {
-                            val read = p.info?.text?.isNotBlank() == true
-                            ToolRow(
-                                Icons.Filled.TextFields,
-                                if (vm.readingText) "Reading text…" else if (read) "Read text again" else "Read text",
-                                "readText", enabled = !vm.readingText,
-                            ) { vm.readText(listOf(p.media.uri)) }
-                        }
-                        ToolRow(Icons.AutoMirrored.Filled.OpenInNew, "Open in Gallery", "openGallery") {
-                            val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, p.media.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            try { ctx.startActivity(i) } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(ctx, "No gallery app found", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        ToolRow(Icons.Filled.Share, "Share", "sharePhoto") {
-                            val i = Intent(Intent.ACTION_SEND).setType(p.media.mime).putExtra(Intent.EXTRA_STREAM, uri)
-                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            ctx.startActivity(Intent.createChooser(i, "Share"))
-                        }
-                        ToolRow(Icons.Filled.PhotoAlbum, "Add to album", "addToAlbum") { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }
-                        ToolRow(Icons.Outlined.Delete, "Delete", "deleteTool", danger = true) { vm.askDelete(listOf(p.media.uri)) }
-                    }
-                }
-            }
             // The text read from the photo: press and hold to select part of it, or copy it all.
             // ID & Personal Documents photos only open once unlocked (AppRoot); ID numbers found
             // elsewhere stay masked unless ID documents are unlocked.
@@ -283,7 +261,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
     }
 }
 
-/** A tappable section header (Details, Tools) with an arrow that turns when it opens. */
+/** A tappable section header (Details) with an arrow that turns when it opens. */
 @Composable
 private fun CollapsibleHeader(icon: ImageVector, title: String, tag: String, expanded: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (expanded) 180f else 0f, label = "${tag}Arrow")
@@ -304,17 +282,44 @@ private fun CollapsibleHeader(icon: ImageVector, title: String, tag: String, exp
     }
 }
 
-/** One action in the Tools group: plain icon and label; Delete in red. */
+/** The actions for the open photo or video, always in view: share, add to album, categories, read text, open with. */
 @Composable
-private fun ToolRow(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-    val colour = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 10.dp).testTag(tag),
+private fun PhotoActions(vm: AppViewModel, p: Photo) {
+    val ctx = LocalContext.current
+    val uri = Uri.parse(p.media.uri)
+    Surface(shadowElevation = 8.dp, color = if (LocalGlass.current) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp).testTag("photoActions")) {
+            PhotoAction(Icons.Filled.Share, "Share", "sharePhoto") {
+                val i = Intent(Intent.ACTION_SEND).setType(p.media.mime).putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                ctx.startActivity(Intent.createChooser(i, "Share"))
+            }
+            PhotoAction(Icons.Filled.PhotoAlbum, "Album", "addToAlbum") { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }
+            PhotoAction(Icons.Filled.Category, "Category", "photoCategories") { vm.push(Route.SmartCategoryAssign(setOf(p.media.uri))) }
+            // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
+            if (!p.media.isVideo) PhotoAction(Icons.Filled.TextFields, if (vm.readingText) "Reading…" else "Read text", "readText", enabled = !vm.readingText) {
+                vm.readText(listOf(p.media.uri))
+            }
+            PhotoAction(Icons.AutoMirrored.Filled.OpenInNew, "Open with", "openGallery") {
+                val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, p.media.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                try { ctx.startActivity(i) } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(ctx, "No gallery app found", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+}
+
+/** One action of the bar: a plain icon over a short label. */
+@Composable
+private fun RowScope.PhotoAction(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val colour = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.5f)
+    Column(
+        Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .heightIn(min = 52.dp).padding(vertical = 6.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Icon(icon, contentDescription = null, tint = if (danger) colour else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(label, color = if (enabled) colour else colour.copy(alpha = 0.5f), fontSize = 16.sp)
+        Icon(icon, contentDescription = null, tint = colour, modifier = Modifier.size(22.dp))
+        Text(label, color = colour, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
 }

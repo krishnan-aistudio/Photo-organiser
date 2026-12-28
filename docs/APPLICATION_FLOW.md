@@ -104,13 +104,18 @@ Navigation doesn't use a library. `AppViewModel.stack` is a list of `Route` obje
 - `vm.push(route)` opens a screen, `vm.pop()` goes back, `vm.replaceTop(route)` swaps the top screen.
 - `Route.Main` shows five tabs in a floating rounded bottom bar, in `Tabs.ORDER`: `Tabs.PHOTOS`,
   `Tabs.VIDEOS`, `Tabs.ALBUMS`, `Tabs.ORGANISE`, `Tabs.CLEANUP`. Each tab has a large title with
-  round buttons: Search (`Route.Search`) on Photos, the Video Review Centre on Videos, sort and
-  filter (`vm.filterSheet`) on Photos and Videos, and Settings (`Route.Settings`) on every tab.
-  Photos and Videos are grouped under day headers (Today, Yesterday, 12 Dec…). Albums links to the
-  Gallery. Organise holds the scan card, organisation progress, Smart Categories and Organise with
-  a prompt. The Clean up tab holds the storage overview (tap for storage insights),
-  duplicates, similar photos, large files, blurred photos, screenshots, video review and the
-  recycle bin. Smart organisation status is in Settings.
+  round buttons: Search (`Route.Search`; on Videos it filters the tab in place), the Video Review
+  Centre on Videos, sort and filter (`vm.filterSheet`) on Photos and Videos, and Settings
+  (`Route.Settings`) on every tab. Chips above the Photos and Videos grids filter in one tap
+  (Favourites, Large, each category); a locked category's chip opens its own page instead.
+  Photos and Videos are grouped under day headers (Today, Yesterday, 12 Dec…). Albums starts
+  with chips for all media (the Gallery), Favourites and Recently Added. Organise holds the scan
+  card, the prompt box, a tile for every category in use and organisation progress. The Clean up tab
+  holds the storage overview and a tile for each tool: duplicates, similar photos, large files,
+  blurred photos, screenshots, video review, recycle bin and storage insights. Smart organisation status is in Settings.
+- An open photo (`PhotoScreen`) has a bar that is always in view: share, album, category, read text, open with.
+- Press and hold the app icon for Search, Smart Categories, Duplicates and Clean up (`Shortcuts.kt`,
+  `vm.openShortcut`).
 - `MainApp` in `AppRoot.kt` maps each route to its composable (for example
   `Route.PhotoDetail(uri)` to `PhotoScreen`, or `Route.SmartCategoryDetail(key)` to `SmartCategoryDetailScreen`).
 - A photo opened full screen (`vm.viewing`, `FullscreenPhoto`) has a **Select text** button
@@ -226,7 +231,7 @@ at least one photo clearly shows, if Smart sorting and Settings → New categori
 [NEW_CATEGORIES.md](NEW_CATEGORIES.md)). After sorting it makes homes for the photos that fit no category
 (`domain/Homes.kt`), with or without Smart sorting.
 
-**Screens:** Organise tab → Smart Categories row → grid (`SmartCategoriesScreen`) → category
+**Screens:** Organise tab → category tile (or View all → `SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,
 add to album) → photo (`PhotoScreen` with `SmartCategorySection`). The Tune icon opens
 `SmartCategoryManageScreen`.

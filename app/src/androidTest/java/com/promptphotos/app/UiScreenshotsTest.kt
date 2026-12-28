@@ -6,6 +6,9 @@
 
 package com.promptphotos.app
 
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertIsDisplayed
+import android.content.Intent
 import android.Manifest
 import android.content.ClipboardManager
 import android.graphics.Bitmap
@@ -14,8 +17,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -34,7 +35,6 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
-import androidx.compose.ui.test.swipeUp
 import com.promptphotos.app.data.MediaRepo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -187,6 +187,9 @@ class UiScreenshotsTest {
         rule.onNodeWithTag("tab_$i").performClick()
     }
 
+    /** The "N photos · size" line under the Photos title. */
+    private fun photosCount() = rule.onNodeWithTag("photosCount").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
     /** Opens the Albums tab of the bottom bar. */
     private fun albums() = tab(Tabs.ALBUMS)
 
@@ -214,6 +217,16 @@ class UiScreenshotsTest {
             deviceShot("02b_filters")
             rule.onNodeWithTag("filterDone").performClick()
             rule.waitUntil(5_000) { rule.onAllNodesWithTag("filterDone").fetchSemanticsNodes().isEmpty() }
+            // One tap on a category chip filters the grid; a second tap shows everything again.
+            val all = photosCount()
+            rule.onNodeWithTag("photosChips").performScrollToNode(hasTestTag("chip_documents"))
+            rule.onNodeWithTag("chip_documents").performClick()
+            rule.waitForIdle()
+            assertNotEquals("the chip filters the grid", all, photosCount())
+            deviceShot("02d_category_chip")
+            rule.onNodeWithTag("chip_documents").performClick()
+            rule.waitForIdle()
+            assertEquals("a second tap clears it", all, photosCount())
             albums(); shot("02_albums")
             // The bottom bar has the five tabs in order; Docs stays hidden.
             listOf(Tabs.PHOTOS, Tabs.VIDEOS, Tabs.ALBUMS, Tabs.ORGANISE, Tabs.CLEANUP).forEach { rule.onNodeWithTag("tab_$it").assertExists() }
@@ -243,11 +256,10 @@ class UiScreenshotsTest {
 
             tab(Tabs.CLEANUP); deviceShot("06_clean")
             // Clean up lists: the eye button views a photo full screen without selecting it.
-            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasText("Screenshots") and hasClickAction())
-            // Scrolled just into view, the row can sit under the floating bar: scroll to the end so it clears the bar.
-            repeat(2) { rule.onAllNodes(hasScrollToNodeAction())[0].performTouchInput { swipeUp() } }
-            rule.waitForIdle()
-            rule.onAllNodes(hasText("Screenshots") and hasClickAction())[0].performClick()
+            // Every tool is in view without scrolling.
+            listOf("duplicates", "similar", "large", "blurred", "screenshots", "videos", "bin", "insights")
+                .filter { it != "bin" || Build.VERSION.SDK_INT >= 30 }.forEach { rule.onNodeWithTag("clean_$it").assertIsDisplayed() }
+            rule.onNodeWithTag("clean_screenshots").performClick()
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png").fetchSemanticsNodes().isNotEmpty() }
             shot("06b_clean_screenshots")
             rule.onAllNodesWithContentDescription("View Screenshot_20240305-101010.png")[0].performClick()
@@ -309,12 +321,8 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("photoText").performScrollTo()
             shot("09_photo_receipt_text")
             rule.onNodeWithTag("copyText").performClick()
-            // Text is read on request: the photo offers a "Read text" button.
-            rule.onNodeWithTag("readText").assertDoesNotExist()
-            rule.onNodeWithTag("toolsToggle").performScrollTo().performClick()
-            rule.onNodeWithTag("readText").assertExists()
-            rule.onNodeWithTag("openGallery").assertExists()
-            rule.onNodeWithTag("photoTools").performScrollTo()
+            // The actions stay in view wherever the page is scrolled.
+            listOf("sharePhoto", "addToAlbum", "photoCategories", "readText", "openGallery").forEach { rule.onNodeWithTag(it).assertIsDisplayed() }
             shot("09b_photo_tools")
             back()
             back()
@@ -345,6 +353,15 @@ class UiScreenshotsTest {
             rule.onNodeWithTag("organiseEntry").assertExists()
             deviceShot("10_organise")
 
+            // A category opens straight from the tab, and a ready-made prompt opens its result.
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("cat_documents"))
+            rule.onNodeWithTag("cat_documents").assertExists()
+            rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("organiseEntry"))
+            rule.onNodeWithText("Group by trip or event").performClick()
+            rule.waitUntil(15_000) { rule.onAllNodesWithText("Save view").fetchSemanticsNodes().isNotEmpty() }
+            shot("10b_prompt_result")
+            back()
+
             // Smart Categories (from Organise): grid, one category, the photo section and the management screen.
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
             rule.onNodeWithTag("smartCategoriesEntry").performClick()
@@ -368,6 +385,20 @@ class UiScreenshotsTest {
             back()
             rule.onNodeWithTag("manageCategories").performClick()
             shot("18_manage_categories")
+        }
+    }
+
+    // Test: Shortcuts on the app icon open their screens, in a new and in an already open app; Back returns to the tab.
+    @Test fun appIconShortcuts() {
+        fun intent(id: String) = Intent(ctx, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(Shortcuts.EXTRA, id)
+        ActivityScenario.launch<MainActivity>(intent(Shortcuts.DUPLICATES)).use { scenario = it
+            rule.waitUntil(15_000) { rule.onAllNodesWithText("Duplicate Photos").fetchSemanticsNodes().isNotEmpty() }
+            back()
+            rule.onNodeWithTag("clean_duplicates").assertIsDisplayed()
+            scenario.onActivity { a -> InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(a, intent(Shortcuts.SEARCH)) }
+            rule.waitUntil(5_000) { rule.onAllNodesWithTag("searchField").fetchSemanticsNodes().isNotEmpty() }
+            val ids = androidx.core.content.pm.ShortcutManagerCompat.getDynamicShortcuts(ctx).map { s -> s.id }
+            assertEquals(setOf(Shortcuts.SEARCH, Shortcuts.CATEGORIES, Shortcuts.DUPLICATES, Shortcuts.CLEANUP), ids.toSet())
         }
     }
 

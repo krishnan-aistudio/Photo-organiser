@@ -6,6 +6,10 @@
 
 package com.promptphotos.app
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.lifecycle.lifecycleScope
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +33,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         // Draw behind the status and navigation bars (modern Android look).
         enableEdgeToEdge()
+        // Shortcuts on the app icon; the one tapped opens its screen (not again after a rotation).
+        lifecycleScope.launch(Dispatchers.IO) { Shortcuts.publish(applicationContext) }
+        if (savedInstanceState == null) intent?.getStringExtra(Shortcuts.EXTRA)?.let(vm::openShortcut)
         // Compose content: the app theme wrapping the root composable, which decides which screen to show.
         setContent {
             AppTheme(vm.theme) { AppRoot(vm) }
@@ -41,5 +48,11 @@ class MainActivity : FragmentActivity() {
             // Leaving the app locks ID & Personal Documents again.
             override fun onStop(owner: LifecycleOwner) { vm.idUnlocked = false }
         })
+    }
+
+    /** A shortcut on the app icon was tapped while the app is already open. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.getStringExtra(Shortcuts.EXTRA)?.let(vm::openShortcut)
     }
 }
