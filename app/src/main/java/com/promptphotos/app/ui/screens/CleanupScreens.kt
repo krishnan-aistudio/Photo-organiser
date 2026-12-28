@@ -144,7 +144,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
                 }
             }
             // Clean-up suggestions with the space they can free (from the old Home screen).
-            item { RecommendationsCard(vm, vm.storage) }
+            item { RecommendationsCard(vm, vm.storage, Modifier.fillMaxWidth()) }
         }
     }
 }
@@ -167,7 +167,7 @@ private fun cleanupTools(vm: AppViewModel): List<CleanupTool> {
         if (Build.VERSION.SDK_INT >= 30) add(
             CleanupTool(Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin", if (vm.trashed.isEmpty()) "Restore" else "Restore ${"%,d".format(vm.trashed.size)}", "clean_bin") { vm.loadTrash(); vm.push(Route.RecycleBin) },
         )
-        add(CleanupTool(Icons.Filled.PieChart, Brand.Green, "Storage insights", "What uses space", "clean_insights") { vm.push(Route.Insights) })
+        add(CleanupTool(Icons.Filled.PieChart, Brand.Green, "Storage", "What uses space", "clean_insights") { vm.push(Route.Insights) })
     }
 }
 

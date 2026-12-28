@@ -103,6 +103,10 @@ fun VideosTab(vm: AppViewModel) = LibraryGrid(vm, video = true)
 /** Album filter key for one of your albums. */
 private fun userAlbumKey(id: Long) = "user:$id"
 
+/** The tick on a filter chip that is on (its tint alone is faint on glass). */
+private fun chipTick(on: Boolean): (@Composable () -> Unit)? =
+    if (on) ({ Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(16.dp)) }) else null
+
 /** Shared Photos / Videos grid. */
 @Composable
 private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
@@ -208,16 +212,16 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                             if (anyFavourite || favouritesOnly) item(key = "favourites") {
                                 FilterChip(
                                     favouritesOnly, { favouritesOnly = !favouritesOnly }, { Text("Favourites") },
-                                    leadingIcon = { Icon(Icons.Filled.Favorite, null, Modifier.size(16.dp)) }, modifier = Modifier.testTag("chip_favourites"),
+                                    leadingIcon = { Icon(if (favouritesOnly) Icons.Filled.Check else Icons.Filled.Favorite, null, Modifier.size(16.dp)) }, modifier = Modifier.testTag("chip_favourites"),
                                 )
                             }
                             if (video) item(key = "large") {
-                                FilterChip(largeOnly, { largeOnly = !largeOnly }, { Text("Large (${vm.largeThresholdMb} MB+)") }, modifier = Modifier.testTag("chip_large"))
+                                FilterChip(largeOnly, { largeOnly = !largeOnly }, { Text("Large (${vm.largeThresholdMb} MB+)") }, leadingIcon = chipTick(largeOnly), modifier = Modifier.testTag("chip_large"))
                             }
                             items(cats.sortedByDescending { it.key == category }, key = { it.key }) { c ->
                                 FilterChip(
                                     category == c.key, { pickCategory(c.key) }, { Text(c.name) },
-                                    leadingIcon = if (locked(c.key)) ({ Icon(Icons.Filled.Lock, "Locked", Modifier.size(16.dp)) }) else null,
+                                    leadingIcon = if (locked(c.key)) ({ Icon(Icons.Filled.Lock, "Locked", Modifier.size(16.dp)) }) else chipTick(category == c.key),
                                     modifier = Modifier.testTag("chip_${c.key}"),
                                 )
                             }
