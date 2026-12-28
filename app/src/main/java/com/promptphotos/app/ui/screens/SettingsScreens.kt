@@ -214,7 +214,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     ProState.PAID -> "On"
                     ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
                     ProState.EXPIRED -> "Trial ended"
-                }, pro = true) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
+                }) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
             if (BuildConfig.PRO_TEST_MENU) add(
                 SettingRow(Icons.Outlined.Science, "Pro test switches", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
             )

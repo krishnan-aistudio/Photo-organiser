@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -29,7 +30,9 @@ import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.pro.PlayBilling
 import com.promptphotos.app.pro.ProAccess
 import com.promptphotos.app.pro.ProOffer
+import com.promptphotos.app.pro.ShopState
 import com.promptphotos.app.smartcat.SmartCategoryWorker
+import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -67,6 +70,8 @@ class ProE2ETest {
 
     /** Back to a fresh trial, so the other tests see every feature. */
     @After fun tearDown() {
+        // A scan started by the app must not run on into the next test.
+        ScanScheduler.stop(ctx)
         ProAccess.startTrialNow(ctx)
         PlayBilling.plans = emptyList()
         val uris = media.uris.map { it.toString() }
@@ -112,6 +117,7 @@ class ProE2ETest {
             rule.onNodeWithTag("plan_monthly").performClick()
             rule.onNodeWithTag("plan_monthly").assertIsSelected()
             rule.onNodeWithTag("plan_yearly").performClick()
+            plansAnswered()
             shot("42_pro_plans_trial")
         }
     }
@@ -130,15 +136,17 @@ class ProE2ETest {
             shot("43_pro_locked_screen")
             rule.onNodeWithTag("proUpgrade").performClick()
             rule.onNodeWithTag("upgradeDialog").assertIsDisplayed()
+            plansAnswered()
             shot("44_pro_plans_trial_ended")
-            rule.activityBack()
+            notNow()
             rule.onNodeWithTag("proBack").performClick()
             // The prompt box doesn't run; it opens the plans.
             tab(Tabs.ORGANISE)
             rule.onNodeWithTag("promptField").performTextInput("receipts")
             rule.onNodeWithTag("promptGo").performClick()
             rule.onNodeWithTag("upgradeDialog").assertIsDisplayed()
-            rule.activityBack()
+            // Not Back: that would only close the keyboard.
+            notNow()
             // On a photo: Read text and Category carry a lock, and Select text opens the plans.
             tab(Tabs.PHOTOS)
             rule.waitUntil(10_000) { rule.onAllNodesWithContentDescription("po_test_receipt.jpg").fetchSemanticsNodes().isNotEmpty() }
@@ -147,7 +155,7 @@ class ProE2ETest {
             shot("45_pro_photo_locked")
             rule.onNodeWithTag("readText").performClick()
             rule.onNodeWithTag("upgradeDialog").assertIsDisplayed()
-            rule.activityBack()
+            notNow()
             rule.onNodeWithTag("photoPreview").performClick()
             rule.waitUntil(10_000) { count("selectText") > 0 }
             rule.onNodeWithTag("selectText").performClick()
@@ -174,6 +182,15 @@ class ProE2ETest {
             shot("46_pro_paid")
         }
     }
+
+    /** Closes the Upgrade dialog. */
+    private fun notNow() {
+        rule.onNodeWithText("Not now").performClick()
+        rule.waitUntil(5_000) { count("upgradeDialog") == 0 }
+    }
+
+    /** The emulator's Play services have said whether plans can load, so the dialog is at rest. */
+    private fun plansAnswered() = rule.waitUntil(30_000) { PlayBilling.state != ShopState.LOADING }
 
     /** Android's Back. */
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.activityBack() {

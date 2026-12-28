@@ -66,6 +66,8 @@ class ScanSetupE2ETest {
     /** A phone that has never been scanned, with a few photos on it. */
     @Before fun setUp() {
         shell("settings put global hide_error_dialogs 1")
+        // A scan left over from another test would hide the card this one looks for.
+        ScanScheduler.stop(ctx)
         reset()
         prefs.onboarded = true
         media.createSet()
@@ -174,6 +176,8 @@ class ScanSetupE2ETest {
             assertFalse(prefs.visualSort)
             ActivityScenario.launch(MainActivity::class.java).use {
                 openOrganise()
+                // The app may scan by itself when it notices the new photos; the offer has no button until that ends.
+                rule.waitUntil(60_000) { rule.onAllNodes(hasText("Scan now")).fetchSemanticsNodes().isNotEmpty() }
                 rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("downloadsRetry")).fetchSemanticsNodes().isNotEmpty() }
                 rule.onNodeWithTag("downloadsMissing").assertTextEquals("Not downloaded: Smart sorting, Punjabi")
                 deviceShot("42_download_again")
