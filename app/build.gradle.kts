@@ -134,6 +134,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
     }
+    // The picture model stays uncompressed in the APK: the app maps it from there instead of copying it to storage.
+    androidResources {
+        noCompress += "tflite"
+    }
     // Duplicate licence files from libraries are dropped.
     packaging {
         resources.excludes += setOf("META-INF/LICENSE.md", "META-INF/LICENSE-notice.md")
@@ -178,7 +182,7 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Indian languages: Tesseract, with language packs downloaded only when turned on in Settings.
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
-    // "Smart sorting": runs the optional picture model (downloaded only when turned on in Settings).
+    // "Smart sorting": runs the picture model in assets/visual.
     implementation("com.google.ai.edge.litert:litert:2.3.0")
     // Camera / software / XMP tags for the Smart Categories provenance check
     implementation("androidx.exifinterface:exifinterface:1.3.7")

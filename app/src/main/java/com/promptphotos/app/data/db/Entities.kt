@@ -174,7 +174,7 @@ data class AlbumMediaEntity(
 @Entity(tableName = "scan_history", indices = [Index("startTime")])
 data class ScanHistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** "manual", "auto" or "new-media" */
+    /** "manual", "auto", "new-media" or "pro" (Pro was just turned on) */
     val scanType: String,
     /** Start time (ms). */
     val startTime: Long,

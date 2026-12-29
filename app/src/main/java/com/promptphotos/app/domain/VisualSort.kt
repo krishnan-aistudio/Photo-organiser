@@ -1,10 +1,10 @@
 /*
   FILE OVERVIEW
-  "Smart sorting": an optional on-device picture model (TinyCLIP ViT-40M/32, MIT licence)
+  "Smart sorting": an on-device picture model packed in the app (TinyCLIP ViT-40M/32, MIT licence)
   that matches each photo against short descriptions ("a photo of food", "a photo of a temple").
-  This file is the pure-Kotlin part: the pinned model download, the prompt table that ships in the
+  This file is the pure-Kotlin part: the names of the model and prompt table that ship in the
   app's assets, turning one picture's embedding into category scores, and how those scores are kept
-  next to the ML Kit labels in the database. The Android part (download, TFLite) is work/VisualSorter.kt.
+  next to the ML Kit labels in the database. The Android part (TFLite) is work/VisualSorter.kt.
 */
 
 package com.promptphotos.app.domain
@@ -13,9 +13,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.exp
 import kotlin.math.sqrt
-
-/** One downloadable model file, checked against its SHA-256 after download. */
-data class VisualModelFile(val url: String, val bytes: Long, val sha256: String)
 
 /**
  * The prompt table: every description's text embedding, which group it belongs to, and the
@@ -61,20 +58,16 @@ class PromptTable(
     }
 }
 
-/** Scores, storage and the model download of "Smart sorting". */
+/** Scores and their storage for "Smart sorting", and the files it needs. */
 object VisualSort {
     /** Bump when the model or prompts change: every photo then gets a new picture match. */
     const val VERSION = 4
 
-    /** Bump only when [MODEL] changes: the downloaded file is kept across prompt changes. */
-    const val MODEL_VERSION = 1
-
-    /** The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, on the app's public website, so this repository can be private. */
-    val MODEL = VisualModelFile(
-        url = "https://krishnan-aistudio.github.io/models/tinyclip_vit40m32_int8.tflite",
-        bytes = 41_014_464,
-        sha256 = "c85a8a1f40c9fba89a945f77342544f49433a053fb0474dd5bc59164494939bb",
-    )
+    /**
+     * The picture half of TinyCLIP ViT-40M/32 (LAION-400M), int8 weights, in the app's assets.
+     * Stored uncompressed (noCompress in app/build.gradle.kts), so it is read straight from the installed app.
+     */
+    const val MODEL_ASSET = "visual/tinyclip_vit40m32_int8.tflite"
 
     /** Prompt table in the app's assets, made from the same model. */
     const val PROMPTS_ASSET = "visual/prompts-v2.bin"

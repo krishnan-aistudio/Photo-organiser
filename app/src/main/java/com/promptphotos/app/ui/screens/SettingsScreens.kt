@@ -95,7 +95,6 @@ import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
-import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.pro.ProState
@@ -233,9 +232,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null,
                 pro = ProFeature.READ_TEXT.isPro, proLocked = locked(ProFeature.READ_TEXT),
                 onClick = proTap(ProFeature.READ_TEXT) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) }),
-            // Optional picture model (a download), so food, scenery, sports, places and events are found from the photo itself.
-            SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports download",
-                vm.visualProgress?.let { "${(it * 100).toInt()}%" } ?: if (vm.visualSort) null else IndicText.sizeLabel(VisualSort.MODEL.bytes),
+            // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself.
+            SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports",
                 checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro, proLocked = locked(ProFeature.VISUAL_SORT),
                 onClick = proTap(ProFeature.VISUAL_SORT) { vm.updateVisualSort(!vm.visualSort) }),
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
@@ -490,7 +488,7 @@ private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
  * add Drive backup or documents to both copies.
  */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "28 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "Last updated" to "29 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
     "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
         "Nothing is deleted without your confirmation in Android's own dialog. " +
         "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
@@ -521,7 +519,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "See policies.google.com/technologies/partner-sites",
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
-    "Optional downloads (GitHub)" to "Smart sorting and extra text languages each need a file. The app downloads the first from our website, krishnan-aistudio.github.io, which GitHub hosts, and the others from GitHub directly. You choose them in the setup shown before your first scan, where Smart sorting is already ticked and you can untick it or skip, or later in Settings. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart sorting needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
     "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
         "Google shows us order records, such as the order number, plan, price, country and date, so we can handle refunds and taxes. We never receive your card or bank details. " +
         "The phone keeps the day the free trial started and whether Pro is on. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",

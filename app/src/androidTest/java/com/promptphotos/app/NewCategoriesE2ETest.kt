@@ -31,13 +31,11 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
-import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.smartcat.SmartCategoryWorker
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
-import com.promptphotos.app.work.VisualSorter
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -92,8 +90,6 @@ class NewCategoriesE2ETest {
         prefs.deletedFound = emptySet()
         prefs.newCategories = true
         prefs.visualSort = false
-        prefs.pendingDownloads = emptySet()
-        VisualSorter.remove(ctx)
     }
 
     /** Nine crops of the cat photo, as nine photos. */
@@ -129,12 +125,11 @@ class NewCategoriesE2ETest {
     // Test: Nine cat photos make a "Cats" category; it shows on the screens; deleting it keeps the photos and is final.
     @Test fun scanMakesACategoryAndDeletingItIsFinal() {
         val cats = saveCats()
-        prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING)
+        prefs.visualSort = true
 
         // With the setting off, the photos are sorted but no category is made.
         prefs.newCategories = false
         scanAndSort()
-        assertTrue("model downloaded", VisualSorter.installed(ctx))
         val seen = cats.map { VisualSort.subject(Library.get(ctx)[it]?.visual.orEmpty()) }
         assertTrue("subjects $seen", seen.all { it?.first == "cats" })
         assertNull(store.category(key))
@@ -192,7 +187,7 @@ class NewCategoriesE2ETest {
     @Test fun onePhotoMakesACategory() {
         val cat = inst.context.assets.open("po_cat.jpg").use { BitmapFactory.decodeStream(it) }
         val uri = media.save("po_test_cat_one.jpg", "Pictures/PO-Test/", cat, png = false).toString()
-        prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING)
+        prefs.visualSort = true
         scanAndSort()
         assertTrue("$uri in ${store.effective(uri)}", key in store.effective(uri))
     }
@@ -204,7 +199,6 @@ class NewCategoriesE2ETest {
             media.save("po_test_plain_$i.jpg", "Pictures/PO-Test/", bmp, png = false).toString()
         }
         scanAndSort()
-        assertFalse(VisualSorter.installed(ctx))
         plain.forEach { if (store.effective(it).isEmpty()) assertEquals(setOf("found_from_folder_po-test"), homeOf(it)) }
         assertTrue("some photo needed a home", plain.any { store.effective(it).isEmpty() })
     }

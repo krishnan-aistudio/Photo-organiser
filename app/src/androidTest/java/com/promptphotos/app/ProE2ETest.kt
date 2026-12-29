@@ -26,6 +26,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
+import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.pro.PlayBilling
 import com.promptphotos.app.pro.ProAccess
@@ -37,6 +38,7 @@ import com.promptphotos.app.work.ScanWorker
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -161,6 +163,28 @@ class ProE2ETest {
             rule.onNodeWithTag("selectText").performClick()
             rule.onNodeWithTag("upgradeDialog").assertIsDisplayed()
             assertEquals(0, count("selectTextBar"))
+        }
+    }
+
+    /** Smart sorting, on by default, stops looking at new photos when the trial is over and catches up once paid. */
+    @Test fun smartSortingPausesAfterTheTrial() = runBlocking {
+        val prefs = Prefs(ctx)
+        val before = prefs.visualSort
+        try {
+            prefs.visualSort = true
+            ProAccess.expireTrial(ctx)
+            val lib = Library.get(ctx)
+            lib.clearScans()
+            val mine = media.uris.map { it.toString() }.toSet()
+            fun waiting() = MediaRepo.query(ctx, false).count { it.uri in mine && lib.needsVisual(it) }
+            TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+            assertTrue("the free scan still ran", lib.indexedCount > 0)
+            assertEquals("no photo was looked at", mine.size, waiting())
+            ProAccess.pretendPaid(ctx)
+            TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
+            assertEquals("all were looked at", 0, waiting())
+        } finally {
+            prefs.visualSort = before
         }
     }
 

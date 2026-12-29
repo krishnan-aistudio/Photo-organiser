@@ -78,7 +78,6 @@ import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.Analyzer
 import com.promptphotos.app.work.IndicOcr
-import com.promptphotos.app.work.VisualSorter
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import com.promptphotos.app.work.TextReadWorker
@@ -449,7 +448,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** Measures scan speed for [scanLeftMs]. */
     private val scanEta = ScanEta()
-    /** Progress of this stage in words: "120 of 900", or "12.3 of 41.0 MB" while downloading. */
+    /** Progress of this stage in words: "120 of 900", or "1.2 of 5.3 MB" while downloading. */
     val scanCount: String get() =
         if (scanStage == ScanWorker.STAGE_DOWNLOAD) ScanSetup.progressLabel(scanDone, scanTotal)
         else "%,d of %,d".format(scanDone, scanTotal)
@@ -933,7 +932,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun refreshDownloads() {
         pendingDownloads = prefs.pendingDownloads
         textLangs = IndicOcr.installed(getApplication())
-        visualSort = prefs.visualSort && VisualSorter.installed(getApplication())
     }
 
     /** Stops a running scan. */
@@ -1020,10 +1018,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---------- smart sorting (optional picture model) ----------
+    // ---------- smart sorting (picture model) ----------
 
-    /** "Smart sorting" is on and its model is on the phone. */
-    var visualSort by mutableStateOf(prefs.visualSort && VisualSorter.installed(app))
+    /** Settings → Smart sorting: the scan matches photos with the picture model packed in the app. */
+    var visualSort by mutableStateOf(prefs.visualSort)
         private set
     /** Settings → Basic sorting: ML Kit label rules in Smart Categories. */
     var labelSorting by mutableStateOf(prefs.labelSorting)
@@ -1045,45 +1043,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (on) { prefs.deletedFound = emptySet(); SmartCategoryScheduler.runSoon(getApplication()) }
     }
 
-    /** Model download progress from 0 to 1, or null when not downloading. */
-    var visualProgress by mutableStateOf<Float?>(null)
-        private set
-
-    /**
-     * Turns "Smart sorting" on (downloads the picture model, then the next scan, started here,
-     * looks at every photo once) or off (deletes the model; categories it found stay until the next re-sort).
-     */
+    /** Turning it on starts a scan that looks at every photo once; turning it off keeps the categories it found until the next re-sort. */
     fun updateVisualSort(on: Boolean) {
-        val app = getApplication<Application>()
-        if (!on) {
-            settleDownload(ScanSetup.SMART_SORTING)
-            prefs.visualSort = false
-            VisualSorter.remove(app)
-            visualSort = false
-            return
-        }
-        if (visualProgress != null) return
-        if (!proAllows(ProFeature.VISUAL_SORT)) return
-        if (VisualSorter.installed(app)) { prefs.visualSort = true; visualSort = true; ScanScheduler.runNow(app); return }
-        visualProgress = 0f
-        viewModelScope.launch {
-            /** Last whole percent shown, so the screen isn't redrawn for every block read. */
-            var shown = -1
-            val ok = withContext(Dispatchers.IO) {
-                VisualSorter.download(app) { f ->
-                    val pct = (f * 100).toInt()
-                    if (pct != shown) { shown = pct; viewModelScope.launch { if (visualProgress != null) visualProgress = f } }
-                }
-            }
-            visualProgress = null
-            prefs.visualSort = ok
-            visualSort = ok
-            if (ok) {
-                settleDownload(ScanSetup.SMART_SORTING)
-                ScanScheduler.runNow(app)
-                showFeedback("Smart sorting is on")
-            } else showFeedback("Couldn't download. Check your connection.")
-        }
+        if (on && !proAllows(ProFeature.VISUAL_SORT)) return
+        visualSort = on; prefs.visualSort = on
+        if (on) ScanScheduler.runNow(getApplication())
     }
 
     // ---------- organise with a prompt ----------
@@ -1294,7 +1258,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Google Play answered: update the Pro status and tell the user what they need to know. */
     private fun onShopEvent(e: ShopEvent) {
+        val wasLocked = !proUnlocked
         refreshPro()
+        // Smart sorting and text reading paused when the trial ended: catch up on the photos added since.
+        if (wasLocked && proUnlocked && access != Access.NONE && lib.indexedCount > 0) startScan("pro")
         when (e) {
             ShopEvent.CHECKED -> {}
             ShopEvent.BOUGHT, ShopEvent.RESTORED -> { upgradeFor = null; showFeedback("Pro is on") }

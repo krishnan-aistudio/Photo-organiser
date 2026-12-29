@@ -155,7 +155,7 @@ flowchart LR
 ## 5. The photo scan (ScanWorker)
 
 **First scan.** The first time the user taps Scan, `vm.startScan()` opens `ScanSetupDialog` instead:
-Smart sorting (ticked) and extra text languages (unticked), with sizes. The choices are saved in
+extra text languages (unticked), with sizes. Smart sorting is packed in the app and on by default, so it isn't asked. The choices are saved in
 `Prefs.pendingDownloads`, and `ScanWorker.downloadChosen()` downloads them before stage 1. Only scans the
 user starts do this. A failed download never stops the scan: it stays pending and the scan card offers it again.
 
