@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
-  On-device tests of the first-scan setup: the popup and its choices, a scan that downloads a language
-  pack first, and a scan that still finishes with no connection and offers the download again.
+  On-device tests of the first-scan setup: the popup and its choices, Smart sorting being on from the
+  start, a scan that downloads a language pack first, and a scan that still finishes with no connection and offers the download again.
 */
 
 package com.promptphotos.app
@@ -12,7 +12,6 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -31,7 +30,6 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.IndicText
-import com.promptphotos.app.domain.ScanSetup
 import com.promptphotos.app.work.IndicOcr
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
@@ -87,7 +85,6 @@ class ScanSetupE2ETest {
         prefs.pendingDownloads = emptySet()
         prefs.visualSort = false
         IndicOcr.remove(ctx, small)
-        VisualSorter.remove(ctx)
     }
 
     /** Runs a shell command and waits for it to end. */
@@ -111,19 +108,18 @@ class ScanSetupE2ETest {
         rule.onNodeWithTag("tab_${Tabs.ORGANISE}").performClick()
     }
 
-    // Test: The first Scan tap opens the popup; Smart sorting is ticked, languages aren't, and Skip scans without downloads.
+    // Test: The first Scan tap opens the popup; no language is ticked, and Skip scans without downloads.
     @Test fun popupOnFirstScanOnly() {
         ActivityScenario.launch(MainActivity::class.java).use {
             openOrganise()
             rule.onNodeWithText("Scan").performClick()
             rule.onNodeWithTag("scanSetup").assertExists()
             assertFalse("no answer yet", prefs.scanSetupDone)
-            rule.onNodeWithTag("setup_${ScanSetup.SMART_SORTING}").assertIsOn()
             IndicText.PACKS.forEach { rule.onNodeWithTag("setup_${it.code}").assertIsOff() }
-            rule.onNodeWithTag("setupTotal").assertTextEquals("Download: 41.0 MB")
+            rule.onNodeWithTag("setupTotal").assertTextEquals("Nothing to download")
             deviceShot("40_scan_setup")
             rule.onNodeWithTag("setup_mal").performScrollTo().performClick()
-            rule.onNodeWithTag("setupTotal").assertTextEquals("Download: 46.3 MB")
+            rule.onNodeWithTag("setupTotal").assertTextEquals("Download: ${IndicText.sizeLabel(IndicText.of("mal")!!.bytes)}")
             deviceShot("41_scan_setup_malayalam")
             rule.onNodeWithTag("setupSkip").performClick()
             rule.onNodeWithTag("scanSetup").assertDoesNotExist()
@@ -134,7 +130,6 @@ class ScanSetupE2ETest {
             rule.waitUntil(120_000) { rule.onAllNodes(hasText("Scan now")).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithText("Scan now").performClick()
             rule.onNodeWithTag("scanSetup").assertDoesNotExist()
-            assertFalse(VisualSorter.installed(ctx))
         }
     }
 
@@ -147,17 +142,31 @@ class ScanSetupE2ETest {
         assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
     }
 
-    // Test: Smart sorting's real 41 MB file comes from the public website, starts, and is turned on by the scan.
-    @Test fun scanDownloadsSmartSorting() = runBlocking {
-        prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING)
-        assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork())
-        assertTrue("model downloaded", VisualSorter.installed(ctx))
-        assertTrue("nothing left to download", prefs.pendingDownloads.isEmpty())
-        assertTrue("turned on", prefs.visualSort)
+    // Test: Smart sorting starts on for new users, keeps the choice of people who used the popup when it was a download, and starts from the app.
+    @Test fun smartSortingIsBuiltIn() {
+        val raw = ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+        /** Smart sorting after an app start with no choice stored. */
+        fun settled(done: Boolean, pending: Set<String>): Boolean {
+            raw.edit().remove("visualSort").commit()
+            prefs.scanSetupDone = done
+            prefs.pendingDownloads = pending
+            prefs.settleSmartSorting()
+            return prefs.visualSort
+        }
+        assertTrue("new user", settled(done = false, pending = emptySet()))
+        assertFalse("left it out in the popup", settled(done = true, pending = emptySet()))
+        assertTrue("its download never finished", settled(done = true, pending = setOf("smart_sorting", small)))
+        assertEquals("only the language is left to download", setOf(small), prefs.pendingDownloads)
+        prefs.visualSort = false
+        prefs.settleSmartSorting()
+        assertFalse("turned off in Settings", prefs.visualSort)
+
+        val old = File(ctx.filesDir, "visual/model-v1.tflite").apply { parentFile!!.mkdirs(); writeText("old") }
+        VisualSorter.removeDownloaded(ctx)
+        assertFalse("the old download is gone", old.exists())
         val matcher = VisualSorter.matcher(ctx)
         assertTrue("model starts", matcher != null)
         matcher!!.close()
-        assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
     }
 
     // Test: With no connection the scan still finishes, and the scan card offers the download again.
@@ -167,15 +176,17 @@ class ScanSetupE2ETest {
         try {
             rule.waitUntil(30_000) { net.activeNetwork == null }
             prefs.scanSetupDone = true
-            prefs.pendingDownloads = setOf(ScanSetup.SMART_SORTING, small)
+            prefs.pendingDownloads = setOf(small)
+            prefs.visualSort = true
             runBlocking { assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()) }
             assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
-            assertEquals(setOf(ScanSetup.SMART_SORTING, small), prefs.pendingDownloads)
-            assertFalse(prefs.visualSort)
+            assertEquals(setOf(small), prefs.pendingDownloads)
+            // Smart sorting is part of the app, so it works offline.
+            assertTrue("matched offline", media.uris.any { Library.get(ctx)[it.toString()]?.visual.orEmpty().isNotEmpty() })
             ActivityScenario.launch(MainActivity::class.java).use {
                 openOrganise()
                 rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("downloadsRetry")).fetchSemanticsNodes().isNotEmpty() }
-                rule.onNodeWithTag("downloadsMissing").assertTextEquals("Not downloaded: Smart sorting, Punjabi")
+                rule.onNodeWithTag("downloadsMissing").assertTextEquals("Not downloaded: Punjabi")
                 deviceShot("42_download_again")
             }
         } finally {

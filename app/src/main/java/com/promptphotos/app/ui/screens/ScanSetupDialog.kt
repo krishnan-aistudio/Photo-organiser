@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
-  The popup shown when the user taps Scan for the first time: Smart sorting (ticked) and extra text
-  languages (unticked), each with its download size. "Start scan" downloads the choices and then
+  The popup shown when the user taps Scan for the first time: extra text languages
+  (unticked), each with its download size. "Start scan" downloads the choices and then
   scans; "Skip" scans without downloads. Both choices can be changed later in Settings.
 */
 
@@ -45,9 +45,9 @@ import com.promptphotos.app.domain.SetupItem
 fun ScanSetupDialog(vm: AppViewModel) {
     if (!vm.scanSetup) return
     /** Already on this phone (turned on in Settings before the first scan): nothing to choose. */
-    val here = vm.textLangs.toSet() + if (vm.visualSort) setOf(ScanSetup.SMART_SORTING) else emptySet()
+    val here = vm.textLangs.toSet()
     /** Ticked ids; an ArrayList so it survives rotation. */
-    var ticked by rememberSaveable { mutableStateOf(arrayListOf(ScanSetup.SMART_SORTING)) }
+    var ticked by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     val chosen = ticked.toSet() - here
     /** One row of the popup. */
     @Composable
@@ -62,11 +62,9 @@ fun ScanSetupDialog(vm: AppViewModel) {
             Column {
                 // The choices scroll; the total below them stays in view.
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                    item(ScanSetup.ITEMS.first())
-                    Spacer(Modifier.height(12.dp))
                     Text("Read text in other languages", fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
                     Text("English is built in. More languages can make the scan much slower.", fontSize = 13.sp)
-                    ScanSetup.ITEMS.drop(1).forEach { item(it) }
+                    ScanSetup.ITEMS.forEach { item(it) }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(

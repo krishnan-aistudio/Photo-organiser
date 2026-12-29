@@ -150,7 +150,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
             /** "Smart sorting": the picture model looks at every photo once (new ones during their analysis). */
-            val visual = prefs.visualSort && VisualSorter.installed(ctx)
+            val visual = prefs.visualSort
             visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {
@@ -317,13 +317,11 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     if (isStopped) throw CancellationException()
                     done.set(ScanSetup.kb(before + (item.bytes * f).toLong()))
                 }
-                val ok = if (item.id == ScanSetup.SMART_SORTING) VisualSorter.download(applicationContext, progress)
-                    else IndicText.of(item.id)?.let { IndicOcr.download(applicationContext, it, progress) } ?: false
+                val ok = IndicText.of(item.id)?.let { IndicOcr.download(applicationContext, it, progress) } ?: false
                 if (isStopped) throw CancellationException()
                 if (ok) {
                     failures = 0
-                    if (item.id == ScanSetup.SMART_SORTING) prefs.visualSort = true
-                    else prefs.textLangsAddedAt = System.currentTimeMillis()
+                    prefs.textLangsAddedAt = System.currentTimeMillis()
                     prefs.pendingDownloads = prefs.pendingDownloads - item.id
                 } else failures++
                 before += item.bytes

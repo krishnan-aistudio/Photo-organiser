@@ -6,7 +6,7 @@
   and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
   turned on (IndicOcr). words() reads the same way but also says where each word is, for "Select text"
   in the full-screen viewer. With "Smart sorting" on, the same thumbnail also goes through the
-  optional picture model (VisualSorter). Also streaming SHA-256 for copy detection.
+  picture model (VisualSorter). Also streaming SHA-256 for copy detection.
 */
 
 package com.promptphotos.app.work
@@ -55,7 +55,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
-    /** The picture model, if "Smart sorting" is on and its model is on the phone. Opened on first use. */
+    /** The picture model, if "Smart sorting" is on. Opened on first use. */
     private val matcherLazy: Lazy<VisualSorter.Matcher?> = lazy { if (useVisual) VisualSorter.matcher(app) else null }
     private val matcher: VisualSorter.Matcher? by matcherLazy
 

@@ -80,10 +80,21 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("scanReadsText", true)
         set(v) = p.edit().putBoolean("scanReadsText", v).apply()
 
-    /** "Smart sorting" (the optional picture model) is on. The model file itself is in VisualSorter. */
+    /** "Smart sorting" (the picture model packed in the app) is on. [settleSmartSorting] sets it on the first start. */
     var visualSort: Boolean
-        get() = p.getBoolean("visualSort", false)
+        get() = p.getBoolean("visualSort", true)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
+
+    /**
+     * Decides [visualSort] once, when the app starts. On for new users. Versions that downloaded the model
+     * asked in the first-scan popup: someone who left it out there keeps it off, and someone whose
+     * download never finished gets it now, without a download.
+     */
+    fun settleSmartSorting() {
+        val waiting = OLD_SMART_SORTING_DOWNLOAD in pendingDownloads
+        if (waiting) { visualSort = true; pendingDownloads = pendingDownloads - OLD_SMART_SORTING_DOWNLOAD }
+        else if (!p.contains("visualSort")) visualSort = !scanSetupDone
+    }
 
     /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories, needs Smart sorting) and homes for photos that fit none (Homes). */
     var newCategories: Boolean
@@ -167,6 +178,8 @@ class Prefs(ctx: Context) {
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"
         const val MAX_RECENT_SEARCHES = 10
+        /** Id Smart sorting had among [pendingDownloads] while its model was a download. */
+        const val OLD_SMART_SORTING_DOWNLOAD = "smart_sorting"
         /** Categories locked until the user picks their own. */
         val DEFAULT_LOCKED = setOf(com.promptphotos.app.smartcat.SmartCatalog.PERSONAL, com.promptphotos.app.smartcat.SmartCatalog.MEDICAL)
     }

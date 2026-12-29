@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "Smart sorting" (the optional picture model): the prompt table in the assets, the scores,
+  "Smart sorting" (the picture model): the prompt table in the assets, the scores,
   how they are stored next to the ML Kit labels, how Smart Categories uses them, and the accuracy
   on 866 labelled pictures (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
 */
@@ -25,6 +25,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.security.MessageDigest
 import java.util.Base64
 
 /** Tests of the picture-model part of Smart Categories. */
@@ -51,6 +52,14 @@ class VisualSortTest {
         val p = Photo(m, IndexInfo(emptyList(), text, 1L, 0L, 500.0, visual = visual))
         return SmartMembership.effective(SmartClassifier.classify(p).hits.map { StoredHit(it.key, it.confidence, it.source) })
             .filterTo(HashSet()) { '.' !in it }
+    }
+
+    // Test: The model packed in the app is the exact file the prompt tables were made with, with its licence.
+    @Test fun modelIsPackedInTheApp() {
+        val model = File("src/main/assets/${VisualSort.MODEL_ASSET}").readBytes()
+        val sha = MessageDigest.getInstance("SHA-256").digest(model).joinToString("") { "%02x".format(it) }
+        assertEquals("c85a8a1f40c9fba89a945f77342544f49433a053fb0474dd5bc59164494939bb", sha)
+        assertTrue(File("src/main/assets/visual/tinyclip-LICENSE.txt").readText().contains("Copyright (c) Microsoft Corporation"))
     }
 
     // Test: The prompt table in the assets has every group the classifier uses, with unit-length vectors.

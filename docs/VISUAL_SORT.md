@@ -1,6 +1,6 @@
-# Smart sorting (optional picture model)
+# Smart sorting (picture model)
 
-The first-scan setup (ticked there) or Settings → **Smart sorting** downloads a small picture model (41 MB) and the scan then
+A small picture model (41 MB) is packed in the app. While Settings → **Smart sorting** is on (the default), the scan
 matches every photo against short descriptions ("a photo of food", "a photo of a temple"). The
 best match is one more piece of evidence for Smart Categories, next to ML Kit labels and the text
 read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no photo is sent anywhere.
@@ -12,9 +12,11 @@ The same look at each photo also finds subjects for new categories: see [NEW_CAT
 - **TinyCLIP ViT-40M/32, Text-19M, LAION-400M** (Microsoft, MIT licence):
   https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M
 - Only the picture half runs on the phone. It was converted to TFLite with int8 weights
-  (`tools/visual/make_model.py`) and is served from the public website repository, `krishnan-aistudio.github.io`, in `models/`.
-  App versions before 26 December 2026 download it from this repository's release `model-tinyclip-v1`.
-  The app checks its size and SHA-256 (`domain/VisualSort.kt`) before using it.
+  (`tools/visual/make_model.py`) and is in `app/src/main/assets/visual/`, stored uncompressed in the APK so the app reads it in place.
+  `VisualSortTest` checks its SHA-256. A new model file also needs new prompt tables.
+  Older app versions download it: from the website repository's `models/`, or before 26 December 2026 from this repository's
+  release `model-tinyclip-v1`. Keep both files while those versions are in use.
+- **Updating from a version that downloaded it:** the downloaded copy is deleted, and Smart sorting stays on or off as it was.
 - The text half ran once on a computer: the prompt embeddings are in
   `app/src/main/assets/visual/prompts-v2.bin` (243 KB). The prompts are in `tools/visual/prompts.py`.
 - **Why not MobileCLIP:** Apple's MobileCLIP weights are under the Apple ML Research licence, which
@@ -124,12 +126,11 @@ Locked categories are included as well (user rule 2026-12-19: the model runs on 
 - **What is in the test set:** `visual-eval.tsv` has 866 pictures, adding the Caltech-101 (CC BY 4.0), greeting
   card (Apache 2.0) and chest x-ray (CC BY 4.0) embeddings. The other sets don't allow sharing derived files, so
   their numbers come from a one-off run.
-- **Updating:** photos are matched again once after the update. The model file is not downloaded again.
+- **Updating:** photos are matched again once after the update.
 
 ## Size and speed
 
-- Download: 41 MB once, only when turned on. APK: the TFLite runtime (`com.google.ai.edge.litert`)
-  adds a few MB; the model is not in the APK.
+- APK: the model adds 41 MB and the TFLite runtime (`com.google.ai.edge.litert`) a few MB. Nothing is downloaded.
 - Speed: 9 ms per photo (LiteRT 2.4) and 27 ms (TFLite 2.17) on one desktop CPU core; the app uses LiteRT 2.x for this reason. Phones are
   slower; expect roughly 50 to 150 ms per photo on one core, against about 360 ms per photo for the
   whole scan today. Each scan worker uses one thread, so 2 to 4 photos are matched side by side.
