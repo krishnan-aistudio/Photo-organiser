@@ -12,6 +12,7 @@ CONTENTS
 - Migrations: 1->2 adds columns and tables for smart organisation; 2->3 adds the five Smart
   Categories tables. No destructive fallback, so data is never wiped on upgrade.
 The generated schemas are committed under app/schemas/ and checked by MigrationTest.
+- PhotoVectorDao and MIGRATION_4_5: the picture summary saved for each photo (database version 5).
 
 USED BY
 Library, AppViewModel, ScanWorker, SmartCategoryStore, instrumented tests.

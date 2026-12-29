@@ -1,0 +1,15 @@
+FILE: app/src/main/java/com/promptphotos/app/domain/PhotoSearch.kt
+==================================================================
+
+PURPOSE
+Finds photos by what they show, from the picture summaries Smart sorting saves. Pure Kotlin, no Android.
+
+KEY ITEMS
+- PictureVector: packs a photo's summary into 512 bytes and back.
+- SearchWords: reads assets/visual/search-v1.bin, the words that search knows.
+- PictureFinder: describes a typed search, finds matching photos, and finds photos that look alike.
+- PictureSearcher: puts picture matches in front of the keyword matches.
+
+USED BY
+VisualSorter (loads it), AppViewModel (search, More like this), Insights and Detection (same scene), PhotoSearchTest.
+Measurements and limits: docs/PHOTO_SEARCH.md.

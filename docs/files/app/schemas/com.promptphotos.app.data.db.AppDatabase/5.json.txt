@@ -1,0 +1,5 @@
+FILE: app/schemas/com.promptphotos.app.data.db.AppDatabase/5.json
+=================================================================
+
+PURPOSE
+Room's record of database version 5, which adds the photo_vector table. Written by the build; used by MigrationTest.

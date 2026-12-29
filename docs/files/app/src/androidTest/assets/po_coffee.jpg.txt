@@ -1,0 +1,5 @@
+FILE: app/src/androidTest/assets/po_coffee.jpg
+==============================================
+
+PURPOSE
+Test picture of a coffee cup (CC0, from scikit-image). Used by PictureSearchE2ETest.

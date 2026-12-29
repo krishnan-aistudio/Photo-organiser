@@ -1,0 +1,5 @@
+FILE: tools/visual/mean_picture.txt
+===================================
+
+PURPOSE
+The average picture vector, subtracted before two photos are compared. Used by make_search.py.

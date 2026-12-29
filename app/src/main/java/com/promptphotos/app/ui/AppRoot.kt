@@ -82,6 +82,7 @@ import com.promptphotos.app.permissions.MediaAccess
 import com.promptphotos.app.ui.screens.AddToAlbumScreen
 import com.promptphotos.app.ui.screens.AlbumDetailScreen
 import com.promptphotos.app.ui.screens.AlbumsTab
+import com.promptphotos.app.ui.screens.MoreLikeThisScreen
 import com.promptphotos.app.ui.screens.OrganiseTab
 import com.promptphotos.app.ui.components.NavIcons
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -275,6 +276,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         Route.RecycleBin -> RecycleBinScreen(vm)
         is Route.AlbumDetail -> AlbumDetailScreen(vm, r.ref)
         is Route.PhotoDetail -> PhotoScreen(vm, r.uri, r.list)
+        is Route.MoreLikeThis -> MoreLikeThisScreen(vm, r.uri)
         Route.Organise -> OrganiseScreen(vm)
         is Route.OrganiseAlbum -> OrganiseAlbumScreen(vm, r.album)
         is Route.PickPhotos -> PickPhotosScreen(vm, r.albumId)

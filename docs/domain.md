@@ -71,7 +71,7 @@ free space safely.
 | Favourite | A photo marked as a favourite in this app, shown together with Android's own gallery favourites. | Confirmed |
 | View history | Photos opened in this app, used for "Recently viewed". The owner can clear it. | Confirmed |
 | Copy group | Two or more files with exactly the same content, with one suggested to keep. | Confirmed |
-| Similar group | Photos that look almost the same and were taken within about half an hour of each other, labelled "Very similar" or "Possibly similar", with one recommended to keep and a reason. | Confirmed |
+| Similar group | Photos that look almost the same and were taken within about half an hour of each other, labelled "Very similar" or "Possibly similar", or shots of the same scene within five minutes ("Same scene"), with one recommended to keep and a reason. | Confirmed |
 | Video review group | Videos that are exact copies, possible duplicates or similar, with a suggested keeper. | Confirmed |
 | Scan | One run of the background job that checks for copies, analyses photos and sorts them. Each run is recorded with counts and an outcome. | Confirmed |
 | Clean-up record | A record of each delete: how many were asked for, deleted and failed, space freed, and whether they went to the recycle bin. | Confirmed |
@@ -212,7 +212,7 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
 | 7.3 | **In-app update prompt.** Not in the current build. | Confirmed |
 | 7.4 | **Face recognition or grouping by person.** Not present; "People & family" comes from general labels like selfie or smile only. | Confirmed |
 | 7.5 | **Reading QR codes and barcodes.** The QR category is found from surrounding text only; codes are not decoded. | Confirmed |
-| 7.6 | **Search by meaning.** Search is keyword matching over categories, labels, text, dates and names. | Confirmed |
+| 7.6 | **Search by meaning.** Search matches categories, labels, text, dates and names, and with Smart sorting also what photos show, from a fixed list of about 3,000 words. | Confirmed |
 | 7.7 | **"Organise with a prompt"** turns a typed request into albums using simple keyword rules on the phone, not an AI model. | Confirmed |
 | 7.8 | **Restoring single items from the recycle bin.** Only "restore all" and "empty bin" exist. | Confirmed |
 | 7.9 | **Automatic deletion.** None; every delete is chosen and confirmed by the owner. | Confirmed |

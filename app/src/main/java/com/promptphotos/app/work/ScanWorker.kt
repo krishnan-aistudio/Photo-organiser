@@ -208,7 +208,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                         if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
                                     }
                                     // Photos analysed before the picture model was on: only the model, on a thumbnail decoded at its size.
-                                    if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it); if (!counted) analysedCount.incrementAndGet() }
+                                    if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it.scores, it.picture); if (!counted) analysedCount.incrementAndGet() }
                                     if (readText && lib.needsScanText(m, readAgainBefore)) {
                                         /** Text from the quick check, if this picture is only here for its folder. */
                                         val quick = if (!lib.quickCheckFirst(m)) null
@@ -261,7 +261,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             lib.save()
 
             val photos = scoped.map { lib.photo(it) }
-            val a = Analysis.compute(photos, lib::shaFor, prefs.largeThresholdMb * MB)
+            val a = Analysis.compute(photos, lib::shaFor, prefs.largeThresholdMb * MB, VisualSorter.finder(ctx))
             groups = a.exact.size + a.similar.size
             bytes = a.exactBytes + a.similarBytes
         } catch (_: CancellationException) {

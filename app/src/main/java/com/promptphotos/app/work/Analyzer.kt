@@ -77,7 +77,8 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                 } catch (_: Exception) { emptyList() }
             }
             /** Picture-model scores ("Smart sorting"), before any text is read. */
-            val visual = if (item.isVideo) emptyList() else timer.timed(ScanStep.MODEL) { matcher?.match(bmp).orEmpty() }
+            val seen = if (item.isVideo) null else timer.timed(ScanStep.MODEL) { matcher?.match(bmp) }
+            val visual = seen?.scores.orEmpty()
             /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
             val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first }, visual)
             val text = if (item.isVideo || !wantText) "" else timer.timed(ScanStep.QUICK_TEXT) {
@@ -93,7 +94,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                     labels, text, System.currentTimeMillis(),
                     dhash = dHash(bmp),
                     sharpness = ImageQuality.laplacianVariance(grey.first, grey.second, grey.third),
-                    brightness = bright, clipped = clipped, visual = visual,
+                    brightness = bright, clipped = clipped, visual = visual, picture = seen?.picture,
                 )
             }
         } finally {
@@ -102,10 +103,10 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     }
 
     /**
-     * Only the picture model, for photos analysed before "Smart sorting" was turned on.
+     * Only the picture model, for photos analysed before "Smart sorting" was turned on or before its vector was kept.
      * Null if the file can't be read or the model isn't available.
      */
-    fun visualOnly(item: MediaItem): List<Pair<String, Float>>? {
+    fun visualOnly(item: MediaItem): VisualSorter.Seen? {
         if (item.isVideo) return null
         val m = matcher ?: return null
         // Decoded straight to the model's size: a much smaller picture to decode and scale.

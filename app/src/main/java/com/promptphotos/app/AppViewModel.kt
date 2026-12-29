@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import com.promptphotos.app.domain.DocInfo
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.KeywordSearcher
 import com.promptphotos.app.domain.PhotoSearcher
+import com.promptphotos.app.domain.PictureSearcher
 import com.promptphotos.app.domain.QueryParser
 import com.promptphotos.app.domain.SearchFilters
 import com.promptphotos.app.domain.StorageInsights
@@ -81,6 +83,7 @@ import com.promptphotos.app.work.IndicOcr
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import com.promptphotos.app.work.TextReadWorker
+import com.promptphotos.app.work.VisualSorter
 import com.promptphotos.app.work.TextReader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -117,6 +120,8 @@ sealed interface Route {
     data class AlbumDetail(val ref: AlbumRef) : Route
     /** Full preview of one photo; swipe left/right moves through [list] (the photos it was opened from). */
     data class PhotoDetail(val uri: String, val list: List<String> = emptyList()) : Route
+    /** Photos that look like [uri]. */
+    data class MoreLikeThis(val uri: String) : Route
     /** "Organise with a prompt". */
     data object Organise : Route
     /** One album from a prompt result. */
@@ -428,10 +433,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Last searches. */
     var recentSearches by mutableStateOf(prefs.recentSearches)
         private set
-    /** Keyword search today; an on-device embedding searcher can be swapped in here later. */
-    private val searcher: PhotoSearcher = KeywordSearcher
-    /** False today (keyword search); true only for a future image-understanding searcher. */
-    val searchUnderstandsImages: Boolean get() = searcher.understandsImages
+    /** Keywords plus what the photos show. First used on a background thread, because it reads the word list. */
+    private val searcher: PhotoSearcher by lazy { VisualSorter.finder(getApplication())?.let { PictureSearcher(it) } ?: KeywordSearcher }
     /** Bumped to (re)run the search. */
     private val searchTrigger = MutableStateFlow(0)
 
@@ -684,7 +687,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             /** Heavy work off the main thread. */
             val r = withContext(Dispatchers.Default) {
                 val ps = Scope.filter(m, all, folders, videos).map { lib.photo(it) }
-                val a = Analysis.compute(ps, lib::shaFor, threshold)
+                val a = Analysis.compute(ps, lib::shaFor, threshold, VisualSorter.finder(getApplication()))
                 Computed(
                     ps, a,
                     SmartAlbums.buildAll(ps, AlbumContext(a, seen, favs)),
@@ -698,6 +701,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             storage = r.storage
             orgStats = r.stats
             searchTrigger.value = searchTrigger.value + 1
+        }
+    }
+
+    /** True while more than a tenth of the analysed photos wait for the picture model's look (a few can't be read). */
+    val picturesMissing: Boolean by derivedStateOf {
+        var all = 0; var missing = 0
+        for (p in photos) if (!p.media.isVideo && p.info != null) { all++; if (p.info.picture == null) missing++ }
+        missing * 10 > all
+    }
+
+    /** Photos that look like [uri], the most alike first; private ones only while unlocked. */
+    suspend fun alike(uri: String): List<Photo> {
+        val hidden = if (idUnlocked) emptySet() else privateUris
+        val all = photos
+        return withContext(Dispatchers.Default) {
+            val p = photoByUri(uri) ?: return@withContext emptyList()
+            VisualSorter.finder(getApplication())?.alike(p, all.filter { it.media.uri !in hidden }).orEmpty()
         }
     }
 
@@ -868,14 +888,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun searchLoop() {
         searchTrigger.debounce(200).collectLatest {
             val text = searchText; val f = searchFilters
-            // While locked, the text and document details of ID photos aren't searched.
+            // While locked, the text, document details and look of private photos aren't searched.
             val hidden = if (idUnlocked) emptySet() else privateUris
             val ps = if (hidden.isEmpty()) photos
-            else photos.map { if (it.media.uri in hidden) it.copy(info = it.info?.copy(text = ""), doc = null) else it }
+            else photos.map { if (it.media.uri in hidden) it.copy(info = it.info?.copy(text = "", picture = null), doc = null) else it }
             val threshold = largeThresholdMb * ScanWorker.MB
             searching = true
             val (q, res) = withContext(Dispatchers.Default) {
-                val q = QueryParser.parse(text)
+                val q = QueryParser.parse(text).let { it.copy(pictured = ps.any { p -> p.info?.picture != null } && searcher.looksFor(it)) }
                 q to if (q.isEmpty && f == SearchFilters()) emptyList() else searcher.search(q, ps, f, threshold)
             }
             searchQuery = q

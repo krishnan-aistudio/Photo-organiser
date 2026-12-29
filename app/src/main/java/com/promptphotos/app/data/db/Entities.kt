@@ -123,6 +123,15 @@ data class DocInfoEntity(
     val updatedAt: Long,
 )
 
+/** What Smart sorting's picture model saw in one photo (PictureVector); kept apart so media_item rows stay small. */
+@Entity(tableName = "photo_vector")
+data class PhotoVectorEntity(
+    /** Content URI of the photo. */
+    @PrimaryKey val mediaUri: String,
+    /** 512 signed bytes. */
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val vector: ByteArray,
+)
+
 /** Photos opened in this app, for "Recently viewed". Views in other apps can't be seen. */
 @Entity(tableName = "view_history", indices = [Index("viewedAt")])
 data class ViewEntity(

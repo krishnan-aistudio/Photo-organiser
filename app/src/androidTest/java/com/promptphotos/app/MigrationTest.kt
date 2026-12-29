@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.MediaCategoryEntity
 import com.promptphotos.app.data.db.Migrations
+import com.promptphotos.app.data.db.PhotoVectorEntity
 import com.promptphotos.app.smartcat.data.ImageCategoryEntity
 import com.promptphotos.app.smartcat.data.ImageClassificationEntity
 import com.promptphotos.app.smartcat.data.ImageOriginAnalysisEntity
@@ -173,6 +174,27 @@ class MigrationTest {
             v.deleteInfos(listOf(vid)); v.deletePlaybacks(listOf(vid))
             assertEquals(0, v.infos().size)
             assertNull(v.playback(vid))
+        } finally {
+            db.close()
+        }
+    }
+
+    /** Upgrading to version 5 keeps earlier rows and adds the picture vectors' table, which works. */
+    @Test fun upgradeToVersion5KeepsDataAndAddsPictureVectors() = runBlocking {
+        createVersion1()
+        SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            (Migrations.STATEMENTS_1_2 + Migrations.STATEMENTS_2_3 + Migrations.STATEMENTS_3_4).forEach { raw.execSQL(it) }
+            raw.version = 4
+        }
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, name).addMigrations(*Migrations.ALL).build()
+        try {
+            val uri = "content://media/external/images/media/1"
+            assertEquals("IMG_1.jpg", db.media().all().single().displayName)
+            assertEquals(listOf(uri), db.albums().mediaOf(7))
+            db.vectors().upsert(listOf(PhotoVectorEntity(uri, byteArrayOf(1, -2, 127))))
+            assertEquals(listOf<Byte>(1, -2, 127), db.vectors().all().single().vector.toList())
+            db.vectors().deleteFor(listOf(uri))
+            assertEquals(0, db.vectors().all().size)
         } finally {
             db.close()
         }

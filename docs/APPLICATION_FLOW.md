@@ -337,8 +337,8 @@ only changes the album or category, never the file.
 "large", months, years and relative dates. The remaining words become terms.
 `KeywordSearcher.search()` then matches the terms against labels, OCR text, file and folder
 names and merchants, applies the filter chips, and sorts newest first. The screen shows what was
-understood (`SearchQuery.explain()`) and says honestly that this is keyword search. The
-`PhotoSearcher` interface allows an on-device AI search to be added later.
+understood (`SearchQuery.explain()`). If every word describes something the picture model knows, `PictureSearcher`
+puts the photos that show it first, best match first, before the keyword results (`docs/PHOTO_SEARCH.md`).
 
 ---
 

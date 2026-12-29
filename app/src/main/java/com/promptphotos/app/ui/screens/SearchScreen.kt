@@ -152,7 +152,7 @@ fun SearchTab(vm: AppViewModel) {
                     value = vm.searchText,
                     onValueChange = { vm.setSearch(it.take(120)) },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("searchField"),
-                    placeholder = { Text("Search photos, text, dates", maxLines = 1) },
+                    placeholder = { Text("Red car, kids on a beach, dates…", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
                         if (vm.searchText.isNotEmpty()) IconButton(onClick = { vm.setSearch("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear search") }
@@ -177,6 +177,7 @@ fun SearchTab(vm: AppViewModel) {
             }
 
             if (!active) {
+                item(span = { GridItemSpan(maxLineSpan) }) { PictureSearchNote(vm) }
                 if (vm.recentSearches.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         SectionTitle("Recent", Modifier.padding(top = 12.dp)) { TextButton(onClick = { vm.clearRecentSearches() }) { Text("Clear") } }
@@ -241,7 +242,7 @@ fun SearchTab(vm: AppViewModel) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
                         Icons.Filled.SearchOff, "Nothing found",
-                        "Try fewer words, a category such as \"food\", or a word that appears in the picture.",
+                        "Try fewer or simpler words for what the photo shows, or a word that appears in it.",
                     )
                 }
             }
