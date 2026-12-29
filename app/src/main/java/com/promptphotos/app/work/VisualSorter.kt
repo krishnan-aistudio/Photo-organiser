@@ -1,8 +1,7 @@
 /*
   FILE OVERVIEW
-  "Smart sorting" on the phone: downloads the optional picture model (only when the user turns
-  it on, in the first-scan setup or in Settings; checked against a pinned SHA-256, kept in the app's private files), and runs it
-  with TensorFlow Lite on the scan's 720 px thumbnail. Only the model is downloaded; no photo leaves the phone.
+  "Smart sorting" on the phone: opens the picture model packed in the app and runs it with TensorFlow Lite
+  on the scan's 720 px thumbnail. Nothing is downloaded and no photo leaves the phone.
 */
 
 package com.promptphotos.app.work
@@ -13,72 +12,21 @@ import com.promptphotos.app.domain.PromptTable
 import com.promptphotos.app.domain.VisualSort
 import org.tensorflow.lite.Interpreter
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
+import java.nio.channels.FileChannel
 
-/** The picture model on this phone, and matching pictures with it. */
+/** Matching pictures with the picture model. */
 object VisualSorter {
-    /** Where the model is kept. */
-    private fun file(ctx: Context) = File(File(ctx.applicationContext.filesDir, "visual"), "model-v${VisualSort.MODEL_VERSION}.tflite")
-
-    /** True if the model is on this phone. */
-    fun installed(ctx: Context): Boolean = file(ctx).isFile
-
-    /**
-     * Downloads the model, reporting progress from 0 to 1. Written to a temporary file and moved
-     * into place only if its SHA-256 matches. Returns false on any failure (no network, wrong file).
-     * One download at a time (Settings and the scan can both ask); true at once if it is already here.
-     */
-    fun download(ctx: Context, progress: (Float) -> Unit): Boolean =
-        synchronized(this) { installed(ctx) || fetch(ctx, progress) }
-
-    /** The download itself; see [download]. */
-    private fun fetch(ctx: Context, progress: (Float) -> Unit): Boolean {
-        val spec = VisualSort.MODEL
-        val target = file(ctx)
-        val dir = target.parentFile!!.apply { mkdirs() }
-        // Older model versions are removed so only one copy takes space.
-        dir.listFiles()?.filter { it.name != target.name }?.forEach { it.delete() }
-        val tmp = File(dir, "download.part")
-        return try {
-            val c = URL(spec.url).openConnection() as HttpURLConnection
-            c.connectTimeout = 20_000
-            c.readTimeout = 30_000
-            c.instanceFollowRedirects = true
-            try {
-                if (c.responseCode != 200) return false
-                val md = MessageDigest.getInstance("SHA-256")
-                var got = 0L
-                c.inputStream.use { input ->
-                    tmp.outputStream().use { out ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            md.update(buf, 0, n)
-                            got += n
-                            progress((got.toFloat() / spec.bytes).coerceAtMost(1f))
-                        }
-                    }
-                }
-                val hex = md.digest().joinToString("") { "%02x".format(it) }
-                hex == spec.sha256 && tmp.renameTo(target)
-            } finally {
-                c.disconnect()
-            }
-        } catch (_: Exception) {
-            false
-        } finally {
-            tmp.delete()
+    /** The model, mapped from the installed app: nothing is copied to storage, and the scan's workers share the same memory. */
+    private fun model(ctx: Context): ByteBuffer =
+        ctx.applicationContext.assets.openFd(VisualSort.MODEL_ASSET).use { fd ->
+            FileInputStream(fd.fileDescriptor).use { it.channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
         }
-    }
 
-    /** Deletes the model. */
-    fun remove(ctx: Context) { file(ctx).parentFile?.deleteRecursively() }
+    /** Deletes the 41 MB copy that versions before the model was packed in the app downloaded. */
+    fun removeDownloaded(ctx: Context) { File(ctx.applicationContext.filesDir, "visual").deleteRecursively() }
 
     /** The prompt tables from the app's assets (each read once). */
     @Volatile private var prompts: PromptTable? = null
@@ -89,18 +37,16 @@ object VisualSorter {
     } catch (_: Exception) { null }
 
     /**
-     * A matcher for one scan worker, or null if the model isn't on the phone or can't start.
+     * A matcher for one scan worker, or null if the model can't start.
      * Not thread-safe: one per worker, closed with [Matcher.close].
      */
     fun matcher(ctx: Context): Matcher? {
-        val f = file(ctx)
         val table = prompts ?: table(ctx, VisualSort.PROMPTS_ASSET)?.also { prompts = it } ?: return null
         val subj = subjects ?: table(ctx, VisualSort.SUBJECTS_ASSET)?.also { subjects = it } ?: return null
         val home = homes ?: table(ctx, VisualSort.HOMES_ASSET)?.also { homes = it } ?: return null
-        if (!f.isFile) return null
         return try {
             // One thread each: the scan already runs 2 to 4 workers side by side.
-            Matcher(Interpreter(f, Interpreter.Options().setNumThreads(1)), table, subj, home)
+            Matcher(Interpreter(model(ctx), Interpreter.Options().setNumThreads(1)), table, subj, home)
         } catch (_: Throwable) {
             null
         }
