@@ -34,6 +34,7 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.plural
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.EmptyState
@@ -105,7 +106,12 @@ fun MoreLikeThisScreen(vm: AppViewModel, uri: String) {
 @Composable
 fun PictureSearchNote(vm: AppViewModel, modifier: Modifier = Modifier) {
     if (vm.photos.none { it.info != null }) return
-    if (!vm.visualSort) Banner("Turn on Smart sorting to find photos by what they show.", modifier = modifier) {
+    // After the trial a scan no longer looks at pictures, so offering one would lead nowhere.
+    if (ProFeature.VISUAL_SORT.isPro && !vm.proUnlocked) {
+        if (vm.picturesMissing || !vm.visualSort) Banner("Finding photos by what they show needs Smart sorting, a Pro feature.", modifier = modifier) {
+            TextButton(onClick = { vm.askUpgrade(ProFeature.VISUAL_SORT) }, modifier = Modifier.testTag("pictureSearchPro")) { Text("Upgrade") }
+        }
+    } else if (!vm.visualSort) Banner("Turn on Smart sorting to find photos by what they show.", modifier = modifier) {
         TextButton(onClick = { vm.updateVisualSort(true) }, modifier = Modifier.testTag("pictureSearchOn")) { Text("Turn on and scan") }
     } else if (vm.picturesMissing && !vm.scanning) Banner("Scan once more to find photos by what they show.", modifier = modifier) {
         TextButton(onClick = { vm.startScan() }, modifier = Modifier.testTag("pictureSearchScan")) { Text("Scan now") }
