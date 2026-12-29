@@ -94,6 +94,7 @@ object IdLock {
     fun isPrivateRoute(vm: AppViewModel, r: Route): Boolean = when (r) {
         is Route.SmartCategoryDetail -> isPrivateKey(r.key, vm.lockedCategories)
         is Route.PhotoDetail -> isPrivatePhoto(vm, r.uri)
+        is Route.MoreLikeThis -> isPrivatePhoto(vm, r.uri)
         is Route.SettingsPage -> r.page == SettingsPages.LOCK && vm.lockedCategories.isNotEmpty()
         else -> false
     }

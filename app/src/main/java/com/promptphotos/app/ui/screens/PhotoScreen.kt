@@ -197,6 +197,7 @@ fun PhotoScreen(vm: AppViewModel, uriString: String, list: List<String> = emptyL
                 Icon(Icons.Filled.PlayArrow, contentDescription = null)
                 Text("Play video", modifier = Modifier.padding(start = 8.dp))
             }
+            if (!p.media.isVideo) MoreLikeThisStrip(vm, p.media.uri)
             // Details start hidden; tap the header to show them.
             CollapsibleHeader(Icons.Outlined.Info, "Details", "detailsToggle", expanded = showDetails) { showDetails = !showDetails }
             AnimatedVisibility(visible = showDetails) {

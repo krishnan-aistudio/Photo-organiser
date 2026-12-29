@@ -2,6 +2,7 @@
   FILE OVERVIEW
   Duplicate and look-alike detection, pure Kotlin (no Android), so it is fully unit-tested.
   Exact copies: same size + same SHA-256. Look-alikes: close in time, same shape, similar dHash fingerprint.
+  Same scene: minutes apart and alike to the picture model (PhotoSearch.kt), from another angle or in other light.
 */
 
 package com.promptphotos.app.domain
@@ -9,15 +10,15 @@ package com.promptphotos.app.domain
 import kotlin.math.abs
 import kotlin.math.max
 
-/** How sure a group is: identical bytes, very similar fingerprints, or possibly similar. */
-enum class Confidence(val label: String) { EXACT("Identical"), HIGH("Very similar"), POSSIBLE("Possibly similar") }
+/** How sure a group is: identical bytes, very similar fingerprints, possibly similar, or other shots of the same scene. */
+enum class Confidence(val label: String) { EXACT("Identical"), HIGH("Very similar"), POSSIBLE("Possibly similar"), SCENE("Same scene") }
 
 /**
  * A set of files that are byte-identical copies ([exact]) or look-alikes.
  * [keep] is only a suggestion; [keepReason] explains it to the user.
  */
 data class DupGroup(
-    /** Stable id used by the Compare screen (prefix "x" = exact, "s" = similar). */
+    /** Stable id used by the Compare screen (prefix "x" = exact, "s" = similar, "v" = same scene). */
     val id: String,
     /** true = byte-identical copies, false = look-alikes. */
     val exact: Boolean,
@@ -44,6 +45,15 @@ object Detection {
     const val HIGH_CONFIDENCE_DISTANCE = 4
     /** Two photos must have nearly the same shape (aspect ratio) to be look-alikes. */
     const val MAX_ASPECT_DIFF = 0.08
+    /** Shots of one scene are taken within this time. */
+    const val SCENE_WINDOW_MS = 5 * 60 * 1000L
+    /**
+     * Likeness (PictureFinder.Look) every two shots of one scene need. On test photos this finds half of the
+     * shots from another angle or in other light, and 1 in 100,000 pairs of unrelated photos.
+     */
+    const val SCENE_LIKENESS = 0.85f
+    /** Picture-model groups that all look alike to it (pages, chats, cards), so never "the same scene". */
+    private val PAPER = setOf("bills", "notes", "qr_codes", "memes", "documents", "charts", "wishes", "news", "id_cards", "medical")
     /** Bumped when the fingerprint method changes, so old fingerprints are recomputed. */
     const val ALGORITHM_VERSION = 3
 
@@ -111,6 +121,41 @@ object Detection {
             val conf = if (worst <= HIGH_CONFIDENCE_DISTANCE) Confidence.HIGH else Confidence.POSSIBLE
             DupGroup("s" + items.first().media.uri, false, items, keep, why, conf)
         }.sortedByDescending { it.items.first().media.dateTaken }
+    }
+
+    /**
+     * Shots of the same scene that the fingerprint misses: another angle, zoom or light. [groups] are the
+     * look-alikes already found; each takes part with its best photo only, so "keep best" in both groups
+     * still leaves one. Every two photos of a group must be alike, so a series of moments isn't chained together.
+     */
+    fun sceneGroups(photos: List<Photo>, skipUris: Set<String>, groups: List<DupGroup>, finder: PictureFinder): List<DupGroup> {
+        /** Look-alikes other than the best one of their group. */
+        val extras = groups.flatMapTo(HashSet()) { g -> DeleteGuard.allButBest(g) }
+        val list = photos.filter { p ->
+            !p.media.isVideo && !p.media.isScreenshot && p.info?.picture != null && p.media.uri !in skipUris && p.media.uri !in extras &&
+                VisualSort.best(p.info.visual)?.first !in PAPER && !p.inCategory(Category.DOCUMENTS) && !p.inCategory(Category.RECEIPTS)
+        }.sortedBy { it.media.dateTaken }
+        /** Worked out only for photos with a neighbour in time. */
+        val looks = arrayOfNulls<PictureFinder.Look>(list.size)
+        fun look(i: Int) = looks[i] ?: finder.look(list[i]).also { looks[i] = it }
+        val used = BooleanArray(list.size)
+        val out = ArrayList<DupGroup>()
+        for (i in list.indices) {
+            if (used[i]) continue
+            val members = arrayListOf(i)
+            var j = i + 1
+            while (j < list.size && list[j].media.dateTaken - list[i].media.dateTaken <= SCENE_WINDOW_MS) {
+                val next = if (used[j]) null else look(j)
+                if (next != null && members.all { m -> (look(m)?.like(next) ?: 0f) >= SCENE_LIKENESS }) members += j
+                j++
+            }
+            if (members.size < 2) continue
+            members.forEach { used[it] = true }
+            val items = members.map { list[it] }
+            val (keep, why) = bestShot(items)
+            out += DupGroup("v" + items.first().media.uri, false, items, keep, why, Confidence.SCENE)
+        }
+        return out
     }
 
     /** 0.0 = unrelated, 1.0 = identical fingerprint. Shown as "similarity". */

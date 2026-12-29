@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   The Room database: DAOs (the SQL queries), the database class with its singleton, and the
-  migrations 1->2 (smart organisation) and 2->3 (Smart Categories). There is deliberately no
+  migrations 1->2 (smart organisation), 2->3 (Smart Categories), 3->4 (videos) and 4->5 (picture vectors). There is deliberately no
   destructive fallback: a failed migration must never wipe the user's albums.
 */
 
@@ -134,6 +134,26 @@ interface DocInfoDao {
     /** Keeps corrections the user typed in. */
     @Query("DELETE FROM doc_info WHERE userEdited = 0")
     fun clearAuto()
+}
+
+/** Queries on photo_vector. */
+@Dao
+interface PhotoVectorDao {
+    /** Every row (loaded once into the Library). */
+    @Query("SELECT * FROM photo_vector")
+    fun all(): List<PhotoVectorEntity>
+
+    /** Insert or update rows. */
+    @Upsert
+    fun upsert(rows: List<PhotoVectorEntity>)
+
+    /** Deletes the rows of some photos. */
+    @Query("DELETE FROM photo_vector WHERE mediaUri IN (:uris)")
+    fun deleteFor(uris: List<String>)
+
+    /** Deletes every row. */
+    @Query("DELETE FROM photo_vector")
+    fun clear()
 }
 
 /** Queries on view_history and favourite. */
@@ -274,8 +294,10 @@ interface HistoryDao {
         ImageOriginAnalysisEntity::class, ImageProcessingStateEntity::class,
         // version 4: videos
         VideoInfoEntity::class, VideoPlaybackEntity::class,
+        // version 5: search by description, "More like this"
+        PhotoVectorEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 /** The database. Room generates the implementation at build time (KSP). */
@@ -296,6 +318,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun smartCategories(): SmartCategoryDao
     /** Video metadata and playback positions (version 4). */
     abstract fun videos(): VideoDao
+    /** What the picture model saw (version 5). */
+    abstract fun vectors(): PhotoVectorDao
 
     /** Singleton holder. */
     companion object {
@@ -412,6 +436,19 @@ object Migrations {
             "`durationMs` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`mediaUri`))",
     )
 
+    /** Version 5: what the picture model saw in each photo. Only adds one new table; the next scan fills it. */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        /** Runs the SQL below inside Room's migration transaction. */
+        override fun migrate(db: SupportSQLiteDatabase) {
+            STATEMENTS_4_5.forEach { db.execSQL(it) }
+        }
+    }
+
+    /** SQL for 4 -> 5. Must match Room's generated schema 5.json exactly. */
+    val STATEMENTS_4_5 = listOf(
+        "CREATE TABLE IF NOT EXISTS `photo_vector` (`mediaUri` TEXT NOT NULL, `vector` BLOB NOT NULL, PRIMARY KEY(`mediaUri`))",
+    )
+
     /** Every migration, registered with the database builder. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

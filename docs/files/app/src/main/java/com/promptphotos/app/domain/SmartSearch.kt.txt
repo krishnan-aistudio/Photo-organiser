@@ -13,6 +13,7 @@ CONTENTS
 - PhotoSearcher: interface so an on-device AI (embedding) search can be added later.
 - KeywordSearcher: matches terms against labels (>= 60%), OCR text, file and folder names and the
   merchant; "ticket" also finds "tickets".
+- SearchQuery.look / pictured: the part of the search that describes a picture (see PhotoSearch.kt).
 
 USED BY
 AppViewModel (search loop), SearchScreen, unit tests.

@@ -1,0 +1,5 @@
+FILE: app/src/test/java/com/promptphotos/app/PhotoSearchTest.kt
+===============================================================
+
+PURPOSE
+Unit tests for search by description, More like this and same-scene groups, including speed on 50,000 photos.

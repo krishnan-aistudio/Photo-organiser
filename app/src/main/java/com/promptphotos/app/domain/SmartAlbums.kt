@@ -166,7 +166,7 @@ object SmartAlbums {
     /** High-quality photos, keeping only the recommended shot from each look-alike group. */
     fun best(photos: List<Photo>, a: Analysis): List<Photo> {
         /** Photos that are NOT the recommended one in a look-alike group. */
-        val notKept = a.similar.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
+        val notKept = a.nearlySame.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
         return photos.filter { p ->
             val q = p.quality ?: return@filter false
             p.media.uri !in notKept && q.score >= BEST_MIN_SCORE && q.sharpness == Sharpness.CLEAR &&

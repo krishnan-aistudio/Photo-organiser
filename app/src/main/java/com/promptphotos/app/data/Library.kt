@@ -14,6 +14,7 @@ import com.promptphotos.app.data.db.AppDatabase
 import com.promptphotos.app.data.db.DocInfoEntity
 import com.promptphotos.app.data.db.MediaCategoryEntity
 import com.promptphotos.app.data.db.MediaItemEntity
+import com.promptphotos.app.data.db.PhotoVectorEntity
 import com.promptphotos.app.domain.Categoriser
 import com.promptphotos.app.domain.Category
 import com.promptphotos.app.domain.CategoryHit
@@ -26,6 +27,7 @@ import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.PictureVector
 import com.promptphotos.app.domain.ScreenshotType
 import com.promptphotos.app.domain.StoredState
 import com.promptphotos.app.domain.VisualSort
@@ -59,6 +61,8 @@ class Library private constructor(ctx: Context) {
     private val dirty: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Items whose automatic categories / document details changed and must be written. */
     private val dirtySmart: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    /** Photos whose picture vector changed (or went away) and must be written. */
+    private val dirtyPictures: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** Counter that changes on every update; observed by the view model. */
     private val _version = MutableStateFlow(0)
     @Volatile private var loaded = false
@@ -84,10 +88,11 @@ class Library private constructor(ctx: Context) {
                 }
             }
             // Fill the in-memory maps. Text with ID numbers is stored encrypted and opened here.
+            val pictures = db.vectors().all().associate { it.mediaUri to PictureVector(it.vector) }
             all.forEach { raw ->
                 val e = opened(raw)
                 rows[e.uri] = e
-                toInfo(e)?.let { infos[e.uri] = it }
+                toInfo(e)?.let { infos[e.uri] = it.copy(picture = pictures[e.uri]) }
                 // Written before encryption existed: seal it on the save below.
                 if (!TextVault.isSealed(raw.ocrText) && IdText.isSensitive(raw.ocrText)) dirty += e.uri
             }
@@ -174,7 +179,9 @@ class Library private constructor(ctx: Context) {
         // Picture-model scores of an unchanged file are kept when this analysis ran without the model.
         val keepVisual = info.visual.isEmpty() && old != null && old.indexedAt != 0L && !IndexPolicy.changed(state(old)!!, m)
         val visual = if (keepVisual) infos[m.uri]?.visual.orEmpty() else info.visual
-        val stored = if (visual === info.visual) info else info.copy(visual = visual)
+        val before = infos[m.uri]?.picture
+        val stored = if (keepVisual) info.copy(visual = visual, picture = before) else info
+        if (stored.picture !== before) dirtyPictures += m.uri
         rows[m.uri] = base.copy(
             labels = LabelCodec.encode(info.labels + visual),
             ocrText = info.text,
@@ -193,16 +200,17 @@ class Library private constructor(ctx: Context) {
         dirty += m.uri
     }
 
-    /** True if "Smart sorting" still has to look at this analysed photo (see VisualSort). */
+    /** True if "Smart sorting" still has to look at this analysed photo (see VisualSort), or looked before its picture vector was kept. */
     fun needsVisual(m: MediaItem): Boolean =
-        !m.isVideo && !needsIndex(m) && infos[m.uri]?.let { !VisualSort.done(it.visual) } == true
+        !m.isVideo && !needsIndex(m) && infos[m.uri]?.let { !VisualSort.done(it.visual) || it.picture == null } == true
 
-    /** Saves the picture-model scores of one analysed photo, next to its ML Kit labels. */
-    fun putVisual(m: MediaItem, visual: List<Pair<String, Float>>) {
+    /** Saves what the picture model saw in one analysed photo: its scores next to the ML Kit labels, and its vector. */
+    fun putVisual(m: MediaItem, visual: List<Pair<String, Float>>, picture: PictureVector) {
         val r = rows[m.uri] ?: return
         val info = infos[m.uri] ?: return
         rows[m.uri] = r.copy(labels = LabelCodec.encode(info.labels + visual))
-        infos[m.uri] = info.copy(visual = visual)
+        infos[m.uri] = info.copy(visual = visual, picture = picture)
+        dirtyPictures += m.uri
         dirty += m.uri
     }
 
@@ -285,13 +293,20 @@ class Library private constructor(ctx: Context) {
         /** Snapshot and clear the dirty sets first, so changes made meanwhile are kept for the next save. */
         val keys = dirty.toList()
         val smartKeys = dirtySmart.toList()
-        if (keys.isEmpty() && smartKeys.isEmpty()) return
+        val pictureKeys = dirtyPictures.toList()
+        if (keys.isEmpty() && smartKeys.isEmpty() && pictureKeys.isEmpty()) return
         dirty.removeAll(keys.toSet())
         dirtySmart.removeAll(smartKeys.toSet())
+        dirtyPictures.removeAll(pictureKeys.toSet())
         val list = keys.mapNotNull { rows[it] }.map(::sealed)
         val now = System.currentTimeMillis()
         db.runInTransaction {
             list.chunked(500).forEach { db.media().upsert(it) }
+            pictureKeys.chunked(500).forEach { chunk ->
+                val kept = chunk.mapNotNull { uri -> infos[uri]?.picture?.let { PhotoVectorEntity(uri, it.bytes) } }
+                db.vectors().deleteFor(chunk - kept.mapTo(HashSet()) { it.mediaUri })
+                db.vectors().upsert(kept)
+            }
             smartKeys.chunked(500).forEach { chunk ->
                 db.categories().deleteAutoFor(chunk)
                 db.categories().upsert(chunk.flatMap { uri -> cats[uri].orEmpty().filter { it.source == CategorySource.AUTO }.map { toEntity(uri, it, now) } })
@@ -317,12 +332,13 @@ class Library private constructor(ctx: Context) {
 
     /** Removes items (and their categories, documents, views, favourites) from memory and the database. */
     fun forget(uris: Collection<String>) {
-        uris.forEach { rows.remove(it); infos.remove(it); cats.remove(it); docs.remove(it); dirty.remove(it); dirtySmart.remove(it) }
+        uris.forEach { rows.remove(it); infos.remove(it); cats.remove(it); docs.remove(it); dirty.remove(it); dirtySmart.remove(it); dirtyPictures.remove(it) }
         db.runInTransaction {
             uris.toList().chunked(500).forEach {
                 db.media().deleteChunk(it)
                 db.categories().deleteFor(it)
                 db.docs().deleteFor(it)
+                db.vectors().deleteFor(it)
                 db.activity().deleteViewsFor(it)
                 db.activity().deleteFavouritesFor(it)
             }
@@ -333,9 +349,10 @@ class Library private constructor(ctx: Context) {
     /** Settings -> Clear scan data. Keeps the user's own categories and corrected documents. */
     fun clearScans() {
         synchronized(this) {
-            rows.clear(); infos.clear(); cats.clear(); docs.clear(); dirty.clear(); dirtySmart.clear()
+            rows.clear(); infos.clear(); cats.clear(); docs.clear(); dirty.clear(); dirtySmart.clear(); dirtyPictures.clear()
             db.runInTransaction {
                 db.media().clear()
+                db.vectors().clear()
                 db.history().clearScans()
                 db.categories().clearAuto()
                 db.docs().clearAuto()
@@ -355,11 +372,13 @@ class Library private constructor(ctx: Context) {
         synchronized(this) {
             db.runInTransaction {
                 db.media().clearDerived()
+                db.vectors().clear()
                 db.categories().clearAuto()
                 db.docs().clearAuto()
             }
             rows.replaceAll { _, r -> r.copy(labels = "", ocrText = "", indexedAt = 0, smartVersion = 0, deepTextAt = 0, isDocument = false) }
             infos.clear()
+            dirtyPictures.clear()
             cats.replaceAll { _, list -> list.filter { it.source != CategorySource.AUTO } }
             docs.entries.removeIf { !it.value.userEdited }
         }

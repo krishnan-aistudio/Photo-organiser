@@ -1,0 +1,6 @@
+FILE: app/src/androidTest/java/com/promptphotos/app/PictureSearchE2ETest.kt
+===========================================================================
+
+PURPOSE
+On a device: scans real pictures, then searches by description, opens More like this and checks the
+same-scene group. Also takes the screenshots of these screens.

@@ -1,0 +1,5 @@
+FILE: app/src/androidTest/assets/po_rocket.jpg
+==============================================
+
+PURPOSE
+Test picture of a rocket launch (public domain, from scikit-image). Used by PictureSearchE2ETest.

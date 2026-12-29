@@ -1,0 +1,5 @@
+FILE: tools/visual/embed_text.py
+================================
+
+PURPOSE
+Runs the text half of TinyCLIP on a computer, to turn words into vectors. Used by make_search.py.

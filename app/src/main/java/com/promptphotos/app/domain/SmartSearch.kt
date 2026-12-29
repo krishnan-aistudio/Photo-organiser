@@ -2,7 +2,7 @@
   FILE OVERVIEW
   Search: turns everyday phrases ("car photos", "screenshots containing payment details",
   "photos from December 2023") into structured conditions, and finds matching photos by keywords.
-  This is keyword matching, not language understanding, and the screen says so.
+  This is keyword matching; PhotoSearch.kt adds what the photos show, when Smart sorting has looked at them.
 */
 
 package com.promptphotos.app.domain
@@ -56,6 +56,10 @@ data class SearchQuery(
     val terms: List<String> = emptyList(),
     /** Set by the parser for relative dates ("last month"). */
     val rangeLabel: String? = null,
+    /** The words that can describe what a photo shows, in the order typed ("red", "car"). */
+    val look: List<String> = emptyList(),
+    /** True if photos were matched by how they look; set by the search screen. */
+    val pictured: Boolean = false,
 ) {
     /** True if nothing was recognised and there are no words to match. */
     val isEmpty: Boolean
@@ -64,7 +68,8 @@ data class SearchQuery(
 
     /** Plain-language list of what is being matched, shown above the results. */
     fun explain(): List<String> = buildList {
-        categories.forEach { add(it.title) }
+        if (pictured) add("Looks like \"${look.joinToString(" ")}\"")
+        else categories.forEach { add(it.title) }
         screenshotType?.let { add("Screenshots: ${it.title}") }
         docCollection?.let { add(it.title) }
         if (media != MediaFilter.ALL) add(media.label)
@@ -72,7 +77,7 @@ data class SearchQuery(
         year?.let { add("Year $it") }
         if (from != null || until != null) add(rangeLabel ?: "Date range")
         if (largeOnly) add("Large files")
-        terms.forEach { add("\"$it\" in labels, text or file name") }
+        if (!pictured) terms.forEach { add("\"$it\" in labels, text or file name") }
     }
 
     companion object {
@@ -145,6 +150,8 @@ object QueryParser {
         var rangeLabel: String? = null
         var large = false
         val terms = ArrayList<String>()
+        /** Words about the photo itself, for the picture search. */
+        val look = ArrayList<String>()
         /** Today's date, the base for "last week", "this month"... */
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         /** Start of a day in milliseconds. */
@@ -187,10 +194,11 @@ object QueryParser {
                     // "ticket"/"bill" style words also narrow to a document collection.
                     if (c == Category.RECEIPTS && (w.startsWith("bill"))) collection = collection ?: DocCollection.BILLS
                     categories += c
+                    look += w
                 }
                 w in SCREENSHOT_WORDS -> shot = SCREENSHOT_WORDS.getValue(w)
                 w in STOP -> {}
-                w.length >= 2 -> terms += w
+                w.length >= 2 -> { terms += w; look += w }
             }
             i++
         }
@@ -207,14 +215,16 @@ object QueryParser {
         ) media = MediaFilter.PHOTOS
         // Words like "confirmation" add nothing once we know it's e.g. a payment screenshot.
         if (categories.isNotEmpty() || shot != null || collection != null) terms.removeAll(SOFT_WORDS)
-        return SearchQuery(raw, categories, shot, collection, media, months, year, from, until, large, terms.distinct(), rangeLabel)
+        return SearchQuery(raw, categories, shot, collection, media, months, year, from, until, large, terms.distinct(), rangeLabel, look)
     }
 }
 
-/** Anything that can answer a search. Keyword search today; an on-device embedding search can implement this later. */
+/** Anything that can answer a search: [KeywordSearcher], or [PictureSearcher] on top of it. */
 interface PhotoSearcher {
     /** True only for searchers that compare picture content, so the screen never over-claims. */
     val understandsImages: Boolean
+    /** True if this search is (also) answered by how the photos look. */
+    fun looksFor(q: SearchQuery): Boolean = false
     fun search(q: SearchQuery, photos: List<Photo>, filters: SearchFilters, largeThreshold: Long, now: Long = System.currentTimeMillis()): List<Photo>
 }
 

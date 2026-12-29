@@ -74,18 +74,23 @@ data class Analysis(
     val exactFiles: Int get() = exact.sumOf { it.items.size - 1 }
     /** Space freed by removing the extra copies. */
     val exactBytes: Long get() = exact.sumOf { it.reclaimableBytes }
-    val similarFiles: Int get() = similar.sumOf { it.items.size }
-    val similarBytes: Long get() = similar.sumOf { it.reclaimableBytes }
+    val similarFiles: Int get() = similar.flatMapTo(HashSet()) { g -> g.items.map { it.media.uri } }.size
+    /** Space freed by keeping one per group (a photo in two groups counts once). */
+    val similarBytes: Long get() = similar.flatMap { g -> g.items.filter { it !== g.keep } }.distinctBy { it.media.uri }.sumOf { it.media.size }
+    /** Groups that are nearly the same picture, so the app may suggest their extras; "same scene" shots are for the user to judge. */
+    val nearlySame: List<DupGroup> get() = similar.filter { it.confidence != Confidence.SCENE }
     val largeBytes: Long get() = large.sumOf { it.media.size }
     val blurredBytes: Long get() = blurred.sumOf { it.media.size }
 
     companion object {
-        /** Builds the whole Analysis from the photos in scope. */
-        fun compute(photos: List<Photo>, sha: (MediaItem) -> String?, largeThreshold: Long): Analysis {
+        /** Builds the whole Analysis from the photos in scope. With [finder], similar photos include shots of the same scene. */
+        fun compute(photos: List<Photo>, sha: (MediaItem) -> String?, largeThreshold: Long, finder: PictureFinder? = null): Analysis {
             val exact = Detection.exactGroups(photos, sha)
             /** Files already in an exact-copy group are not offered again as look-alikes. */
             val inExact = exact.flatMap { g -> g.items.map { it.media.uri } }.toSet()
-            val similar = Detection.similarGroups(photos, inExact)
+            val lookAlike = Detection.similarGroups(photos, inExact)
+            val scenes = finder?.let { Detection.sceneGroups(photos, inExact, lookAlike, it) }.orEmpty()
+            val similar = (lookAlike + scenes).sortedByDescending { it.items.first().media.dateTaken }
             val blurred = ArrayList<Photo>()
             val low = ArrayList<Photo>()
             var clear = 0
@@ -174,7 +179,7 @@ object StorageInsights {
         /** Copies other than the keeper. */
         val dupExtras = a.exact.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
         /** Look-alikes other than the recommended one. */
-        val similarExtras = a.similar.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
+        val similarExtras = a.nearlySame.flatMap { g -> g.items.filter { it !== g.keep } }.map { it.media.uri }.toSet()
         val largeVideos = photos.filter { it.media.isVideo && it.media.size >= largeThreshold }.map { it.media.uri }.toSet()
         val oldShots = photos.filter { it.inCategory(Category.SCREENSHOTS) && now - it.media.dateTaken > OLD_SCREENSHOT_DAYS * DAY }
             .map { it.media.uri }.toSet()

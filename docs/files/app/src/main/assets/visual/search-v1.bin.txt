@@ -1,0 +1,9 @@
+FILE: app/src/main/assets/visual/search-v1.bin
+==============================================
+
+PURPOSE
+The words and word pairs that search by description knows, each with its picture-model vector.
+Made by tools/visual/make_search.py; do not edit by hand.
+
+USED BY
+VisualSorter, PhotoSearch.kt, PhotoSearchTest.

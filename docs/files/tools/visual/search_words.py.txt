@@ -1,0 +1,5 @@
+FILE: tools/visual/search_words.py
+==================================
+
+PURPOSE
+Hand-written words, pairs and other spellings for search by description. Used by make_search.py.

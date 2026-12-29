@@ -1,0 +1,5 @@
+FILE: tools/visual/make_search.py
+=================================
+
+PURPOSE
+Makes app/src/main/assets/visual/search-v1.bin from the word lists. How to run: docs/PHOTO_SEARCH.md.
