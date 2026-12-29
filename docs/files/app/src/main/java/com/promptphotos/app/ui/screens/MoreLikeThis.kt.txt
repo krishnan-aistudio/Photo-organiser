@@ -1,0 +1,9 @@
+FILE: app/src/main/java/com/promptphotos/app/ui/screens/MoreLikeThis.kt
+=======================================================================
+
+PURPOSE
+The "More like this" strip on the photo page, its full-screen grid, and the note on Search that says
+how many photos have not been looked at yet.
+
+USED BY
+PhotoScreen, AppRoot (Route.MoreLikeThis), SearchScreen.

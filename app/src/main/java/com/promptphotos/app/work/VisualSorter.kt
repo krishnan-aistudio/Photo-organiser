@@ -8,7 +8,10 @@ package com.promptphotos.app.work
 
 import android.content.Context
 import android.graphics.Bitmap
+import com.promptphotos.app.domain.PictureFinder
+import com.promptphotos.app.domain.PictureVector
 import com.promptphotos.app.domain.PromptTable
+import com.promptphotos.app.domain.SearchWords
 import com.promptphotos.app.domain.VisualSort
 import org.tensorflow.lite.Interpreter
 import java.io.File
@@ -36,6 +39,18 @@ object VisualSorter {
         ctx.applicationContext.assets.open(asset).use { PromptTable.parse(it.readBytes()) }
     } catch (_: Exception) { null }
 
+    /** Search by description and likeness, from the app's assets (read once, about 2 MB). */
+    @Volatile private var finder: PictureFinder? = null
+
+    /** Finds photos by how they look; null only if the assets can't be read. Call from a background thread. */
+    fun finder(ctx: Context): PictureFinder? = finder ?: synchronized(this) {
+        finder ?: try {
+            val words = ctx.applicationContext.assets.open(PictureFinder.WORDS_ASSET).use { SearchWords.parse(it.readBytes()) }
+            val background = subjects ?: table(ctx, VisualSort.SUBJECTS_ASSET)?.also { subjects = it }
+            if (words == null || background == null) null else PictureFinder(words, background).also { finder = it }
+        } catch (_: Exception) { null }
+    }
+
     /**
      * A matcher for one scan worker, or null if the model can't start.
      * Not thread-safe: one per worker, closed with [Matcher.close].
@@ -52,6 +67,9 @@ object VisualSorter {
         }
     }
 
+    /** What the model saw in one picture: the scores to store ([VisualSort.toStored]) and the picture's vector. */
+    class Seen(val scores: List<Pair<String, Float>>, val picture: PictureVector)
+
     /** Matches one picture at a time. */
     class Matcher internal constructor(private val tflite: Interpreter, private val table: PromptTable, private val subjects: PromptTable, private val homes: PromptTable) {
         private val side = VisualSort.INPUT
@@ -61,8 +79,8 @@ object VisualSorter {
         private val pixels = IntArray(side * side)
         private val rgb = FloatArray(side * side * 3)
 
-        /** Scores stored for this picture ([VisualSort.toStored]); null if the model failed. */
-        fun match(bmp: Bitmap): List<Pair<String, Float>>? = try {
+        /** What the model sees in this picture; null if it failed. */
+        fun match(bmp: Bitmap): Seen? = try {
             val crop = centreCrop(bmp)
             crop.getPixels(pixels, 0, side, 0, 0, side, side)
             if (crop !== bmp) crop.recycle()
@@ -78,7 +96,10 @@ object VisualSorter {
             input.rewind()
             tflite.run(input, output)
             val picture = VisualSort.normalise(output[0])
-            VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects), VisualSort.homeOf(picture, homes))
+            Seen(
+                VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects), VisualSort.homeOf(picture, homes)),
+                PictureVector.of(picture),
+            )
         } catch (_: Throwable) {
             null
         }

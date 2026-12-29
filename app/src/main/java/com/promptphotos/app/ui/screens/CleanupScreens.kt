@@ -242,20 +242,21 @@ private fun GroupsScreen(
             }
             if (pendingNote != null) item { Banner(pendingNote, Brand.Amber) }
             if (!exact && groups.isNotEmpty()) {
-                item { Banner("Compare before deleting.", Brand.Blue) }
+                item { Banner("Compare before deleting." + if (groups.any { it.confidence == Confidence.SCENE }) " \"Same scene\" groups are different shots of one moment, so \"Select all except best\" leaves them out." else "", Brand.Blue) }
             }
             if (groups.isEmpty()) {
                 item { EmptyState(Icons.Filled.TaskAlt, emptyTitle, emptyBody) }
             } else {
                 item {
-                    val extras = { groups.flatMap { DeleteGuard.allButBest(it) } }
+                    // "Same scene" shots differ, so they are never picked for deletion in one go.
+                    val extras = { groups.filter { it.confidence != Confidence.SCENE }.flatMap { DeleteGuard.allButBest(it) } }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // Identical copies: straight to the review page with the best of each group kept. It still asks before deleting.
                         if (exact) Button(onClick = { vm.clearSelection(); vm.select(extras()); vm.reviewSelection() }, modifier = Modifier.testTag("reviewExtras")) {
                             Text("Review all extra copies")
                         }
                         if (exact) OutlinedButton(onClick = { vm.select(extras()) }) { Text("Select them") }
-                        else Button(onClick = { vm.select(extras()) }) { Text("Select all except best") }
+                        else if (groups.any { it.confidence != Confidence.SCENE }) Button(onClick = { vm.select(extras()) }) { Text("Select all except best") }
                         if (vm.selection.isNotEmpty()) OutlinedButton(onClick = { vm.clearSelection() }) { Text("Clear") }
                     }
                 }
@@ -276,7 +277,7 @@ private fun GroupCard(vm: AppViewModel, number: Int, g: DupGroup) {
                 Text(
                     "${g.confidence.label} · ${formatBytes(g.totalBytes)}",
                     fontSize = 13.sp,
-                    color = if (g.confidence == Confidence.POSSIBLE) Brand.Amber else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (g.confidence == Confidence.POSSIBLE || g.confidence == Confidence.SCENE) Brand.Amber else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (!g.exact) TextButton(onClick = { vm.push(Route.Compare(g.id)) }) { Text("Compare") }
@@ -345,7 +346,7 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
                     Text("${p.media.width} × ${p.media.height} · ${formatBytes(p.media.size)}", fontWeight = FontWeight.Bold)
                     Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM).format(Date(p.media.dateTaken)), fontSize = 13.sp)
                     val sharp = ImageQuality.classify(p.info?.sharpness)
-                    val sim = if (p.info?.dhash != null && g.keep.info?.dhash != null)
+                    val sim = if (g.confidence != Confidence.SCENE && p.info?.dhash != null && g.keep.info?.dhash != null)
                         " · ${(Detection.similarity(p.info.dhash, g.keep.info.dhash) * 100).toInt()}% like the suggested keep" else ""
                     Text("Sharpness: ${sharp?.label ?: "not measured"}$sim", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     p.quality?.let { q ->

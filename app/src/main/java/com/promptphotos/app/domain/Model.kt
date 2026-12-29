@@ -70,6 +70,8 @@ data class IndexInfo(
     val clipped: Double? = null,
     /** "Smart sorting" scores (VisualSort, "@" names); empty if the picture model hasn't looked at it. */
     val visual: List<Pair<String, Float>> = emptyList(),
+    /** What the picture model saw, for search by description and "More like this"; null until it has looked. */
+    val picture: PictureVector? = null,
 )
 
 /**

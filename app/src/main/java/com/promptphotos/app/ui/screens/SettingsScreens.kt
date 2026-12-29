@@ -461,7 +461,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "file bytes to confirm identical copies (not kept); and, for videos, technical details and three small frames to suggest duplicates. " +
         "Not read: the location saved in photos, contacts, accounts, microphone or camera. The app does not recognise or identify faces.",
     "Scan" to "Runs on the phone when you start it, for new photos after your first scan, or daily if you turn on Auto-scan. It finds what a picture shows, how sharp and bright it is, and which files are copies or look alike. " +
-        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo).",
+        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart sorting on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike.",
     "Read text in photos" to "Runs on the phone. During scans, text is read in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images; you can turn this off. Other photos are read only when you ask. " +
         "The text is kept, with details found in it such as shop, date, total and reference number. " +
         "Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving licence) is stored encrypted.",
@@ -469,8 +469,8 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Only a salted hash of that pattern or password is kept.",
     "Search, albums, history" to "These run and stay on the phone: your last 10 searches, prompt results you save, albums you create, your own category changes, recently viewed, favourites, where you stopped a video, and a history of scans and clean-ups.",
     "Storage and deletion" to "Data is kept in the app's private storage, which other apps can't read, until you delete it. It holds no full copies of your photos, only temporary small previews. Android backup is off for this app. " +
-        "Settings → Clear scan data removes scan results, text, fingerprints, automatic categories and scan history; albums, favourites and your own changes stay. " +
-        "Settings → Organisation status → Clear derived data removes labels, text and automatic categories; Clear history there removes recently viewed. Search → Recent → Clear removes recent searches. " +
+        "Settings → Clear scan data removes scan results, text, fingerprints, picture summaries, automatic categories and scan history; albums, favourites and your own changes stay. " +
+        "Settings → Organisation status → Clear derived data removes labels, text, picture summaries and automatic categories; Clear history there removes recently viewed. Search → Recent → Clear removes recent searches. " +
         "Uninstalling the app removes everything it stored. Clear storage in Android's settings clears only temporary files. " +
         "When you delete a photo, the scan results kept for it are removed too.",
     "What leaves your phone" to "The app never sends your photos, videos, file names, text, labels, categories or searches to us or to the services below.",

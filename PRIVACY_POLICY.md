@@ -40,7 +40,7 @@ accounts, microphone or camera. It does not recognise or identify faces.
 
 | Feature | What happens | What is kept on the phone |
 |---|---|---|
-| **Scan** (when you start it, for new photos after your first scan, or daily if you turn on Auto-scan) | Finds what a picture shows, how sharp and bright it is, and which files are copies or look alike | Labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo) |
+| **Scan** (when you start it, for new photos after your first scan, or daily if you turn on Auto-scan) | Finds what a picture shows, how sharp and bright it is, and which files are copies or look alike | Labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart sorting on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike |
 | **Read text in photos** | During scans, reads text in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images. You can turn this off. Other photos are read only when you ask | The text, and details found in it such as shop, date, total and reference number |
 | **Categories and albums** | Sorts photos into categories from the results above. Your files are not moved | Categories, albums you create, and your own changes |
 | **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
@@ -57,9 +57,9 @@ Everything in section 3 is kept in the app's private storage on your phone, whic
 cannot read. It holds no full copies of your photos, only temporary small previews. Android backup is turned
 off for the app, so this data is not copied to a cloud backup. It is kept until you delete it:
 
-- **Settings → Clear scan data** removes scan results, text read from photos, fingerprints,
+- **Settings → Clear scan data** removes scan results, text read from photos, fingerprints, picture summaries,
   automatic categories and scan history. Albums, favourites and changes you made yourself stay.
-- **Settings → Organisation status → Clear derived data** removes labels, text and automatic
+- **Settings → Organisation status → Clear derived data** removes labels, text, picture summaries and automatic
   categories, and keeps the fingerprints.
 - **Settings → Organisation status → Clear history** removes the recently viewed list.
 - **Search → Recent → Clear** removes your recent searches.
