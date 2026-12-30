@@ -1039,20 +1039,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---------- smart sorting (picture model) ----------
+    // ---------- smart scan (picture model) ----------
 
-    /** Settings → Smart sorting: the scan matches photos with the picture model packed in the app. */
+    /** Settings → Smart scan: the scan matches photos with the picture model packed in the app. */
     var visualSort by mutableStateOf(prefs.visualSort)
         private set
-    /** Settings → Basic sorting: ML Kit label rules in Smart Categories. */
-    var labelSorting by mutableStateOf(prefs.labelSorting)
-        private set
-
-    /** Turns the old ML Kit label rules on or off; every photo is then re-sorted (no photo is read again). */
-    fun updateLabelSorting(on: Boolean) {
-        labelSorting = on; prefs.labelSorting = on
-        SmartCategoryScheduler.runSoon(getApplication())
-    }
 
     /** Settings → New categories: the scan may make categories by itself. */
     var newCategories by mutableStateOf(prefs.newCategories)
@@ -1064,11 +1055,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (on) { prefs.deletedFound = emptySet(); SmartCategoryScheduler.runSoon(getApplication()) }
     }
 
-    /** Turning it on starts a scan that looks at every photo once; turning it off keeps the categories it found until the next re-sort. */
+    /**
+     * Turning it on starts a scan that looks at every photo once and then re-sorts. Turning it off re-sorts
+     * now with basic sorting (Prefs.labelSorting); no photo is read again.
+     */
     fun updateVisualSort(on: Boolean) {
         if (on && !proAllows(ProFeature.VISUAL_SORT)) return
         visualSort = on; prefs.visualSort = on
-        if (on) ScanScheduler.runNow(getApplication())
+        if (on) ScanScheduler.runNow(getApplication()) else SmartCategoryScheduler.runSoon(getApplication(), restart = true)
     }
 
     // ---------- organise with a prompt ----------
@@ -1286,7 +1280,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun onShopEvent(e: ShopEvent) {
         val wasLocked = !proUnlocked
         refreshPro()
-        // Smart sorting and text reading paused when the trial ended: catch up on the photos added since.
+        // Smart scan and text reading paused when the trial ended: catch up on the photos added since.
         if (wasLocked && proUnlocked && access != Access.NONE && lib.indexedCount > 0) startScan("pro")
         when (e) {
             ShopEvent.CHECKED -> {}

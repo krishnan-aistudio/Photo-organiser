@@ -2,7 +2,7 @@
   FILE OVERVIEW
   Search: turns everyday phrases ("car photos", "screenshots containing payment details",
   "photos from December 2023") into structured conditions, and finds matching photos by keywords.
-  This is keyword matching; PhotoSearch.kt adds what the photos show, when Smart sorting has looked at them.
+  This is keyword matching; PhotoSearch.kt adds what the photos show, when Smart scan has looked at them.
 */
 
 package com.promptphotos.app.domain

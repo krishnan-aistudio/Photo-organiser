@@ -123,7 +123,7 @@ data class DocInfoEntity(
     val updatedAt: Long,
 )
 
-/** What Smart sorting's picture model saw in one photo (PictureVector); kept apart so media_item rows stay small. */
+/** What Smart scan's picture model saw in one photo (PictureVector); kept apart so media_item rows stay small. */
 @Entity(tableName = "photo_vector")
 data class PhotoVectorEntity(
     /** Content URI of the photo. */

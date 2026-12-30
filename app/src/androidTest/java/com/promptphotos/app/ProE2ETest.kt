@@ -166,8 +166,8 @@ class ProE2ETest {
         }
     }
 
-    /** Smart sorting, on by default, stops looking at new photos when the trial is over and catches up once paid. */
-    @Test fun smartSortingPausesAfterTheTrial() = runBlocking {
+    /** When the trial is over Smart scan stops and basic sorting takes over; once paid it catches up. */
+    @Test fun smartScanPausesAfterTheTrial() = runBlocking {
         val prefs = Prefs(ctx)
         val before = prefs.visualSort
         try {
@@ -177,12 +177,21 @@ class ProE2ETest {
             lib.clearScans()
             val mine = media.uris.map { it.toString() }.toSet()
             fun waiting() = MediaRepo.query(ctx, false).count { it.uri in mine && lib.needsVisual(it) }
+            /** Sorts the photos and tells if all were sorted with (or without) basic sorting. */
+            suspend fun sortedWithLabels(on: Boolean): Boolean {
+                TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
+                val store = com.promptphotos.app.smartcat.SmartCategoryStore.get(ctx)
+                val states = mine.mapNotNull { store.state(it) }
+                return states.isNotEmpty() && states.all { it.rulesStamp.endsWith("|nolabels") != on }
+            }
             TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
             assertTrue("the free scan still ran", lib.indexedCount > 0)
             assertEquals("no photo was looked at", mine.size, waiting())
+            assertTrue("basic sorting took over", sortedWithLabels(true))
             ProAccess.pretendPaid(ctx)
             TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
             assertEquals("all were looked at", 0, waiting())
+            assertTrue("Smart scan sorts again", sortedWithLabels(false))
         } finally {
             prefs.visualSort = before
         }

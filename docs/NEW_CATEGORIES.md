@@ -5,7 +5,7 @@ phone show: dogs, cars, jewellery and so on (user request, 26 December 2026).
 
 ## How it works
 
-1. **Recognise.** Smart sorting's picture model already looks at every photo. The same look is also
+1. **Recognise.** Smart scan's picture model already looks at every photo. The same look is also
    compared with the descriptions of 33 subjects (`tools/visual/subjects.py`). The best subject is stored
    with the photo if its share is 0.6 or more (`VisualSort.subject`, "@+dogs" in the labels column).
 2. **Make the category.** When the scan ends, `SmartCategoryWorker` makes a category for every subject that
@@ -13,7 +13,7 @@ phone show: dogs, cars, jewellery and so on (user request, 26 December 2026).
 3. **Fill it.** Every photo with that subject at 0.6 or more goes in, including photos sorted earlier.
    Later scans add new photos. Screenshots never count.
 
-This part needs Smart sorting. Without the picture model no subject categories are made.
+This part needs Smart scan. Without the picture model no subject categories are made.
 
 ## A home for every other photo
 
@@ -27,7 +27,7 @@ sorting, each one goes to the first home that applies (`domain/Homes.kt`):
    ("Instagram photos").
 3. **Photos from other folders** if the folder has no name.
 
-- Step 1 needs Smart sorting; steps 2 and 3 work without it.
+- Step 1 needs Smart scan; steps 2 and 3 work without it.
 - A home is made the first time a photo needs it. Membership is worked out live and not stored
   (`SmartCategoryStore.effective(Photo)`), so a photo leaves its home once it fits a category.
 - Homes are listed, renamed and deleted like the other auto-created categories. Photos of a deleted home go to

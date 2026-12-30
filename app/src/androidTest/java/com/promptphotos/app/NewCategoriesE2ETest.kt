@@ -192,7 +192,7 @@ class NewCategoriesE2ETest {
         assertTrue("$uri in ${store.effective(uri)}", key in store.effective(uri))
     }
 
-    // Test: Without Smart sorting, photos that fit no category still go by where they came from.
+    // Test: Without Smart scan, photos that fit no category still go by where they came from.
     @Test fun withoutTheModelPhotosGoBySource() {
         val plain = (1..2).map { i ->
             val bmp = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF708090.toInt() + i) }

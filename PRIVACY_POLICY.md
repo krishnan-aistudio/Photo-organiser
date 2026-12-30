@@ -41,7 +41,7 @@ accounts, microphone or camera. It does not recognise or identify faces.
 
 | Feature | What happens | What is kept on the phone |
 |---|---|---|
-| **Scan** (when you start it, for new photos after your first scan, or daily if you turn on Auto-scan) | Finds what a picture shows, how sharp and bright it is, and which files are copies or look alike | Labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart sorting on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike |
+| **Scan** (when you start it, for new photos after your first scan, or daily if you turn on Auto-scan) | Finds what a picture shows, how sharp and bright it is, and which files are copies or look alike | Labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart scan on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike |
 | **Read text in photos** | During scans, reads text in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images. You can turn this off. Other photos are read only when you ask | The text, and details found in it such as shop, date, total and reference number |
 | **Categories and albums** | Sorts photos into categories from the results above. Your files are not moved | Categories, albums you create, and your own changes |
 | **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
@@ -95,7 +95,7 @@ to the services below. These parts of the app use the internet:
    See [ML Kit's data disclosure](https://developers.google.com/ml-kit/android-data-disclosure).
 3. **Optional downloads from GitHub.** Extra text languages each need a file, which the app
    downloads from GitHub only if you choose them in the setup shown before your first scan or
-   later in Settings. Smart sorting needs no download.
+   later in Settings. Smart scan needs no download.
    Nothing about you or your photos is sent, but
    GitHub sees your IP address, as with any download.
    See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).

@@ -561,8 +561,8 @@ object SmartClassifier {
     }
 
     /**
-     * Classifies one image. Videos are not classified. With [useLabels] false (Settings → Old label
-     * sorting off) the ML Kit label rules are skipped; text, folders, file details and the picture model still count.
+     * Classifies one image. Videos are not classified. With [useLabels] false (Smart scan
+     * is on) the ML Kit label rules are skipped; text, folders, file details and the picture model still count.
      */
     fun classify(p: Photo, origin: OriginResult = OriginResult.UNKNOWN, custom: List<CustomRule> = emptyList(), useLabels: Boolean = true): SmartResult {
         /** The MediaStore item. */
@@ -932,7 +932,7 @@ object SmartClassifier {
     }
 
     /**
-     * "Smart sorting": what the picture model saw (VisualSort). A strong match on a
+     * "Smart scan": what the picture model saw (VisualSort). A strong match on a
      * photo with little text counts on its own; a weaker one, or any match on a screenshot or a
      * picture full of text, is a hint that needs a second sign. Pictures that always carry text
      * (memes, documents, greeting cards, ID cards) only need not to be a screenshot.

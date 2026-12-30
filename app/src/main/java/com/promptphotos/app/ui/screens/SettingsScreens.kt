@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ImageSearch
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -232,16 +231,13 @@ fun SettingsScreen(vm: AppViewModel) {
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null,
                 pro = ProFeature.READ_TEXT.isPro, proLocked = locked(ProFeature.READ_TEXT),
                 onClick = proTap(ProFeature.READ_TEXT) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) }),
-            // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself.
-            SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports",
+            // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself. While it is off, basic sorting (ML Kit labels) does the work; that has no setting.
+            SettingRow(Icons.Outlined.ImageSearch, "Smart scan", "set_visualSort", "smart basic natural better photo sorting picture model ai recognise food scenery sports",
                 checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro, proLocked = locked(ProFeature.VISUAL_SORT),
                 onClick = proTap(ProFeature.VISUAL_SORT) { vm.updateVisualSort(!vm.visualSort) }),
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
                 checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
-            // ML Kit label rules (the older way of sorting by what is in the picture).
-            SettingRow(Icons.AutoMirrored.Outlined.Label, "Basic sorting", "set_labelSorting", "natural sorting ml kit labels smart categories",
-                checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
         if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(
@@ -500,7 +496,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "file bytes to confirm identical copies (not kept); and, for videos, technical details and three small frames to suggest duplicates. " +
         "Not read: the location saved in photos, contacts, accounts, microphone or camera. The app does not recognise or identify faces.",
     "Scan" to "Runs on the phone when you start it, for new photos after your first scan, or daily if you turn on Auto-scan. It finds what a picture shows, how sharp and bright it is, and which files are copies or look alike. " +
-        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart sorting on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike.",
+        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart scan on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike.",
     "Read text in photos" to "Runs on the phone. During scans, text is read in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images; you can turn this off. Other photos are read only when you ask. " +
         "The text is kept, with details found in it such as shop, date, total and reference number. " +
         "Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving licence) is stored encrypted.",
@@ -519,7 +515,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "See policies.google.com/technologies/partner-sites",
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
-    "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart sorting needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart scan needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
     "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
         "Google shows us order records, such as the order number, plan, price, country and date, so we can handle refunds and taxes. We never receive your card or bank details. " +
         "The phone keeps the day the free trial started and whether Pro is on. Google Play services keeps the start day on the phone after an uninstall while Android's Backup is on, so a reinstall continues the same trial. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",

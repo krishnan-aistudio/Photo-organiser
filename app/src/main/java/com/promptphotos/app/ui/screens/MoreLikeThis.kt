@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "More like this": photos that look like the open one, from what Smart sorting's picture model saw
+  "More like this": photos that look like the open one, from what Smart scan's picture model saw
   (domain/PhotoSearch.kt). A strip under the photo shows the closest ones; "See all" opens them as a grid.
 */
 
@@ -108,10 +108,10 @@ fun PictureSearchNote(vm: AppViewModel, modifier: Modifier = Modifier) {
     if (vm.photos.none { it.info != null }) return
     // After the trial a scan no longer looks at pictures, so offering one would lead nowhere.
     if (ProFeature.VISUAL_SORT.isPro && !vm.proUnlocked) {
-        if (vm.picturesMissing || !vm.visualSort) Banner("Finding photos by what they show needs Smart sorting, a Pro feature.", modifier = modifier) {
+        if (vm.picturesMissing || !vm.visualSort) Banner("Finding photos by what they show needs Smart scan, a Pro feature.", modifier = modifier) {
             TextButton(onClick = { vm.askUpgrade(ProFeature.VISUAL_SORT) }, modifier = Modifier.testTag("pictureSearchPro")) { Text("Upgrade") }
         }
-    } else if (!vm.visualSort) Banner("Turn on Smart sorting to find photos by what they show.", modifier = modifier) {
+    } else if (!vm.visualSort) Banner("Turn on Smart scan to find photos by what they show.", modifier = modifier) {
         TextButton(onClick = { vm.updateVisualSort(true) }, modifier = Modifier.testTag("pictureSearchOn")) { Text("Turn on and scan") }
     } else if (vm.picturesMissing && !vm.scanning) Banner("Scan once more to find photos by what they show.", modifier = modifier) {
         TextButton(onClick = { vm.startScan() }, modifier = Modifier.testTag("pictureSearchScan")) { Text("Scan now") }

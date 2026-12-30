@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  Finding photos by what they show, with what Smart sorting's picture model saw (its 512 numbers per
+  Finding photos by what they show, with what Smart scan's picture model saw (its 512 numbers per
   photo, kept as PictureVector): search by description ("red car", "kids on a beach"), "More like this",
   and shots of the same scene for the Similar photos clean-up. Pure Kotlin, no network; the words search
   understands ship in the app's assets (tools/visual/make_search.py, docs/PHOTO_SEARCH.md).

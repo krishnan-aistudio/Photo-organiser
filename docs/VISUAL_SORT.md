@@ -1,6 +1,6 @@
-# Smart sorting (picture model)
+# Smart scan (picture model)
 
-A small picture model (41 MB) is packed in the app. While Settings → **Smart sorting** is on (the default), the scan
+A small picture model (41 MB) is packed in the app. While Settings → **Smart scan** is on (the default), the scan
 matches every photo against short descriptions ("a photo of food", "a photo of a temple"). The
 best match is one more piece of evidence for Smart Categories, next to ML Kit labels and the text
 read from the photo. It runs on the phone, on the scan's 720 px thumbnail; no photo is sent anywhere.
@@ -16,7 +16,7 @@ The same look at each photo also finds subjects for new categories: see [NEW_CAT
   `VisualSortTest` checks its SHA-256. A new model file also needs new prompt tables.
   Older app versions download it: from the website repository's `models/`, or before 26 December 2026 from this repository's
   release `model-tinyclip-v1`. Keep both files while those versions are in use.
-- **Updating from a version that downloaded it:** the downloaded copy is deleted, and Smart sorting stays on or off as it was.
+- **Updating from a version that downloaded it:** the downloaded copy is deleted, and Smart scan stays on or off as it was.
 - The text half ran once on a computer: the prompt embeddings are in
   `app/src/main/assets/visual/prompts-v2.bin` (243 KB). The prompts are in `tools/visual/prompts.py`.
 - **Why not MobileCLIP:** Apple's MobileCLIP weights are under the Apple ML Research licence, which
@@ -32,8 +32,9 @@ The same look at each photo also finds subjects for new categories: see [NEW_CAT
 - Once the model has looked at a photo, ML Kit labels no longer decide food, nature, sports,
   religious, events or places (user rule 2026-12-19): the model does. Labels still count for what
   it doesn't decide (gadgets, memes, selfies, QR codes, boards, documents, maps).
-- Settings → **Basic sorting** (off by default) turns the ML Kit label rules off for every
-  category; text, folders, file details and the picture model still count. Switching it re-sorts.
+- **Basic sorting** (the ML Kit label rules) has no setting. It is off while Smart scan is on, and
+  takes over by itself while Smart scan is off (user rule 2026-12-30). Text, folders and file details
+  count either way, and so does what the model already saw in a photo. Switching Smart scan re-sorts.
 
 ## Accuracy (618 labelled real photos)
 
