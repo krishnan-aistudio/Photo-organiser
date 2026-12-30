@@ -74,7 +74,7 @@ object PlayBilling {
     /** The product as last loaded; Google Play needs it to start a purchase. */
     @Volatile private var product: ProductDetails? = null
 
-    /** Checks with Google Play whether a subscription or its free trial is running. Called when the app starts and each time it comes back to the front. */
+    /** Checks with Google Play whether Pro is paid. Called when the app starts and each time it comes back to the front. */
     fun refresh(ctx: Context) = checkPurchases(ctx.applicationContext, restoring = false)
 
     /** The "Restore" button: the same check, with an answer for the user. */
@@ -176,7 +176,7 @@ object PlayBilling {
             emit(
                 when {
                     !restoring -> ShopEvent.CHECKED
-                    ProAccess.subscribed(ctx) -> ShopEvent.RESTORED
+                    ProAccess.paid(ctx) -> ShopEvent.RESTORED
                     online -> ShopEvent.NOTHING_TO_RESTORE
                     else -> ShopEvent.UNREACHABLE
                 },
@@ -209,7 +209,7 @@ object PlayBilling {
         val seen = purchases.map {
             ProPurchase(it.productIds(), it.purchaseState == Purchase.PurchaseState.PURCHASED, it.purchaseState == Purchase.PurchaseState.PENDING)
         }
-        ProAccess.setSubscribed(ctx, ProOffers.paidAfter(ProAccess.subscribed(ctx), seen, online))
+        ProAccess.setPaid(ctx, ProOffers.paidAfter(ProAccess.bought(ctx), seen, online))
         pending = seen.any { it.pending && PRO_PRODUCT_ID in it.products }
         // Google refunds a purchase the app doesn't confirm within three days. If this fails, the next check tries again.
         purchases.filter { it.purchaseState == Purchase.PurchaseState.PURCHASED && !it.isAcknowledged }.forEach { p ->

@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  On-device tests of FrameSort Pro off (with and without a free trial to offer) and on. The emulator
+  On-device tests of FrameSort Pro in its three states: free trial, trial over, and paid. The emulator
   has no Google Play payments, so the plans in the Upgrade dialog are samples; buying itself is tested
   by hand with a licence tester (docs/PRO_PAYMENTS.md).
 */
@@ -65,16 +65,16 @@ class ProE2ETest {
         TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
         TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork()
         PlayBilling.plans = listOf(
-            ProOffer("yearly", "sample", "₹499.00", 499_000_000, "INR", "P1Y", freeDays = 7),
-            ProOffer("monthly", "sample", "₹79.00", 79_000_000, "INR", "P1M", freeDays = 7),
+            ProOffer("yearly", "sample", "₹499.00", 499_000_000, "INR", "P1Y"),
+            ProOffer("monthly", "sample", "₹79.00", 79_000_000, "INR", "P1M"),
         )
     }
 
-    /** Pro back on, so the other tests see every feature. */
+    /** Back to a fresh trial, so the other tests see every feature. */
     @After fun tearDown() {
         // A scan started by the app must not run on into the next test.
         ScanScheduler.stop(ctx)
-        ProAccess.pretend(ctx, true)
+        ProAccess.startTrialNow(ctx)
         PlayBilling.plans = emptyList()
         val uris = media.uris.map { it.toString() }
         media.deleteAll()
@@ -101,48 +101,32 @@ class ProE2ETest {
 
     private fun tab(i: Int) { rule.onNodeWithTag("tab_$i").performClick(); rule.waitForIdle() }
 
-    /** A new user: PRO marks, and Settings offers the free trial with what it costs afterwards. */
-    @Test fun newUserIsOfferedTheFreeTrial() {
-        ProAccess.pretend(ctx, false)
+    /** Trial: everything opens, and Settings offers the plans. */
+    @Test fun trialShowsPlansAndLocksNothing() {
+        ProAccess.startTrialNow(ctx)
         open {
-            assertTrue("ads without Pro", count("adBanner") > 0)
             tab(Tabs.CLEANUP)
             shot("40_pro_cleanup_badges")
+            rule.onNodeWithTag("clean_similar").performClick()
+            rule.waitForIdle()
+            assertEquals("no overlay in the trial", 0, count("proOverlay"))
+            rule.activityBack()
             tab(Tabs.ORGANISE)
             shot("41_pro_organise_badges")
             rule.onNodeWithTag("settingsButton").performClick()
             rule.onNodeWithTag("set_pro").performClick()
             rule.onNodeWithTag("plan_yearly").assertIsSelected()
-            rule.onNodeWithText("7 days free, then ₹499.00 a year", substring = true).assertIsDisplayed()
             rule.onNodeWithTag("plan_monthly").performClick()
             rule.onNodeWithTag("plan_monthly").assertIsSelected()
-            rule.onNodeWithText("7 days free, then ₹79.00 a month", substring = true).assertIsDisplayed()
             rule.onNodeWithTag("plan_yearly").performClick()
-            rule.onNodeWithText("Start 7-day free trial").assertIsDisplayed()
             plansAnswered()
             shot("42_pro_plans_trial")
         }
     }
 
-    /** An account that had the trial (after a reinstall, for one) sees the price only. */
-    @Test fun noSecondTrial() {
-        ProAccess.pretend(ctx, false)
-        PlayBilling.plans = PlayBilling.plans.map { it.copy(freeDays = 0) }
-        open {
-            tab(Tabs.CLEANUP)
-            rule.onNodeWithTag("clean_similar").performClick()
-            rule.onNodeWithText("Upgrade").performClick()
-            rule.onNodeWithTag("plan_yearly").assertIsSelected()
-            assertEquals(0, rule.onAllNodesWithText("days free", substring = true).fetchSemanticsNodes().size)
-            assertEquals(0, rule.onAllNodesWithText("free trial", substring = true).fetchSemanticsNodes().size)
-            plansAnswered()
-            shot("44_pro_plans_no_trial")
-        }
-    }
-
-    /** Without Pro: Pro screens are covered, Pro actions open the plans, free screens still work. */
-    @Test fun withoutProItsFeaturesAreLocked() {
-        ProAccess.pretend(ctx, false)
+    /** Trial over: Pro screens are covered, Pro actions open the plans, free screens still work. */
+    @Test fun afterTheTrialProIsLocked() {
+        ProAccess.expireTrial(ctx)
         open {
             tab(Tabs.CLEANUP)
             rule.onNodeWithTag("clean_duplicates").performClick()
@@ -154,6 +138,8 @@ class ProE2ETest {
             shot("43_pro_locked_screen")
             rule.onNodeWithTag("proUpgrade").performClick()
             rule.onNodeWithTag("upgradeDialog").assertIsDisplayed()
+            plansAnswered()
+            shot("44_pro_plans_trial_ended")
             notNow()
             rule.onNodeWithTag("proBack").performClick()
             // The prompt box doesn't run; it opens the plans.
@@ -180,13 +166,13 @@ class ProE2ETest {
         }
     }
 
-    /** Smart sorting, on by default, looks at photos only while Pro is on, and catches up once it is. */
-    @Test fun smartSortingNeedsPro() = runBlocking {
+    /** Smart sorting, on by default, stops looking at new photos when the trial is over and catches up once paid. */
+    @Test fun smartSortingPausesAfterTheTrial() = runBlocking {
         val prefs = Prefs(ctx)
         val before = prefs.visualSort
         try {
             prefs.visualSort = true
-            ProAccess.pretend(ctx, false)
+            ProAccess.expireTrial(ctx)
             val lib = Library.get(ctx)
             lib.clearScans()
             val mine = media.uris.map { it.toString() }.toSet()
@@ -194,7 +180,7 @@ class ProE2ETest {
             TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
             assertTrue("the free scan still ran", lib.indexedCount > 0)
             assertEquals("no photo was looked at", mine.size, waiting())
-            ProAccess.pretend(ctx, true)
+            ProAccess.pretendPaid(ctx)
             TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()
             assertEquals("all were looked at", 0, waiting())
         } finally {
@@ -202,9 +188,10 @@ class ProE2ETest {
         }
     }
 
-    /** Pro on: nothing is locked, no ads, and Settings leads to the subscription. */
-    @Test fun proHasNoAdsAndNoLocks() {
-        ProAccess.pretend(ctx, true)
+    /** Paid: nothing is locked, no ads, and Settings leads to the subscription. */
+    @Test fun paidHasNoAdsAndNoLocks() {
+        ProAccess.expireTrial(ctx)
+        ProAccess.pretendPaid(ctx)
         open {
             assertEquals("no ad banner", 0, count("adBanner"))
             tab(Tabs.CLEANUP)

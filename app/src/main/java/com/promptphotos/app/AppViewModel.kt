@@ -27,6 +27,7 @@ import androidx.work.WorkManager
 import com.promptphotos.app.data.DeviceInfo
 import com.promptphotos.app.pro.PlayBilling
 import com.promptphotos.app.pro.ProAccess
+import com.promptphotos.app.pro.TrialMemory
 import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.pro.ShopEvent
 import com.promptphotos.app.data.Library
@@ -286,7 +287,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Locks or unlocks one top-level category. */
     fun setCategoryLocked(key: String, locked: Boolean) {
-        // New locks need Pro; existing locks can always be opened and removed.
+        // After the trial, new locks need Pro; existing locks can always be opened and removed.
         if (locked && !proAllows(ProFeature.LOCKED_CATEGORIES)) return
         lockedCategories = if (locked) lockedCategories + key else lockedCategories - key
         prefs.lockedCategories = lockedCategories
@@ -1249,16 +1250,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Shows a snackbar message. */
     fun showFeedback(text: String) { feedback = text; feedbackId++ }
 
-    // ---------- Pro (a Google Play subscription, with its free trial) ----------
+    // ---------- Pro (7-day free trial, then paid) ----------
 
-    /** Pro features can be used now. Refreshed when Google Play answers and by the test switch. */
-    var proUnlocked by mutableStateOf(ProAccess.unlocked(app))
+    /** Trial, trial over, or paid. Refreshed when a Pro screen opens and by the test switches. */
+    var proStatus by mutableStateOf(ProAccess.status(app))
         private set
+    /** Pro features can be used now. */
+    val proUnlocked: Boolean get() = proStatus.unlocked
     /** The feature the Upgrade dialog is shown for, or null. */
     var upgradeFor by mutableStateOf<ProFeature?>(null)
 
-    /** Reads the stored Pro status again. */
-    fun refreshPro() { proUnlocked = ProAccess.unlocked(getApplication()) }
+    /** Reads the Pro status again (the trial may have ended while the app was open). */
+    fun refreshPro() { proStatus = ProAccess.status(getApplication()) }
 
     /** Opens the Upgrade dialog for [feature]. */
     fun askUpgrade(feature: ProFeature) { upgradeFor = feature }
@@ -1272,13 +1275,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Asks Google Play whether Pro is (still) paid; the answer arrives in [onShopEvent]. Called on every return to the app. */
-    fun checkPro() { refreshPro(); PlayBilling.refresh(getApplication()) }
+    fun checkPro() {
+        refreshPro()
+        // After a reinstall, go on with the earlier trial.
+        TrialMemory.sync(getApplication()) { refreshPro() }
+        PlayBilling.refresh(getApplication())
+    }
 
     /** Google Play answered: update the Pro status and tell the user what they need to know. */
     private fun onShopEvent(e: ShopEvent) {
         val wasLocked = !proUnlocked
         refreshPro()
-        // Smart sorting and text reading are off without Pro: catch up on the photos added since.
+        // Smart sorting and text reading paused when the trial ended: catch up on the photos added since.
         if (wasLocked && proUnlocked && access != Access.NONE && lib.indexedCount > 0) startScan("pro")
         when (e) {
             ShopEvent.CHECKED -> {}
@@ -1290,8 +1298,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Settings > Pro test switch (test builds only): act as subscribed, or not. */
-    fun proTest(on: Boolean) { ProAccess.pretend(getApplication(), on); refreshPro() }
+    /** Test switches (Settings > Pro test switches): restart the trial, end it, or act as paid. */
+    fun proTestStartTrial() { ProAccess.startTrialNow(getApplication()); refreshPro() }
+    fun proTestExpire() { ProAccess.expireTrial(getApplication()); refreshPro() }
+    fun proTestPaid() { ProAccess.pretendPaid(getApplication()); refreshPro() }
 
     // ---------- deletion (one central service: MediaDeletionManager) ----------
 

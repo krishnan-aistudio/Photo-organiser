@@ -97,6 +97,8 @@ import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.domain.plural
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import com.promptphotos.app.ui.components.BackTopBar
@@ -117,7 +119,7 @@ private class SettingRow(
     val value: String? = null,
     val checked: Boolean? = null,
     val pro: Boolean = false,
-    /** Pro feature while Pro is off: the row shows a lock and only opens the Upgrade dialog. */
+    /** Pro feature after the free trial: the row shows a lock and only opens the Upgrade dialog. */
     val proLocked: Boolean = false,
     val onClick: () -> Unit,
 )
@@ -199,16 +201,21 @@ fun SettingsScreen(vm: AppViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val b = vm.backup
 
-    /** Without Pro, a Pro row only opens the Upgrade dialog. */
+    val pro = vm.proStatus
+    /** After the trial a Pro row only opens the Upgrade dialog. */
     fun locked(f: ProFeature) = f.isPro && !vm.proUnlocked
     fun proTap(f: ProFeature, open: () -> Unit): () -> Unit = { if (locked(f)) vm.askUpgrade(f) else open() }
     val groups: List<List<SettingRow>> = listOf(
-        // Pro status; tapping opens the plans, or the running subscription. The test switch shows only while PRO_TEST_MENU is on.
+        // Pro status; tapping opens the plans, or the running subscription. The test switches show only while PRO_TEST_MENU is on.
         buildList {
             add(SettingRow(Icons.Outlined.WorkspacePremium, "FrameSort Pro", "set_pro", "pro upgrade trial subscription buy manage cancel restore",
-                if (vm.proUnlocked) "On" else null) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
+                when (pro.state) {
+                    ProState.PAID -> "On"
+                    ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
+                    ProState.EXPIRED -> "Trial ended"
+                }) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
             if (BuildConfig.PRO_TEST_MENU) add(
-                SettingRow(Icons.Outlined.Science, "Pro test switch", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
+                SettingRow(Icons.Outlined.Science, "Pro test switches", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
             )
         },
         listOf(
@@ -334,7 +341,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     val title = when (page) {
         SettingsPages.TEXT -> "Read text in photos"
         SettingsPages.BACKUP -> "Google Drive backup"
-        SettingsPages.PRO_TEST -> "Pro test switch"
+        SettingsPages.PRO_TEST -> "Pro test switches"
         else -> "About"
     }
     Scaffold(
@@ -361,7 +368,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                             }
                         }
                         SettingsPages.BACKUP -> BackupSettings(vm)
-                        SettingsPages.PRO_TEST -> ProTestSwitch(vm)
+                        SettingsPages.PRO_TEST -> ProTestSwitches(vm)
                         else -> {
                             Text("FrameSort – Gallery Organizer", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -503,7 +510,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Storage and deletion" to "Data is kept in the app's private storage, which other apps can't read, until you delete it. It holds no full copies of your photos, only temporary small previews. Android backup is off for this app. " +
         "Settings → Clear scan data removes scan results, text, fingerprints, picture summaries, automatic categories and scan history; albums, favourites and your own changes stay. " +
         "Settings → Organisation status → Clear derived data removes labels, text, picture summaries and automatic categories; Clear history there removes recently viewed. Search → Recent → Clear removes recent searches. " +
-        "Uninstalling the app removes everything it stored. Clear storage in Android's settings clears only temporary files. " +
+        "Uninstalling the app removes everything it stored, except the day the free trial started (see Payments). Clear storage in Android's settings clears only temporary files. " +
         "When you delete a photo, the scan results kept for it are removed too.",
     "What leaves your phone" to "The app never sends your photos, videos, file names, text, labels, categories or searches to us or to the services below.",
     "Ads (Google AdMob)" to "A banner ad can appear at the bottom of the app's screens. Google's ad software automatically collects and shares, for advertising, analytics and fraud prevention: " +
@@ -513,9 +520,9 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
     "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart sorting needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
-    "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account, and remembers whether that account has had the free trial. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
+    "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
         "Google shows us order records, such as the order number, plan, price, country and date, so we can handle refunds and taxes. We never receive your card or bank details. " +
-        "The phone keeps only whether Pro is on. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",
+        "The phone keeps the day the free trial started and whether Pro is on. Google Play services keeps the start day on the phone after an uninstall while Android's Backup is on, so a reinstall continues the same trial. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
@@ -553,11 +560,19 @@ fun PrivacyPolicyScreen(vm: AppViewModel) {
     }
 }
 
-/** Turns Pro on or off without paying, so both states can be tried. */
+/** Test switches for the free trial and Pro, so every state can be tried without paying. */
 @Composable
-private fun ProTestSwitch(vm: AppViewModel) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("Pretend Pro is on", fontSize = 17.sp, modifier = Modifier.weight(1f))
-        Switch(checked = vm.proUnlocked, onCheckedChange = { vm.proTest(it) }, modifier = Modifier.testTag("proTestSwitch"))
-    }
+private fun ProTestSwitches(vm: AppViewModel) {
+    val s = vm.proStatus
+    Text(
+        when (s.state) {
+            ProState.PAID -> "Now: Pro (paid)"
+            ProState.TRIAL -> "Now: trial, ${plural(s.daysLeft, "day")} left"
+            ProState.EXPIRED -> "Now: trial ended, not paid"
+        },
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("proTestState"),
+    )
+    Button(onClick = { vm.proTestStartTrial() }, modifier = Modifier.fillMaxWidth().testTag("proTestTrial")) { Text("Start trial") }
+    OutlinedButton(onClick = { vm.proTestExpire() }, modifier = Modifier.fillMaxWidth().testTag("proTestExpire")) { Text("Skip to day 8 (trial ended)") }
+    OutlinedButton(onClick = { vm.proTestPaid() }, modifier = Modifier.fillMaxWidth().testTag("proTestPaid")) { Text("Pretend I paid") }
 }

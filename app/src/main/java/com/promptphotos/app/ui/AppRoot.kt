@@ -129,6 +129,7 @@ import com.promptphotos.app.ui.screens.DocsTab
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
 import com.promptphotos.app.ui.screens.SettingsPages
 import com.promptphotos.app.ui.components.ProGate
 import com.promptphotos.app.ui.components.UpgradeDialog
@@ -136,7 +137,7 @@ import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
 
-/** The Pro feature a screen belongs to, so it gets the Upgrade overlay without Pro; null for free screens. */
+/** The Pro feature a screen belongs to, so it gets the Upgrade overlay after the trial; null for free screens. */
 private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
     Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
     Route.Blurred -> ProFeature.BLURRED_PHOTOS
@@ -245,9 +246,9 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
         onDispose { }
     }
 
-    // Without Pro, one ad banner sits under every screen; the screens above it lose the
-    // navigation-bar space it takes. With Pro (free trial included): no banner anywhere.
-    val showAds = BuildConfig.ADS_ENABLED && !vm.proUnlocked
+    // Until Pro is bought, one ad banner sits under every screen; the screens above it lose the
+    // navigation-bar space it takes. Paid: no banner anywhere.
+    val showAds = BuildConfig.ADS_ENABLED && vm.proStatus.state != ProState.PAID
     Column(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().weight(1f).then(if (showAds) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
     // The screen for the route on top of the stack. Locked category screens ask for unlock first.
@@ -260,7 +261,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     // so Back returns to the same spot instead of the top. Keyed by stack position + route.
     val key = screenKey(vm.stack.lastIndex, r)
     screenStates.SaveableStateProvider(key) {
-    // Pro screens get the Upgrade overlay without Pro.
+    // Pro screens get the Upgrade overlay once the free trial is over.
     ProGate(vm, proFeatureOf(vm, r)) {
     when (r) {
         Route.Main -> MainTabs(vm, access)
@@ -345,7 +346,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     DeleteMediaDialog(vm)
     // Shown instead of the first scan the user starts (any screen).
     ScanSetupDialog(vm)
-    // The Upgrade dialog (from the Pro overlay or a locked Pro action).
+    // The Upgrade dialog (Pro overlay or a Pro switch after the trial).
     UpgradeDialog(vm)
 }
 

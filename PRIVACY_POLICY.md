@@ -47,7 +47,7 @@ accounts, microphone or camera. It does not recognise or identify faces.
 | **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
 | **Search and prompts** | Runs on the phone | Your last 10 searches and the prompt results you save |
 | **Viewing** | Remembers what you opened and where you stopped a video | Recently viewed, favourites and video positions |
-| **FrameSort Pro** | Remembers whether Google Play says you have Pro | Whether Pro is on |
+| **FrameSort Pro** | Counts the free trial and remembers whether Google Play says you have Pro | The day the trial started, and whether Pro is on |
 | **Clean up** | Suggests duplicates, similar, large and blurred items. You choose what to delete | A history of scans and clean-ups (counts and sizes) |
 
 Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving
@@ -65,7 +65,9 @@ off for the app, so this data is not copied to a cloud backup. It is kept until 
   categories, and keeps the fingerprints.
 - **Settings → Organisation status → Clear history** removes the recently viewed list.
 - **Search → Recent → Clear** removes your recent searches.
-- **Uninstalling the app** removes everything it stored. This is the way to delete all of it at
+- **Uninstalling the app** removes everything it stored except the day the free trial started. Google Play
+  services keeps that date on your phone, so that a reinstall continues the same trial, for as long as Android's
+  Backup is on (Settings → Google → Backup). It says nothing about you or your photos. This is the way to delete all of it at
   once: *Clear storage* in Android's settings opens the app's own Storage screen, which clears
   only temporary files.
 
@@ -98,8 +100,7 @@ to the services below. These parts of the app use the internet:
    GitHub sees your IP address, as with any download.
    See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).
 4. **Payments: Google Play.** If you buy FrameSort Pro, Google Play takes the payment under your
-   Google account, and remembers whether that account has had the free trial. The app asks Google
-   Play for the prices and whether your subscription is running;
+   Google account. The app asks Google Play for the prices and whether your subscription is running;
    the Google Play software it uses may also send Google technical diagnostics. Google
    shows us order records, such as the order number, plan, price, country and date, so we can handle
    refunds and taxes. We never receive your card or bank details.

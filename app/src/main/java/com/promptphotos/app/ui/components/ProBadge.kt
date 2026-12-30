@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   The Pro look: the small "PRO" badge next to Pro feature titles, the overlay that covers a Pro
-  screen without Pro, and the Upgrade dialog with the plans from Google Play.
+  screen once the free trial is over, and the Upgrade dialog with the plans from Google Play.
 */
 
 package com.promptphotos.app.ui.components
@@ -58,6 +58,7 @@ import com.promptphotos.app.domain.plural
 import com.promptphotos.app.pro.PlayBilling
 import com.promptphotos.app.pro.ProOffer
 import com.promptphotos.app.pro.ProOffers
+import com.promptphotos.app.pro.ProState
 import com.promptphotos.app.pro.ShopState
 import com.promptphotos.app.ui.findActivity
 
@@ -80,12 +81,12 @@ fun ProBadge(modifier: Modifier = Modifier) {
 }
 
 /**
- * Shows [content]; when [feature] is a Pro feature and Pro is off,
+ * Shows [content]; when [feature] is a Pro feature and Pro is locked (trial over, not bought),
  * covers it with a see-through overlay that takes every touch and offers Upgrade or Back.
  */
 @Composable
 fun ProGate(vm: AppViewModel, feature: ProFeature?, content: @Composable () -> Unit) {
-    // The subscription may have ended since the last check.
+    // The trial may have ended since the last check.
     LaunchedEffect(feature) { if (feature != null) vm.refreshPro() }
     Box(Modifier.fillMaxSize()) {
         content()
@@ -93,15 +94,9 @@ fun ProGate(vm: AppViewModel, feature: ProFeature?, content: @Composable () -> U
     }
 }
 
-/** Days of the free trial Google Play offers this account, or null once it had one (or while unknown). */
-private fun freeDays(): Int? = PlayBilling.plans.maxOfOrNull { it.freeDays }?.takeIf { it > 0 }
-
 /** The overlay itself: a dimmed cover with a card in the middle. */
 @Composable
 private fun ProOverlay(vm: AppViewModel, feature: ProFeature) {
-    val ctx = LocalContext.current
-    // So the button can say whether this Google account can still have the free trial.
-    LaunchedEffect(Unit) { if (PlayBilling.plans.isEmpty()) PlayBilling.loadPlans(ctx) }
     Box(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f))
@@ -114,8 +109,8 @@ private fun ProOverlay(vm: AppViewModel, feature: ProFeature) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ProBadge()
                 Text(feature.title, fontWeight = FontWeight.Bold, fontSize = 20.sp, textAlign = TextAlign.Center)
-                Text("Part of FrameSort Pro", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { vm.askUpgrade(feature) }, modifier = Modifier.fillMaxWidth().testTag("proUpgrade")) { Text(freeDays()?.let { "Try free for ${plural(it, "day")}" } ?: "Upgrade") }
+                Text("Free trial ended", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { vm.askUpgrade(feature) }, modifier = Modifier.fillMaxWidth().testTag("proUpgrade")) { Text("Upgrade") }
                 if (vm.stack.size > 1) TextButton(onClick = { vm.pop() }, modifier = Modifier.testTag("proBack")) { Text("Back") }
             }
         }
@@ -127,7 +122,7 @@ private fun ProOverlay(vm: AppViewModel, feature: ProFeature) {
 fun UpgradeDialog(vm: AppViewModel) {
     val feature = vm.upgradeFor ?: return
     val ctx = LocalContext.current
-    val paid = vm.proUnlocked
+    val paid = vm.proStatus.state == ProState.PAID
     // Prices are asked for each time: Google Play refuses a purchase with old ones.
     LaunchedEffect(paid) { if (!paid) PlayBilling.loadPlans(ctx) }
     val plans = PlayBilling.plans
@@ -144,7 +139,11 @@ fun UpgradeDialog(vm: AppViewModel) {
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (paid) "Pro is on. Thank you!" else "${feature.title} and every other Pro feature, without ads.")
+                when {
+                    paid -> Text("Pro is on. Thank you!")
+                    vm.proUnlocked -> Text("Free trial: ${plural(vm.proStatus.daysLeft, "day")} left. Pro keeps every feature and removes ads.")
+                    else -> Text("Your free trial has ended. Upgrade to use ${feature.title} and every Pro feature, without ads.")
+                }
                 if (!paid) {
                     if (PlayBilling.pending) Text("Payment pending. Pro turns on once Google confirms it.", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     when {
@@ -153,8 +152,8 @@ fun UpgradeDialog(vm: AppViewModel) {
                                 plans.forEach { p -> PlanRow(p, ProOffers.savingPercent(p, plans), selected = p == plan) { picked = p.basePlanId } }
                             }
                             Text(
-                                (plan?.takeIf { it.freeDays > 0 }?.let { "${plural(it.freeDays, "day")} free, then ${it.price} ${it.per} until you cancel. Cancel in Google Play before the trial ends and you pay nothing." }
-                                    ?: "Renews automatically. Cancel any time in Google Play."),
+                                (plan?.takeIf { it.freeDays > 0 }?.let { "${plural(it.freeDays, "day")} free, then ${it.price} ${it.per}. " } ?: "") +
+                                    "Renews automatically. Cancel any time in Google Play.",
                                 fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -176,7 +175,7 @@ fun UpgradeDialog(vm: AppViewModel) {
             else Button(
                 onClick = { val act = ctx.findActivity(); if (act != null && plan != null) PlayBilling.buy(act, plan) },
                 enabled = plan != null && !PlayBilling.pending && PlayBilling.state != ShopState.LOADING, modifier = Modifier.testTag("proBuy"),
-            ) { Text(if ((plan?.freeDays ?: 0) > 0) "Start ${plan?.freeDays}-day free trial" else "Upgrade") }
+            ) { Text(if ((plan?.freeDays ?: 0) > 0) "Start free trial" else "Upgrade") }
         },
         dismissButton = { TextButton(onClick = { vm.upgradeFor = null }) { Text(if (paid) "Close" else "Not now") } },
     )

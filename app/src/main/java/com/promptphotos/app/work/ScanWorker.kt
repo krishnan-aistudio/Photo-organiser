@@ -149,7 +149,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
             // ---- stage 2: analysis, and text in pictures likely to carry it (screenshots, paper, saved or
             // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
-            // Pro features run only while Pro is on (results already found stay).
+            // Pro features stop after the free trial unless Pro is bought (results already found stay).
             val proOn = ProAccess.unlocked(ctx)
             val readText = prefs.scanReadsText && (proOn || !ProFeature.READ_TEXT.isPro)
             /** Text read before a language pack was added is read again. */

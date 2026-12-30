@@ -47,7 +47,7 @@ Android 10 (API 29) and newer.
 | Background scan | WorkManager with a progress notification. Three stages: copies (SHA-256), analysis (labels, fingerprint, sharpness, brightness), organise (categories, screenshot type, document details). **Text in pictures (OCR)** is read during the scan only for screenshots and pictures likely to carry text (ML Kit labels such as Paper, Receipt, Poster, Newspaper, or chat/download/scan folders and document-like file names; `IndexPolicy.needsScanText`, Settings switch "Read text while scanning"); any other photo on request: "Read text" on a photo, "Read text (OCR)" on a selection, or Settings → Text in photos → "Read text in all photos" (`TextReadWorker`, a 1600 px read on the phone), after which receipts, screenshot types, text search and Smart Categories use it. Incremental: only new, changed or older-method items are processed. Results are written to Room in batches, so a stopped or killed scan resumes. **New photos** are noticed with a WorkManager content-URI trigger even when the app is closed (on by default after the first scan), plus the optional daily **Auto-scan** while charging. |
 | Organisation screen | Scanned, categorised and pending counts, status, last scan, counts per category, and privacy controls: re-sort everything, clear labels/text/categories (keeps your edits), clear view history. |
 | Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, text in photos (OCR on request), privacy policy, ad privacy choices, photo access, help & support, version. |
-| Storage screen | *Clear storage* in the phone's Settings opens this screen (`ManageSpaceActivity`) instead of erasing the app. Albums, categories and settings are kept; only temporary files can be cleared. Uninstalling still removes everything. |
+| Storage screen | *Clear storage* in the phone's Settings opens this screen (`ManageSpaceActivity`) instead of erasing the app. Albums, categories and settings are kept; only temporary files can be cleared. Uninstalling removes everything except the day the free trial started. |
 | **Google Drive backup** | Optional. Settings → Google Drive backup → *Sign in with Google*, then pick Smart Categories and your albums. Their photos are uploaded to **FrameSort/<category>** in your own Drive (one folder per category or album), once a day and on *Back up now*, Wi-Fi only by default, optionally only while charging. New and edited photos only; the app asks only for the `drive.file` permission (it sees only what it creates). Photos only: category lists are not uploaded. *Sign out* stops it and removes access. Needs a Google Cloud OAuth setup, see [docs/GOOGLE_DRIVE_BACKUP.md](docs/GOOGLE_DRIVE_BACKUP.md). |
 | Ads | AdMob banners on Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
 
@@ -98,7 +98,7 @@ app/src/main/java/com/promptphotos/app/
   permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
   organise/                   Prompt organiser (Planner, Organizer) from v1
   ads/Ads.kt                  AdMob + UMP consent + labelled banner
-  pro/                        FrameSort Pro: which features, Google Play payments and free trial
+  pro/                        FrameSort Pro: which features, free trial, Google Play payments
   ui/
     AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
     theme/Theme.kt            Design system (colours, shapes, type)
@@ -176,9 +176,8 @@ form must declare the AdMob SDK.
 
 ## FrameSort Pro (payments)
 
-The app is free to install. Pro features need a subscription bought through Google Play, which starts
-with a 7-day free trial and also removes the ads. Google allows one trial per account, also after a
-reinstall. Prices and the trial are set in Play Console, never in the code. Product
+The app is free to install. Pro features work for 7 days without payment details, then need a
+subscription bought through Google Play, which also removes the ads. Prices are set in Play Console, never in the code. Product
 names, setup and testing: [docs/PRO_PAYMENTS.md](docs/PRO_PAYMENTS.md).
 
 ## Tests
