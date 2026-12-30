@@ -97,6 +97,10 @@ import com.promptphotos.app.domain.formatBytes
 import com.promptphotos.app.domain.formatDuration
 import com.promptphotos.app.domain.plural
 import com.promptphotos.app.ui.AccessActions
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.ui.components.ProBadge
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Box
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.SettingsAction
 import com.promptphotos.app.ui.components.FloatingBarSpace
@@ -150,7 +154,7 @@ fun CleanUpTab(vm: AppViewModel, access: AccessActions) {
 }
 
 /** One clean-up tool: what it finds and how much, and where it opens. */
-private class CleanupTool(val icon: ImageVector, val tint: Color, val title: String, val detail: String, val tag: String, val open: () -> Unit)
+private class CleanupTool(val icon: ImageVector, val tint: Color, val title: String, val detail: String, val tag: String, val pro: Boolean = false, val open: () -> Unit)
 
 /** The clean-up tools, most useful first. */
 private fun cleanupTools(vm: AppViewModel): List<CleanupTool> {
@@ -159,15 +163,15 @@ private fun cleanupTools(vm: AppViewModel): List<CleanupTool> {
     fun found(n: Int, bytes: Long) = if (n == 0) "None" else "${"%,d".format(n)} · ${formatBytes(bytes)}"
     return buildList {
         add(CleanupTool(Icons.Filled.ContentCopy, Brand.Purple, "Duplicates", found(a.exactFiles, a.exactBytes), "clean_duplicates") { vm.openCleanup(Route.Duplicates) })
-        add(CleanupTool(Icons.Filled.Collections, Brand.Blue, "Similar", found(a.similarFiles, a.similarBytes), "clean_similar") { vm.openCleanup(Route.Similar) })
+        add(CleanupTool(Icons.Filled.Collections, Brand.Blue, "Similar", found(a.similarFiles, a.similarBytes), "clean_similar", ProFeature.SIMILAR_PHOTOS.isPro) { vm.openCleanup(Route.Similar) })
         add(CleanupTool(Icons.Filled.InsertDriveFile, Brand.Amber, "Large files", found(a.large.size, a.largeBytes), "clean_large") { vm.openCleanup(Route.LargeFiles) })
-        add(CleanupTool(Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred", found(a.blurred.size, a.blurredBytes), "clean_blurred") { vm.openCleanup(Route.Blurred) })
+        add(CleanupTool(Icons.Filled.BlurOn, Brand.ChartVideos, "Blurred", found(a.blurred.size, a.blurredBytes), "clean_blurred", ProFeature.BLURRED_PHOTOS.isPro) { vm.openCleanup(Route.Blurred) })
         add(CleanupTool(Icons.Filled.Screenshot, Brand.Cyan, "Screenshots", found(a.screenshots.size, a.breakdown.screenshotBytes), "clean_screenshots") { vm.openCleanup(Route.Screenshots) })
-        if (vm.includeVideos) add(CleanupTool(Icons.Filled.VideoLibrary, Brand.Purple, "Video review", found(a.breakdown.videoCount, a.breakdown.videoBytes), "clean_videos") { vm.push(Route.VideoReview) })
+        if (vm.includeVideos) add(CleanupTool(Icons.Filled.VideoLibrary, Brand.Purple, "Video review", found(a.breakdown.videoCount, a.breakdown.videoBytes), "clean_videos", ProFeature.VIDEO_REVIEW.isPro) { vm.push(Route.VideoReview) })
         if (Build.VERSION.SDK_INT >= 30) add(
             CleanupTool(Icons.Filled.DeleteSweep, Brand.Muted, "Recycle bin", if (vm.trashed.isEmpty()) "Restore" else "Restore ${"%,d".format(vm.trashed.size)}", "clean_bin") { vm.loadTrash(); vm.push(Route.RecycleBin) },
         )
-        add(CleanupTool(Icons.Filled.PieChart, Brand.Green, "Storage", "What uses space", "clean_insights") { vm.push(Route.Insights) })
+        add(CleanupTool(Icons.Filled.PieChart, Brand.Green, "Storage", "What uses space", "clean_insights", ProFeature.STORAGE_INSIGHTS.isPro) { vm.push(Route.Insights) })
     }
 }
 
@@ -176,7 +180,11 @@ private fun cleanupTools(vm: AppViewModel): List<CleanupTool> {
 private fun ToolTile(t: CleanupTool, modifier: Modifier) {
     AppCard(modifier.testTag(t.tag), onClick = t.open, padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(t.icon, t.tint, 36.dp)
+            // The PRO badge sits on the icon's lower edge, so the short names keep their room.
+            Box(contentAlignment = Alignment.BottomCenter) {
+                IconBadge(t.icon, t.tint, 36.dp)
+                if (t.pro) ProBadge(Modifier.offset(y = 7.dp))
+            }
             Column(Modifier.padding(start = 10.dp).weight(1f)) {
                 Text(t.title, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(t.detail, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -212,6 +220,7 @@ fun SimilarScreen(vm: AppViewModel) {
         pendingNote = if (a.pendingScan > 0) "${plural(a.pendingScan, "photo")} not analysed yet. Run a scan to include them." else null,
         emptyTitle = "No similar photos found",
         emptyBody = "No similar photos found.",
+        pro = ProFeature.SIMILAR_PHOTOS.isPro,
     )
 }
 
@@ -219,13 +228,13 @@ fun SimilarScreen(vm: AppViewModel) {
 @Composable
 private fun GroupsScreen(
     vm: AppViewModel, title: String, groups: List<DupGroup>, headline: String, sub: String,
-    pendingNote: String?, emptyTitle: String, emptyBody: String,
+    pendingNote: String?, emptyTitle: String, emptyBody: String, pro: Boolean = false,
 ) {
     val exact = groups.firstOrNull()?.exact ?: title.startsWith("Dup")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title with the number of groups.
-        topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group")) },
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group"), pro = pro) },
         // "Review & delete" bar with the selection size.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
@@ -374,14 +383,14 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
 /** A selectable grid of photos with a header area and the delete bar. */
 @Composable
 private fun SelectGrid(
-    vm: AppViewModel, title: String, subtitle: String, items: List<Photo>,
+    vm: AppViewModel, title: String, subtitle: String, items: List<Photo>, pro: Boolean = false,
     empty: @Composable () -> Unit,
     header: LazyGridScope.() -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title and subtitle.
-        topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle) },
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle, pro = pro) },
         // "Review & delete" bar.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
@@ -463,7 +472,7 @@ fun BlurredScreen(vm: AppViewModel) {
     val a = vm.analysis
     val items = if (low) a.lowSharpness else a.blurred
     SelectGrid(
-        vm, "Blurred Photos", "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low · ${a.clearCount} clear", items,
+        vm, "Blurred Photos", "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low · ${a.clearCount} clear", items, pro = ProFeature.BLURRED_PHOTOS.isPro,
         empty = {
             EmptyState(
                 Icons.Filled.TaskAlt, "Nothing flagged",

@@ -189,7 +189,7 @@ fun SelectionBackHandler(vm: AppViewModel, scope: String) {
 }
 
 /** A secondary action in the selection bar's overflow menu (e.g. "Add to album"). */
-data class SelectionAction(val label: String, val tag: String = "", val onClick: () -> Unit)
+data class SelectionAction(val label: String, val tag: String = "", val pro: Boolean = false, val onClick: () -> Unit)
 
 /**
  * Top bar shown while selecting: Cancel, "N selected" with the total size, Select all (of the
@@ -239,7 +239,7 @@ fun SelectionTopBar(
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     more.forEach { a ->
                         DropdownMenuItem(
-                            text = { Text(a.label) }, enabled = chosen.isNotEmpty(),
+                            text = { Text(a.label) }, enabled = chosen.isNotEmpty(), trailingIcon = if (a.pro) ({ ProBadge() }) else null,
                             onClick = { menu = false; a.onClick() },
                             modifier = if (a.tag.isNotEmpty()) Modifier.testTag(a.tag) else Modifier,
                         )

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.security.LockMethod
 import com.promptphotos.app.security.LockSecret
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.PatternPad
 import kotlinx.coroutines.launch
@@ -64,7 +65,7 @@ fun LockSettingsScreen(vm: AppViewModel) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar("Locked categories", { vm.pop() }) },
+        topBar = { BackTopBar("Locked categories", { vm.pop() }, pro = ProFeature.LOCKED_CATEGORIES.isPro) },
     ) { pad ->
         Column(
             Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),

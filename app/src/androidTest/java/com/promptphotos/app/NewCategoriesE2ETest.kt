@@ -114,6 +114,13 @@ class NewCategoriesE2ETest {
         assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<SmartCategoryWorker>(ctx).build().doWork())
     }
 
+    /** Opens the Organise tab. The bar moves up when the ad loads, so a tap can miss: tap until the tab is open. */
+    private fun openOrganise() = rule.waitUntil(15_000) {
+        rule.onNodeWithTag("tab_${Tabs.ORGANISE}").performClick()
+        rule.waitForIdle()
+        rule.onAllNodesWithTag("organiseEntry").fetchSemanticsNodes().isNotEmpty()
+    }
+
     private fun deviceShot(name: String) {
         rule.waitForIdle()
         Thread.sleep(1000)
@@ -145,7 +152,7 @@ class NewCategoriesE2ETest {
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000) // the library loads
-            rule.onNodeWithTag("tab_${Tabs.ORGANISE}").performClick()
+            openOrganise()
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
             rule.onNodeWithTag("smartCategoriesEntry").performClick()
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("cat_$key").fetchSemanticsNodes().isNotEmpty() }
@@ -174,7 +181,7 @@ class NewCategoriesE2ETest {
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("tab_0").fetchSemanticsNodes().isNotEmpty() }
             Thread.sleep(3000)
-            rule.onNodeWithTag("tab_${Tabs.ORGANISE}").performClick()
+            openOrganise()
             rule.onAllNodes(hasScrollToNodeAction())[0].performScrollToNode(hasTestTag("smartCategoriesEntry"))
             rule.onNodeWithTag("smartCategoriesEntry").performClick()
             rule.waitUntil(15_000) { rule.onAllNodesWithTag("cat_found_from_folder_po-test").fetchSemanticsNodes().isNotEmpty() }

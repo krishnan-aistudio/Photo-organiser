@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.domain.DateFilter
 import com.promptphotos.app.domain.DeviceAlbums
 import com.promptphotos.app.domain.MediaFilter
@@ -170,8 +171,8 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                 vm, items,
                 more = listOf(
                     SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) },
-                    SelectionAction("Change categories…", "sel_categories") { vm.push(Route.SmartCategoryAssign(vm.selection)) },
-                    SelectionAction("Read text (OCR)", "sel_readText") { vm.readText(vm.selection); vm.endSelection() },
+                    SelectionAction("Change categories…", "sel_categories", pro = ProFeature.SMART_CATEGORIES.isPro) { vm.push(Route.SmartCategoryAssign(vm.selection)) },
+                    SelectionAction("Read text (OCR)", "sel_readText", pro = ProFeature.READ_TEXT.isPro) { vm.readText(vm.selection); vm.endSelection() },
                 ),
             ) else LargeTitleHeader(
                 if (video) "Videos" else "Photos",

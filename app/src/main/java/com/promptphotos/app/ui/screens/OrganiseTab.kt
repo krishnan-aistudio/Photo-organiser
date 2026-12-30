@@ -44,6 +44,10 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.permissions.Access
 import com.promptphotos.app.ui.AccessActions
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.ui.components.ProBadge
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import com.promptphotos.app.ui.components.FloatingBarSpace
 import com.promptphotos.app.ui.components.LargeTitleHeader
 import com.promptphotos.app.ui.components.SearchAction
@@ -73,7 +77,7 @@ fun OrganiseTab(vm: AppViewModel, access: AccessActions) {
             item(span = { GridItemSpan(maxLineSpan) }) { ScanCard(vm) }
             item(span = { GridItemSpan(maxLineSpan) }) { PromptBox(vm) }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                SectionTitle("Smart Categories") {
+                SectionTitle("Smart Categories", pro = ProFeature.SMART_CATEGORIES.isPro) {
                     TextButton(onClick = { vm.push(Route.SmartCategories) }, modifier = Modifier.testTag("smartCategoriesEntry")) { Text("View all") }
                 }
             }
@@ -101,8 +105,11 @@ private fun PromptBox(vm: AppViewModel) {
             placeholder = { Text("Organise with a prompt", maxLines = 1) },
             leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) },
             trailingIcon = {
-                IconButton(onClick = { run(vm.prompt) }, enabled = vm.prompt.isNotBlank() && !vm.organizing, modifier = Modifier.testTag("promptGo")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Organise")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (ProFeature.PROMPT_ORGANISE.isPro && vm.prompt.isEmpty()) ProBadge()
+                    IconButton(onClick = { run(vm.prompt) }, enabled = vm.prompt.isNotBlank() && !vm.organizing, modifier = Modifier.testTag("promptGo")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Organise")
+                    }
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),

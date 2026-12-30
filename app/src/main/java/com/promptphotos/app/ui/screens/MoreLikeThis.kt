@@ -34,6 +34,7 @@ import com.promptphotos.app.AppViewModel
 import com.promptphotos.app.Route
 import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.plural
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.Banner
 import com.promptphotos.app.ui.components.EmptyState
@@ -61,7 +62,7 @@ fun MoreLikeThisStrip(vm: AppViewModel, uri: String) {
     val list = alike.orEmpty()
     if (list.isEmpty()) return
     Column(Modifier.testTag("moreLikeThis")) {
-        SectionTitle("More like this") {
+        SectionTitle("More like this", pro = ProFeature.MORE_LIKE_THIS.isPro) {
             TextButton(onClick = { vm.push(Route.MoreLikeThis(uri)) }, modifier = Modifier.testTag("alikeAll")) { Text("See all ${list.size}") }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -84,7 +85,7 @@ fun MoreLikeThisScreen(vm: AppViewModel, uri: String) {
             if (vm.isSelecting(ALIKE_SCOPE)) SelectionTopBar(
                 vm, list,
                 more = listOf(SelectionAction("Add to album") { vm.push(Route.AddToAlbum(vm.selection)) }),
-            ) else BackTopBar("More like this", { vm.pop() }, subtitle = if (alike == null) null else plural(list.size, "photo"))
+            ) else BackTopBar("More like this", { vm.pop() }, subtitle = if (alike == null) null else plural(list.size, "photo"), pro = ProFeature.MORE_LIKE_THIS.isPro)
         },
     ) { pad ->
         LazyVerticalGrid(

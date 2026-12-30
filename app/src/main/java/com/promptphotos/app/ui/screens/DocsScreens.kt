@@ -97,6 +97,7 @@ import com.promptphotos.app.security.IdText
 import com.promptphotos.app.security.IdUnlock
 import com.promptphotos.app.security.SecureWindow
 import com.promptphotos.app.ui.AccessActions
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.AppCard
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.CategoryTile
@@ -140,7 +141,7 @@ fun DocsTab(vm: AppViewModel, access: AccessActions) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            LargeTitleHeader("Docs", subtitle = if (m.access) plural(m.files.size, "file") else null, subtitleTag = "docsCount") { SettingsAction(vm) }
+            LargeTitleHeader("Docs", subtitle = if (m.access) plural(m.files.size, "file") else null, subtitleTag = "docsCount", pro = ProFeature.DOCS.isPro) { SettingsAction(vm) }
         },
     ) { pad ->
         LazyColumn(

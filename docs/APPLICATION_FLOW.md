@@ -403,4 +403,5 @@ puts the photos that show it first, best match first, before the keyword results
 | Change how deletion works | `data/MediaDeletionManager.kt` only |
 | Change the database | entity + DAO, bump the version in `AppDatabase.kt`, add a migration, extend `MigrationTest` |
 | Change colours or fonts | `ui/theme/Theme.kt` |
+| Choose which features show the PRO badge | `PRO_FEATURES` in `pro/ProFeature.kt` (a label only, nothing is locked) |
 | Configure ads | `app/build.gradle.kts` (ids, `adsEnabled`) |
