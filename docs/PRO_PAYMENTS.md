@@ -61,7 +61,8 @@ and a phone that never goes online again keeps the last answer.
 3. Settings → FrameSort Pro → Upgrade. Google's sheet offers "Test card, always approves".
    Test subscriptions renew every few minutes and end by themselves.
 
-A test account gets the free trial once, like everyone else; Google shortens it to a few minutes.
+To try the free trial more than once with the same test account, use Google's **Play Billing Lab** app
+from the Play Store.
 
 Debug builds also have Settings → **Pro test switch** (act as subscribed). Release builds don't,
 because it gives Pro away; `-PproTestMenu=true` adds it. The emulator tests run with Pro on
