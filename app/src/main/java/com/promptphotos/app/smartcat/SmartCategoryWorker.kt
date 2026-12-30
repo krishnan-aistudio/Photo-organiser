@@ -6,6 +6,8 @@
 
 package com.promptphotos.app.smartcat
 
+import com.promptphotos.app.pro.ProAccess
+import com.promptphotos.app.pro.ProFeature
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -79,8 +81,8 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
-            /** Basic sorting, used while Smart scan is off; a change re-sorts every image (no image is read again). */
-            val useLabels = prefs.labelSorting
+            /** Basic sorting, used while Smart scan is off or locked (trial over, not paid); a change re-sorts every image (no image is read again). */
+            val useLabels = prefs.labelSorting || (ProFeature.VISUAL_SORT.isPro && !ProAccess.unlocked(ctx))
             val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.
             val custom = store.customRules().filter { !SmartCatalog.isVideoKey(it.key) }

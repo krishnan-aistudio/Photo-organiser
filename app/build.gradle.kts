@@ -48,6 +48,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
+        // Settings > "Pro test switches" (start trial, end trial, act as paid). They give Pro away, so
+        // only debug builds have them; -PproTestMenu=true adds them to a release build for a private test.
+        buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "false"))
 
         // The bundle holds the same two chip types as the APKs below; Play sends each phone only its own.
         if (buildingBundle) ndk { abiFilters += setOf("arm64-v8a", "armeabi-v7a") }
@@ -84,6 +87,7 @@ android {
         // Debug: Google's test ads.
         debug {
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerAdUnitId\"")
+            buildConfigField("boolean", "PRO_TEST_MENU", "true")
             manifestPlaceholders["admobAppId"] = testAdmobAppId
         }
         release {
@@ -189,6 +193,11 @@ dependencies {
     // Advertising and the consent form required in the EEA/UK
     implementation("com.google.android.gms:play-services-ads:23.6.0")
     implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+
+    // Google Play payments for FrameSort Pro (docs/PRO_PAYMENTS.md)
+    implementation("com.android.billingclient:billing:9.2.1")
+    // Block Store: remembers the free trial's start day across a reinstall (pro/TrialMemory.kt)
+    implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
 
     // Sign in with Google and Drive access for the optional Google Drive backup
     implementation("com.google.android.gms:play-services-auth:22.0.0")

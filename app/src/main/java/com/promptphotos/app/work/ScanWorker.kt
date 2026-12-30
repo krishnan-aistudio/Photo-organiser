@@ -26,6 +26,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.promptphotos.app.pro.ProAccess
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.Prefs
@@ -118,8 +120,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var workersUsed = 0
         var visualOn = false
         try {
-            // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed)
-            if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual") downloadChosen(prefs)
+            // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed,
+            // or once Pro is locked, as they serve only Pro features.
+            if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual" && ProAccess.unlocked(ctx)) downloadChosen(prefs)
 
             /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)
@@ -146,11 +149,13 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
             // ---- stage 2: analysis, and text in pictures likely to carry it (screenshots, paper, saved or
             // downloaded images), so bills, tickets, ID cards and news are sorted without asking.
-            val readText = prefs.scanReadsText
+            // Pro features stop after the free trial unless Pro is bought (results already found stay).
+            val proOn = ProAccess.unlocked(ctx)
+            val readText = prefs.scanReadsText && (proOn || !ProFeature.READ_TEXT.isPro)
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
             /** "Smart scan": the picture model looks at every photo once (new ones during their analysis). */
-            val visual = prefs.visualSort
+            val visual = prefs.visualSort && (proOn || !ProFeature.VISUAL_SORT.isPro)
             visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {

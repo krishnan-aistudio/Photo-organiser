@@ -25,6 +25,11 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.promptphotos.app.data.DeviceInfo
+import com.promptphotos.app.pro.PlayBilling
+import com.promptphotos.app.pro.ProAccess
+import com.promptphotos.app.pro.TrialMemory
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ShopEvent
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.MediaRepo
 import com.promptphotos.app.data.DeletionResult
@@ -282,6 +287,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Locks or unlocks one top-level category. */
     fun setCategoryLocked(key: String, locked: Boolean) {
+        // After the trial, new locks need Pro; existing locks can always be opened and removed.
+        if (locked && !proAllows(ProFeature.LOCKED_CATEGORIES)) return
         lockedCategories = if (locked) lockedCategories + key else lockedCategories - key
         prefs.lockedCategories = lockedCategories
     }
@@ -544,6 +551,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { if (prefs.apiKey.isNotEmpty()) prefs.apiKey = "" }
         viewModelScope.launch { lib.version.collect { invalidate() } }
         viewModelScope.launch { recomputeLoop() }
+        viewModelScope.launch { PlayBilling.events.collect(::onShopEvent) }
         viewModelScope.launch {
             // Mirror the scan job's state and progress into the UI.
             wm.getWorkInfosForUniqueWorkFlow(ScanWorker.NAME).collect { infos ->
@@ -793,6 +801,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Read text during scans on/off; turning it on scans so photos not read yet get read. */
     fun updateScanReadsText(v: Boolean) {
+        if (v && !proAllows(ProFeature.READ_TEXT)) return
         scanReadsText = v; prefs.scanReadsText = v
         if (v) ScanScheduler.runNow(getApplication())
     }
@@ -915,7 +924,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Starts a scan (manual, auto or new-media). The first one the user starts opens the setup popup instead. */
     fun startScan(type: String = "manual") {
-        if (type == "manual" && !prefs.scanSetupDone && lib.indexedCount == 0) scanSetup = true
+        if (type == "manual" && !prefs.scanSetupDone && lib.indexedCount == 0 && ProAccess.unlocked(getApplication())) scanSetup = true
         else ScanScheduler.runNow(getApplication(), type)
     }
 
@@ -954,6 +963,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reads the text in [uris] (videos are skipped). */
     fun readText(uris: Collection<String>) {
+        if (!proAllows(ProFeature.READ_TEXT)) return
         val videos = media.filter { it.isVideo }.mapTo(HashSet()) { it.uri }
         val photos = uris.filter { it !in videos }
         if (photos.isEmpty()) return
@@ -976,6 +986,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reads the text in every photo whose text hasn't been read yet. */
     fun readAllText() {
+        if (!proAllows(ProFeature.READ_TEXT)) return
         TextReader.requestAll(getApplication())
         showFeedback("Reading the text in your photos. This keeps going in the background.")
     }
@@ -1049,6 +1060,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * now with basic sorting (Prefs.labelSorting); no photo is read again.
      */
     fun updateVisualSort(on: Boolean) {
+        if (on && !proAllows(ProFeature.VISUAL_SORT)) return
         visualSort = on; prefs.visualSort = on
         if (on) ScanScheduler.runNow(getApplication()) else SmartCategoryScheduler.runSoon(getApplication(), restart = true)
     }
@@ -1231,6 +1243,59 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Shows a snackbar message. */
     fun showFeedback(text: String) { feedback = text; feedbackId++ }
+
+    // ---------- Pro (7-day free trial, then paid) ----------
+
+    /** Trial, trial over, or paid. Refreshed when a Pro screen opens and by the test switches. */
+    var proStatus by mutableStateOf(ProAccess.status(app))
+        private set
+    /** Pro features can be used now. */
+    val proUnlocked: Boolean get() = proStatus.unlocked
+    /** The feature the Upgrade dialog is shown for, or null. */
+    var upgradeFor by mutableStateOf<ProFeature?>(null)
+
+    /** Reads the Pro status again (the trial may have ended while the app was open). */
+    fun refreshPro() { proStatus = ProAccess.status(getApplication()) }
+
+    /** Opens the Upgrade dialog for [feature]. */
+    fun askUpgrade(feature: ProFeature) { upgradeFor = feature }
+
+    /** True when [feature] can be used now; otherwise opens the Upgrade dialog and returns false. */
+    fun proAllows(feature: ProFeature): Boolean {
+        refreshPro()
+        if (!feature.isPro || proUnlocked) return true
+        upgradeFor = feature
+        return false
+    }
+
+    /** Asks Google Play whether Pro is (still) paid; the answer arrives in [onShopEvent]. Called on every return to the app. */
+    fun checkPro() {
+        refreshPro()
+        // After a reinstall, go on with the earlier trial.
+        TrialMemory.sync(getApplication()) { refreshPro() }
+        PlayBilling.refresh(getApplication())
+    }
+
+    /** Google Play answered: update the Pro status and tell the user what they need to know. */
+    private fun onShopEvent(e: ShopEvent) {
+        val wasLocked = !proUnlocked
+        refreshPro()
+        // Smart scan and text reading paused when the trial ended: catch up on the photos added since.
+        if (wasLocked && proUnlocked && access != Access.NONE && lib.indexedCount > 0) startScan("pro")
+        when (e) {
+            ShopEvent.CHECKED -> {}
+            ShopEvent.BOUGHT, ShopEvent.RESTORED -> { upgradeFor = null; showFeedback("Pro is on") }
+            ShopEvent.PENDING -> { upgradeFor = null; showFeedback("Payment pending. Pro turns on once Google confirms it.") }
+            ShopEvent.FAILED -> { upgradeFor = null; showFeedback("Payment didn't go through") }
+            ShopEvent.NOTHING_TO_RESTORE -> { upgradeFor = null; showFeedback("No Pro subscription on this Google account") }
+            ShopEvent.UNREACHABLE -> { upgradeFor = null; showFeedback("Can't reach Google Play. Check your internet.") }
+        }
+    }
+
+    /** Test switches (Settings > Pro test switches): restart the trial, end it, or act as paid. */
+    fun proTestStartTrial() { ProAccess.startTrialNow(getApplication()); refreshPro() }
+    fun proTestExpire() { ProAccess.expireTrial(getApplication()); refreshPro() }
+    fun proTestPaid() { ProAccess.pretendPaid(getApplication()); refreshPro() }
 
     // ---------- deletion (one central service: MediaDeletionManager) ----------
 

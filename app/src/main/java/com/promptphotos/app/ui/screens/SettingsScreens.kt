@@ -95,6 +95,10 @@ import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.pro.ProState
+import com.promptphotos.app.domain.plural
+import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import com.promptphotos.app.ui.components.BackTopBar
 import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.ui.findActivity
@@ -114,6 +118,8 @@ private class SettingRow(
     val value: String? = null,
     val checked: Boolean? = null,
     val pro: Boolean = false,
+    /** Pro feature after the free trial: the row shows a lock and only opens the Upgrade dialog. */
+    val proLocked: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -148,7 +154,9 @@ private fun SettingsRowView(r: SettingRow) {
             r.value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp),
         )
-        if (r.checked != null) {
+        if (r.proLocked) {
+            Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(start = 8.dp).size(20.dp))
+        } else if (r.checked != null) {
             Spacer(Modifier.width(8.dp))
             Switch(checked = r.checked, onCheckedChange = { r.onClick() })
         } else {
@@ -192,7 +200,23 @@ fun SettingsScreen(vm: AppViewModel) {
     var confirmClear by remember { mutableStateOf(false) }
     val b = vm.backup
 
+    val pro = vm.proStatus
+    /** After the trial a Pro row only opens the Upgrade dialog. */
+    fun locked(f: ProFeature) = f.isPro && !vm.proUnlocked
+    fun proTap(f: ProFeature, open: () -> Unit): () -> Unit = { if (locked(f)) vm.askUpgrade(f) else open() }
     val groups: List<List<SettingRow>> = listOf(
+        // Pro status; tapping opens the plans, or the running subscription. The test switches show only while PRO_TEST_MENU is on.
+        buildList {
+            add(SettingRow(Icons.Outlined.WorkspacePremium, "FrameSort Pro", "set_pro", "pro upgrade trial subscription buy manage cancel restore",
+                when (pro.state) {
+                    ProState.PAID -> "On"
+                    ProState.TRIAL -> "Trial · ${plural(pro.daysLeft, "day")} left"
+                    ProState.EXPIRED -> "Trial ended"
+                }) { vm.askUpgrade(ProFeature.SMART_CATEGORIES) })
+            if (BuildConfig.PRO_TEST_MENU) add(
+                SettingRow(Icons.Outlined.Science, "Pro test switches", "set_proTest", "pro trial testing developer") { vm.push(Route.SettingsPage(SettingsPages.PRO_TEST)) },
+            )
+        },
         listOf(
             SettingRow(Icons.Outlined.Folder, "Folders", "set_folders", "scan library storage",
                 if (vm.allFolders || vm.selectedFolders.isEmpty()) "Whole phone" else "${vm.selectedFolders.size} chosen") { vm.push(Route.Folders) },
@@ -204,10 +228,13 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.AutoAwesome, "Auto-organise", "set_autoOrganise", "smart categories new photos", checked = vm.autoOrganise) { vm.updateAutoOrganise(!vm.autoOrganise) },
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
-                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null, pro = ProFeature.READ_TEXT.isPro) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null,
+                pro = ProFeature.READ_TEXT.isPro, proLocked = locked(ProFeature.READ_TEXT),
+                onClick = proTap(ProFeature.READ_TEXT) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) }),
             // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself. While it is off, basic sorting (ML Kit labels) does the work; that has no setting.
             SettingRow(Icons.Outlined.ImageSearch, "Smart scan", "set_visualSort", "smart basic natural better photo sorting picture model ai recognise food scenery sports",
-                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { vm.updateVisualSort(!vm.visualSort) },
+                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro, proLocked = locked(ProFeature.VISUAL_SORT),
+                onClick = proTap(ProFeature.VISUAL_SORT) { vm.updateVisualSort(!vm.visualSort) }),
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
                 checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
@@ -226,7 +253,9 @@ fun SettingsScreen(vm: AppViewModel) {
         buildList {
             add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
             add(SettingRow(Icons.Outlined.Lock, "Locked categories", "set_locked", "lock private fingerprint pattern password pin hide",
-                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
+                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro,
+                proLocked = locked(ProFeature.LOCKED_CATEGORIES),
+                onClick = proTap(ProFeature.LOCKED_CATEGORIES) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) }))
             add(SettingRow(Icons.Outlined.PhotoLibrary, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
             if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
                 SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },
@@ -298,6 +327,7 @@ object SettingsPages {
     const val BACKUP = "backup"
     const val ABOUT = "about"
     const val LOCK = "lock"
+    const val PRO_TEST = "proTest"
 }
 
 /** A Settings detail page: text reading, Drive backup or About. */
@@ -307,6 +337,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     val title = when (page) {
         SettingsPages.TEXT -> "Read text in photos"
         SettingsPages.BACKUP -> "Google Drive backup"
+        SettingsPages.PRO_TEST -> "Pro test switches"
         else -> "About"
     }
     Scaffold(
@@ -333,6 +364,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
                             }
                         }
                         SettingsPages.BACKUP -> BackupSettings(vm)
+                        SettingsPages.PRO_TEST -> ProTestSwitches(vm)
                         else -> {
                             Text("FrameSort – Gallery Organizer", fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                             Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -452,11 +484,12 @@ private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
  * add Drive backup or documents to both copies.
  */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "29 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "Last updated" to "30 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
     "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
         "Nothing is deleted without your confirmation in Android's own dialog. " +
         "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
-        "We receive none of this data ourselves, and there is no account to create.",
+        "FrameSort Pro is optional and paid through Google Play; we never see your card or bank details. " +
+        "We receive none of the ad or diagnostic data ourselves, and there is no account to create.",
     "What the app reads" to "Only the photos and videos you allow (all, or selected ones on Android 14+): file name, folder, size, type, dimensions, dates and video length; " +
         "a small copy of the picture (about 720 px) for sorting and a larger one (about 1600 px) when text is read; " +
         "information inside the image file, such as camera model, editing software and marks that say it was made or edited with AI; " +
@@ -473,7 +506,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Storage and deletion" to "Data is kept in the app's private storage, which other apps can't read, until you delete it. It holds no full copies of your photos, only temporary small previews. Android backup is off for this app. " +
         "Settings → Clear scan data removes scan results, text, fingerprints, picture summaries, automatic categories and scan history; albums, favourites and your own changes stay. " +
         "Settings → Organisation status → Clear derived data removes labels, text, picture summaries and automatic categories; Clear history there removes recently viewed. Search → Recent → Clear removes recent searches. " +
-        "Uninstalling the app removes everything it stored. Clear storage in Android's settings clears only temporary files. " +
+        "Uninstalling the app removes everything it stored, except the day the free trial started (see Payments). Clear storage in Android's settings clears only temporary files. " +
         "When you delete a photo, the scan results kept for it are removed too.",
     "What leaves your phone" to "The app never sends your photos, videos, file names, text, labels, categories or searches to us or to the services below.",
     "Ads (Google AdMob)" to "A banner ad can appear at the bottom of the app's screens. Google's ad software automatically collects and shares, for advertising, analytics and fraud prevention: " +
@@ -483,6 +516,9 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
     "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart scan needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Payments (Google Play)" to "If you buy FrameSort Pro, Google Play takes the payment under your Google account. The app asks Google Play for the prices and whether your subscription is running; the Google Play software it uses may also send Google technical diagnostics. " +
+        "Google shows us order records, such as the order number, plan, price, country and date, so we can handle refunds and taxes. We never receive your card or bank details. " +
+        "The phone keeps the day the free trial started and whether Pro is on. Google Play services keeps the start day on the phone after an uninstall while Android's Backup is on, so a reinstall continues the same trial. To cancel: Settings → FrameSort Pro → Manage subscription. See policies.google.com/privacy",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",
@@ -491,7 +527,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Ads: Settings → Ad choices changes your consent, and appears where the law requires that choice. Anywhere, you can reset or delete your advertising ID in Android's settings, under Privacy → Ads (the name can differ between phones).",
     "Deleting photos" to "The app never deletes a photo or video by itself. You review the selection and confirm in Android's dialog. On Android 11+ items go to the recycle bin first, unless you turn that off, and can be restored for about 30 days.",
     "Permissions" to "Photos and videos: to find, sort and show them. Notifications and background work: to show progress during scans and text reads. " +
-        "Internet and network state: for ads and consent, ML Kit diagnostics, and the optional downloads. Advertising ID and Android's ad services: used by Google AdMob. " +
+        "Internet and network state: for ads and consent, ML Kit diagnostics, the optional downloads, and Google Play payments. Google Play billing: to sell FrameSort Pro and check that it is running. Advertising ID and Android's ad services: used by Google AdMob. " +
         "Fingerprint and face unlock: to open locked categories; Android does the check and the app never receives your fingerprint or face.",
     "Security" to "Data is in the app's private storage, protected by Android's app sandbox and your phone's encryption and screen lock. Text containing identity numbers is also encrypted by the app. Internet connections are encrypted in transit.",
     "Children" to "The app is not directed at children under 13, and we do not knowingly collect data from them.",
@@ -518,4 +554,21 @@ fun PrivacyPolicyScreen(vm: AppViewModel) {
             item { TextButton(onClick = { vm.pop() }) { Text("Done") } }
         }
     }
+}
+
+/** Test switches for the free trial and Pro, so every state can be tried without paying. */
+@Composable
+private fun ProTestSwitches(vm: AppViewModel) {
+    val s = vm.proStatus
+    Text(
+        when (s.state) {
+            ProState.PAID -> "Now: Pro (paid)"
+            ProState.TRIAL -> "Now: trial, ${plural(s.daysLeft, "day")} left"
+            ProState.EXPIRED -> "Now: trial ended, not paid"
+        },
+        fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("proTestState"),
+    )
+    Button(onClick = { vm.proTestStartTrial() }, modifier = Modifier.fillMaxWidth().testTag("proTestTrial")) { Text("Start trial") }
+    OutlinedButton(onClick = { vm.proTestExpire() }, modifier = Modifier.fillMaxWidth().testTag("proTestExpire")) { Text("Skip to day 8 (trial ended)") }
+    OutlinedButton(onClick = { vm.proTestPaid() }, modifier = Modifier.fillMaxWidth().testTag("proTestPaid")) { Text("Pretend I paid") }
 }

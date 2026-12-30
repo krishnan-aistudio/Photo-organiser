@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.outlined.Lock
 import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.pro.ProFeature
 import androidx.compose.foundation.layout.offset
@@ -299,9 +300,9 @@ private fun PhotoActions(vm: AppViewModel, p: Photo) {
                 ctx.startActivity(Intent.createChooser(i, "Share"))
             }
             PhotoAction(Icons.Filled.PhotoAlbum, "Album", "addToAlbum") { vm.push(Route.AddToAlbum(setOf(p.media.uri))) }
-            PhotoAction(Icons.Filled.Category, "Category", "photoCategories", pro = ProFeature.SMART_CATEGORIES.isPro) { vm.push(Route.SmartCategoryAssign(setOf(p.media.uri))) }
+            PhotoAction(Icons.Filled.Category, "Category", "photoCategories", pro = ProFeature.SMART_CATEGORIES.isPro, proLocked = ProFeature.SMART_CATEGORIES.isPro && !vm.proUnlocked) { vm.push(Route.SmartCategoryAssign(setOf(p.media.uri))) }
             // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
-            if (!p.media.isVideo) PhotoAction(Icons.Filled.TextFields, if (vm.readingText) "Reading…" else "Read text", "readText", enabled = !vm.readingText, pro = ProFeature.READ_TEXT.isPro) {
+            if (!p.media.isVideo) PhotoAction(Icons.Filled.TextFields, if (vm.readingText) "Reading…" else "Read text", "readText", enabled = !vm.readingText, pro = ProFeature.READ_TEXT.isPro, proLocked = ProFeature.READ_TEXT.isPro && !vm.proUnlocked) {
                 vm.readText(listOf(p.media.uri))
             }
             PhotoAction(Icons.AutoMirrored.Filled.OpenInNew, "Open with", "openGallery") {
@@ -314,11 +315,11 @@ private fun PhotoActions(vm: AppViewModel, p: Photo) {
     }
 }
 
-/** One action of the bar: a plain icon over a short label. Pro actions carry the PRO badge. */
+/** One action of the bar: a plain icon over a short label. Pro actions carry the PRO badge, and a lock once the free trial is over. */
 @Composable
 private fun RowScope.PhotoAction(
     icon: ImageVector, label: String, tag: String, enabled: Boolean = true,
-    pro: Boolean = false, onClick: () -> Unit,
+    pro: Boolean = false, proLocked: Boolean = false, onClick: () -> Unit,
 ) {
     val colour = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.5f)
     Column(
@@ -329,7 +330,8 @@ private fun RowScope.PhotoAction(
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = colour, modifier = Modifier.size(22.dp))
             // On the icon's top corner, without moving it; further out the button's rounded edge cuts it.
-            if (pro) ProBadge(Modifier.offset(x = 19.dp, y = (-6).dp))
+            if (proLocked) Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.offset(x = 17.dp, y = (-5).dp).size(16.dp))
+            else if (pro) ProBadge(Modifier.offset(x = 19.dp, y = (-6).dp))
         }
         Text(label, color = colour, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }
