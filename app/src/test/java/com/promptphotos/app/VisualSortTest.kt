@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "Smart sorting" (the picture model): the prompt table in the assets, the scores,
+  "Smart scan" (the picture model): the prompt table in the assets, the scores,
   how they are stored next to the ML Kit labels, how Smart Categories uses them, and the accuracy
   on 866 labelled pictures (their model embeddings are in test resources, see docs/VISUAL_SORT.md).
 */

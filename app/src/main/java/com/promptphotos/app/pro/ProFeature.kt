@@ -5,7 +5,7 @@ package com.promptphotos.app.pro
  * The badge is only a label: every feature works for everyone.
  */
 enum class ProFeature(val title: String) {
-    SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart sorting"),
+    SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart scan"),
     LOCKED_CATEGORIES("Locked categories"), READ_TEXT("Read text in photos"), DOCS("Docs"),
     SIMILAR_PHOTOS("Similar photos"), BLURRED_PHOTOS("Blurred photos"), VIDEO_REVIEW("Video Review Centre"),
     STORAGE_INSIGHTS("Storage insights"), MORE_LIKE_THIS("More like this");

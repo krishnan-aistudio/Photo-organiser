@@ -6,7 +6,7 @@ What the first-scan setup popup offers to download, in pure Kotlin.
 
 CONTENTS
 - SetupItem: one optional download (id, title, size).
-- ITEMS: every text language of IndicText. (Smart sorting is packed in the app and needs no download.)
+- ITEMS: every text language of IndicText. (Smart scan is packed in the app and needs no download.)
 - of / bytes / names: the chosen items, their total size and their names.
 - kb / progressLabel: download progress is counted in KB and shown as "1.2 of 5.3 MB".
 

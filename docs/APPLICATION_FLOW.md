@@ -155,7 +155,7 @@ flowchart LR
 ## 5. The photo scan (ScanWorker)
 
 **First scan.** The first time the user taps Scan, `vm.startScan()` opens `ScanSetupDialog` instead:
-extra text languages (unticked), with sizes. Smart sorting is packed in the app and on by default, so it isn't asked. The choices are saved in
+extra text languages (unticked), with sizes. Smart scan is packed in the app and on by default, so it isn't asked. The choices are saved in
 `Prefs.pendingDownloads`, and `ScanWorker.downloadChosen()` downloads them before stage 1. Only scans the
 user starts do this. A failed download never stops the scan: it stays pending and the scan card offers it again.
 
@@ -227,9 +227,9 @@ category removes only its assignments; photos are never touched. All of these ru
 `smartcat/SmartRules.kt`.
 
 **New categories:** before sorting, the worker makes a category for every subject (dogs, cars...) that
-at least one photo clearly shows, if Smart sorting and Settings → New categories are on (`domain/NewCategories.kt`,
+at least one photo clearly shows, if Smart scan and Settings → New categories are on (`domain/NewCategories.kt`,
 [NEW_CATEGORIES.md](NEW_CATEGORIES.md)). After sorting it makes homes for the photos that fit no category
-(`domain/Homes.kt`), with or without Smart sorting.
+(`domain/Homes.kt`), with or without Smart scan.
 
 **Screens:** Organise tab → category tile (or View all → `SmartCategoriesScreen`) → category
 (`SmartCategoryDetailScreen`: subcategory filter, sort, multi-select, change categories, share,

@@ -2,7 +2,7 @@ FILE: app/src/main/java/com/promptphotos/app/domain/PhotoSearch.kt
 ==================================================================
 
 PURPOSE
-Finds photos by what they show, from the picture summaries Smart sorting saves. Pure Kotlin, no Android.
+Finds photos by what they show, from the picture summaries Smart scan saves. Pure Kotlin, no Android.
 
 KEY ITEMS
 - PictureVector: packs a photo's summary into 512 bytes and back.

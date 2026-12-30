@@ -42,7 +42,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ImageSearch
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -206,15 +205,12 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null, pro = ProFeature.READ_TEXT.isPro) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
-            // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself.
-            SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports",
+            // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself. While it is off, basic sorting (ML Kit labels) does the work; that has no setting.
+            SettingRow(Icons.Outlined.ImageSearch, "Smart scan", "set_visualSort", "smart basic natural better photo sorting picture model ai recognise food scenery sports",
                 checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { vm.updateVisualSort(!vm.visualSort) },
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
                 checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
-            // ML Kit label rules (the older way of sorting by what is in the picture).
-            SettingRow(Icons.AutoMirrored.Outlined.Label, "Basic sorting", "set_labelSorting", "natural sorting ml kit labels smart categories",
-                checked = vm.labelSorting) { vm.updateLabelSorting(!vm.labelSorting) },
         ),
         // Hidden for now (SHOW_DRIVE_BACKUP); the backup code stays in place.
         if (!SHOW_DRIVE_BACKUP) emptyList() else listOf(
@@ -467,7 +463,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "file bytes to confirm identical copies (not kept); and, for videos, technical details and three small frames to suggest duplicates. " +
         "Not read: the location saved in photos, contacts, accounts, microphone or camera. The app does not recognise or identify faces.",
     "Scan" to "Runs on the phone when you start it, for new photos after your first scan, or daily if you turn on Auto-scan. It finds what a picture shows, how sharp and bright it is, and which files are copies or look alike. " +
-        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart sorting on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike.",
+        "Kept on the phone: labels, categories, quality estimates and fingerprints (short codes that can't be turned back into the photo). With Smart scan on, also a summary in numbers of what each photo shows, used for search and to find photos that look alike.",
     "Read text in photos" to "Runs on the phone. During scans, text is read in screenshots and pictures likely to contain it, such as bills, tickets, IDs and saved images; you can turn this off. Other photos are read only when you ask. " +
         "The text is kept, with details found in it such as shop, date, total and reference number. " +
         "Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving licence) is stored encrypted.",
@@ -486,7 +482,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "See policies.google.com/technologies/partner-sites",
     "Diagnostics (Google ML Kit)" to "Picture and text recognition runs on the phone. ML Kit sends Google device model and Android version, the app's name and version, an identifier for this installation, performance, error codes, and the size of inputs and outputs, but not your images or the text in them. " +
         "See developers.google.com/ml-kit/android-data-disclosure",
-    "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart sorting needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
+    "Optional downloads (GitHub)" to "Extra text languages each need a file, which the app downloads from GitHub only if you choose them in the setup shown before your first scan or later in Settings. Smart scan needs no download. Nothing about you or your photos is sent, but GitHub sees your IP address, as with any download.",
     "Sharing and email" to "When you tap Share or Open in Gallery, the items you chose are passed to the app you pick, and that app's own privacy policy applies. " +
         "If you email us, we receive your email address and what you write. We use it only to answer you, and delete it if you ask.",
     "What we don't do" to "We don't sell your photos or anything the app reads from them, share your data with anyone apart from what the Google services above collect, use your photos to train any model, or use analytics or crash-reporting services of our own.",

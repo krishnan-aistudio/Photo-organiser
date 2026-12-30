@@ -111,7 +111,7 @@ class ProBadgeTest {
             rule.onNodeWithTag("settingsButton").performClick()
             rule.waitForIdle()
             listOf("set_readText", "set_visualSort", "set_locked").forEach { assertEquals(it, 1, badges(it)) }
-            listOf("set_folders", "set_labelSorting", "set_theme").forEach { assertEquals(it, 0, badges(it)) }
+            listOf("set_folders", "set_newCategories", "set_theme").forEach { assertEquals(it, 0, badges(it)) }
             rule.onNodeWithTag("set_visualSort").performScrollTo()
             shot("44_pro_settings")
             rule.onNodeWithTag("set_locked").performScrollTo().performClick()

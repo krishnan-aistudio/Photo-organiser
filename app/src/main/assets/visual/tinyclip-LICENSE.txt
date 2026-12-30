@@ -1,5 +1,5 @@
 tinyclip_vit40m32_int8.tflite is the picture half of TinyCLIP ViT-40M/32, Text-19M, LAION-400M,
-converted to TFLite with int8 weights. It is packed in the FrameSort app for Smart sorting.
+converted to TFLite with int8 weights. It is packed in the FrameSort app for Smart scan.
 Source: https://huggingface.co/wkcn/TinyCLIP-ViT-40M-32-Text-19M-LAION400M
 
     MIT License
