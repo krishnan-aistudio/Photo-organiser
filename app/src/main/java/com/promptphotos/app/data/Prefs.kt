@@ -80,7 +80,7 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("scanReadsText", true)
         set(v) = p.edit().putBoolean("scanReadsText", v).apply()
 
-    /** "Smart sorting" (the picture model packed in the app) is on. [settleSmartSorting] sets it on the first start. */
+    /** "Smart scan" (the picture model packed in the app) is on. [settleSmartSorting] sets it on the first start. */
     var visualSort: Boolean
         get() = p.getBoolean("visualSort", true)
         set(v) = p.edit().putBoolean("visualSort", v).apply()
@@ -96,7 +96,7 @@ class Prefs(ctx: Context) {
         else if (!p.contains("visualSort")) visualSort = !scanSetupDone
     }
 
-    /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories, needs Smart sorting) and homes for photos that fit none (Homes). */
+    /** Settings → New categories: the scan may make categories for subjects it finds (NewCategories, needs Smart scan) and homes for photos that fit none (Homes). */
     var newCategories: Boolean
         get() = p.getBoolean("newCategories", true)
         set(v) = p.edit().putBoolean("newCategories", v).apply()
@@ -116,10 +116,8 @@ class Prefs(ctx: Context) {
         get() = p.getStringSet("pendingDownloads", null)?.toSet() ?: emptySet()
         set(v) = p.edit().putStringSet("pendingDownloads", v).apply()
 
-    /** Settings → Basic sorting: ML Kit label rules in Smart Categories. Off until the user turns it on (user rule 2026-12-19). */
-    var labelSorting: Boolean
-        get() = p.getBoolean("labelSorting", false)
-        set(v) = p.edit().putBoolean("labelSorting", v).apply()
+    /** Basic sorting: ML Kit label rules in Smart Categories. No setting of its own: it does the work whenever Smart scan is off (user rule 2026-12-30). */
+    val labelSorting: Boolean get() = !visualSort
 
     /** When a text language pack was last added; photos read before then are read again by the scan. */
     var textLangsAddedAt: Long
@@ -178,7 +176,7 @@ class Prefs(ctx: Context) {
     companion object {
         const val DEFAULT_MODEL = "claude-haiku-5-5"
         const val MAX_RECENT_SEARCHES = 10
-        /** Id Smart sorting had among [pendingDownloads] while its model was a download. */
+        /** Id Smart scan had among [pendingDownloads] while its model was a download. */
         const val OLD_SMART_SORTING_DOWNLOAD = "smart_sorting"
         /** Categories locked until the user picks their own. */
         val DEFAULT_LOCKED = setOf(com.promptphotos.app.smartcat.SmartCatalog.PERSONAL, com.promptphotos.app.smartcat.SmartCatalog.MEDICAL)

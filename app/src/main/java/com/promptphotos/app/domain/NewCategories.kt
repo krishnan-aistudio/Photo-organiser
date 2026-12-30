@@ -2,7 +2,7 @@
   FILE OVERVIEW
   New categories the scan makes by itself, besides the built-in Smart Categories: the subjects it can
   recognise (dogs, cars, jewellery...), and the pure rule that decides which of them the photos on this
-  phone deserve. The picture model of Smart sorting does the recognising (VisualSort.subject);
+  phone deserve. The picture model of Smart scan does the recognising (VisualSort.subject);
   SmartCategoryWorker applies the rule after each scan. How they were chosen: docs/NEW_CATEGORIES.md.
 */
 

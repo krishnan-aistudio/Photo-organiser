@@ -79,7 +79,7 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             }
             val prefs = Prefs(ctx)
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, false)
-            /** Settings → Basic sorting; turning it off or on re-sorts every image (no image is read again). */
+            /** Basic sorting, used while Smart scan is off; a change re-sorts every image (no image is read again). */
             val useLabels = prefs.labelSorting
             val rules = store.rulesStamp() + if (useLabels) "" else "|nolabels"
             // Only image categories here; the user's video categories are matched by VideoWorker.
@@ -226,11 +226,12 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 object SmartCategoryScheduler {
     /**
      * Queues a run. Only one runs at a time; asking again while one is queued does nothing.
+     * With [restart] a run in progress starts over, so it uses a setting that was just changed (saved batches are kept).
      * Waits while the battery is low; WorkManager keeps the request across app restarts and reboots.
      */
-    fun runSoon(ctx: Context) {
+    fun runSoon(ctx: Context, restart: Boolean = false) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
-            SmartCategoryWorker.NAME, ExistingWorkPolicy.KEEP,
+            SmartCategoryWorker.NAME, if (restart) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<SmartCategoryWorker>()
                 .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
                 .build(),

@@ -1,7 +1,7 @@
 /*
   FILE OVERVIEW
   The Application class: created by Android once per app process, before any screen.
-  It settles whether Smart sorting is on, arms the "new photo" watcher and configures Coil, the image loader used for every thumbnail.
+  It settles whether Smart scan is on, arms the "new photo" watcher and configures Coil, the image loader used for every thumbnail.
 */
 
 package com.promptphotos.app
