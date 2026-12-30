@@ -1,6 +1,6 @@
 # Privacy Policy: FrameSort – Gallery Organizer
 
-*Last updated: 29 December 2026*
+*Last updated: 30 December 2026*
 
 This policy covers the Android app **FrameSort – Gallery Organizer** ("FrameSort", "the app"),
 published by its developer ("we"). It explains what the app reads, what it keeps, what leaves your
@@ -47,7 +47,7 @@ accounts, microphone or camera. It does not recognise or identify faces.
 | **Locked categories** | ID & Personal Documents and Medical are locked unless you change this. They open with your fingerprint, face or screen lock, or a pattern or password you set in the app | Your choice of categories. For a pattern or password, only a salted hash, never the pattern or password itself |
 | **Search and prompts** | Runs on the phone | Your last 10 searches and the prompt results you save |
 | **Viewing** | Remembers what you opened and where you stopped a video | Recently viewed, favourites and video positions |
-| **FrameSort Pro** | Counts the free trial and remembers whether Google Play says you have Pro | The day the trial started, and whether Pro is on |
+| **FrameSort Pro** | Remembers whether Google Play says you have Pro | Whether Pro is on |
 | **Clean up** | Suggests duplicates, similar, large and blurred items. You choose what to delete | A history of scans and clean-ups (counts and sizes) |
 
 Text in which the app finds an identity number (Aadhaar, PAN, passport, voter ID or driving
@@ -98,7 +98,8 @@ to the services below. These parts of the app use the internet:
    GitHub sees your IP address, as with any download.
    See [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-privacy-statement).
 4. **Payments: Google Play.** If you buy FrameSort Pro, Google Play takes the payment under your
-   Google account. The app asks Google Play for the prices and whether your subscription is running;
+   Google account, and remembers whether that account has had the free trial. The app asks Google
+   Play for the prices and whether your subscription is running;
    the Google Play software it uses may also send Google technical diagnostics. Google
    shows us order records, such as the order number, plan, price, country and date, so we can handle
    refunds and taxes. We never receive your card or bank details.

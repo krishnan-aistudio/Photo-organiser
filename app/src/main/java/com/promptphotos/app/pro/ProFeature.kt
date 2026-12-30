@@ -2,7 +2,7 @@ package com.promptphotos.app.pro
 
 /**
  * Features that are special to this app. Only the ones in [PRO_FEATURES] show the "PRO" badge
- * and, once the free trial is over and Pro is not bought, the Upgrade overlay.
+ * and, without a running subscription or free trial, the Upgrade overlay.
  */
 enum class ProFeature(val title: String) {
     SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart sorting"),

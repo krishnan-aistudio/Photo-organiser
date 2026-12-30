@@ -106,7 +106,7 @@ fun MoreLikeThisScreen(vm: AppViewModel, uri: String) {
 @Composable
 fun PictureSearchNote(vm: AppViewModel, modifier: Modifier = Modifier) {
     if (vm.photos.none { it.info != null }) return
-    // After the trial a scan no longer looks at pictures, so offering one would lead nowhere.
+    // Without Pro a scan doesn't look at pictures, so offering one would lead nowhere.
     if (ProFeature.VISUAL_SORT.isPro && !vm.proUnlocked) {
         if (vm.picturesMissing || !vm.visualSort) Banner("Finding photos by what they show needs Smart sorting, a Pro feature.", modifier = modifier) {
             TextButton(onClick = { vm.askUpgrade(ProFeature.VISUAL_SORT) }, modifier = Modifier.testTag("pictureSearchPro")) { Text("Upgrade") }

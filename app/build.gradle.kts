@@ -45,11 +45,11 @@ android {
         // Google Play refuses a version code it has already seen, so CI passes its run number.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 9
         versionName = "2.5.1"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.promptphotos.app.ProTestRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
-        // Settings > "Pro test switches" (start trial, end trial, act as paid). They give Pro away, so
-        // only debug builds have them; -PproTestMenu=true adds them to a release build for a private test.
+        // Settings > "Pro test switch" (act as subscribed). It gives Pro away, so
+        // only debug builds have it; -PproTestMenu=true adds it to a release build for a private test.
         buildConfigField("boolean", "PRO_TEST_MENU", (project.findProperty("proTestMenu")?.toString() ?: "false"))
 
         // The bundle holds the same two chip types as the APKs below; Play sends each phone only its own.

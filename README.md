@@ -98,7 +98,7 @@ app/src/main/java/com/promptphotos/app/
   permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
   organise/                   Prompt organiser (Planner, Organizer) from v1
   ads/Ads.kt                  AdMob + UMP consent + labelled banner
-  pro/                        FrameSort Pro: which features, free trial, Google Play payments
+  pro/                        FrameSort Pro: which features, Google Play payments and free trial
   ui/
     AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
     theme/Theme.kt            Design system (colours, shapes, type)
@@ -176,8 +176,9 @@ form must declare the AdMob SDK.
 
 ## FrameSort Pro (payments)
 
-The app is free to install. Pro features work for 7 days, then need a subscription bought through
-Google Play, which also removes the ads. Prices are set in Play Console, never in the code. Product
+The app is free to install. Pro features need a subscription bought through Google Play, which starts
+with a 7-day free trial and also removes the ads. Google allows one trial per account, also after a
+reinstall. Prices and the trial are set in Play Console, never in the code. Product
 names, setup and testing: [docs/PRO_PAYMENTS.md](docs/PRO_PAYMENTS.md).
 
 ## Tests

@@ -315,7 +315,7 @@ private fun PhotoActions(vm: AppViewModel, p: Photo) {
     }
 }
 
-/** One action of the bar: a plain icon over a short label. Pro actions carry the PRO badge, and a lock once the free trial is over. */
+/** One action of the bar: a plain icon over a short label. Pro actions carry the PRO badge, and a lock without Pro. */
 @Composable
 private fun RowScope.PhotoAction(
     icon: ImageVector, label: String, tag: String, enabled: Boolean = true,

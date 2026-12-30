@@ -44,7 +44,7 @@ class MainActivity : FragmentActivity() {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 if (vm.phase != Phase.SPLASH) vm.recheckAccess()
-                // Bought, renewed or cancelled in the Play Store meanwhile; also ends a trial that ran out.
+                // Bought, renewed or cancelled in the Play Store meanwhile, or the free trial ran out.
                 vm.checkPro()
             }
             // Leaving the app locks ID & Personal Documents again.
