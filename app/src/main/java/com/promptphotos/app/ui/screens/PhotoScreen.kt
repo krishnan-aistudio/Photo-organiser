@@ -329,9 +329,9 @@ private fun RowScope.PhotoAction(
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = colour, modifier = Modifier.size(22.dp))
-            // Beside the icon's top corner, without moving it.
-            if (proLocked) Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.offset(x = 20.dp, y = (-5).dp).size(16.dp))
-            else if (pro) ProBadge(Modifier.offset(x = 26.dp, y = (-7).dp))
+            // On the icon's top corner, without moving it; further out the button's rounded edge cuts it.
+            if (proLocked) Icon(Icons.Outlined.Lock, contentDescription = "Pro", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.offset(x = 17.dp, y = (-5).dp).size(16.dp))
+            else if (pro) ProBadge(Modifier.offset(x = 19.dp, y = (-6).dp))
         }
         Text(label, color = colour, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
     }

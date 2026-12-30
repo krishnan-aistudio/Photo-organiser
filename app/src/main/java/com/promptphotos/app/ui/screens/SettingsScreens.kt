@@ -94,13 +94,13 @@ import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
-import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.pro.ProState
 import com.promptphotos.app.domain.plural
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
 

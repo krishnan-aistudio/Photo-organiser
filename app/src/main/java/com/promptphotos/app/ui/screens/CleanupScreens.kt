@@ -220,6 +220,7 @@ fun SimilarScreen(vm: AppViewModel) {
         pendingNote = if (a.pendingScan > 0) "${plural(a.pendingScan, "photo")} not analysed yet. Run a scan to include them." else null,
         emptyTitle = "No similar photos found",
         emptyBody = "No similar photos found.",
+        pro = ProFeature.SIMILAR_PHOTOS.isPro,
     )
 }
 
@@ -227,13 +228,13 @@ fun SimilarScreen(vm: AppViewModel) {
 @Composable
 private fun GroupsScreen(
     vm: AppViewModel, title: String, groups: List<DupGroup>, headline: String, sub: String,
-    pendingNote: String?, emptyTitle: String, emptyBody: String,
+    pendingNote: String?, emptyTitle: String, emptyBody: String, pro: Boolean = false,
 ) {
     val exact = groups.firstOrNull()?.exact ?: title.startsWith("Dup")
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title with the number of groups.
-        topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group")) },
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = plural(groups.size, "group"), pro = pro) },
         // "Review & delete" bar with the selection size.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
@@ -382,14 +383,14 @@ fun CompareScreen(vm: AppViewModel, groupId: String) {
 /** A selectable grid of photos with a header area and the delete bar. */
 @Composable
 private fun SelectGrid(
-    vm: AppViewModel, title: String, subtitle: String, items: List<Photo>,
+    vm: AppViewModel, title: String, subtitle: String, items: List<Photo>, pro: Boolean = false,
     empty: @Composable () -> Unit,
     header: LazyGridScope.() -> Unit,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         // Title and subtitle.
-        topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle) },
+        topBar = { BackTopBar(title, { vm.pop() }, subtitle = subtitle, pro = pro) },
         // "Review & delete" bar.
         bottomBar = { DeleteBar(vm.selection.size, selectedBytes(vm), onCancel = { vm.clearSelection() }) { vm.reviewSelection() } },
     ) { pad ->
@@ -471,7 +472,7 @@ fun BlurredScreen(vm: AppViewModel) {
     val a = vm.analysis
     val items = if (low) a.lowSharpness else a.blurred
     SelectGrid(
-        vm, "Blurred Photos", "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low · ${a.clearCount} clear", items,
+        vm, "Blurred Photos", "${a.blurred.size} potentially blurred · ${a.lowSharpness.size} low · ${a.clearCount} clear", items, pro = ProFeature.BLURRED_PHOTOS.isPro,
         empty = {
             EmptyState(
                 Icons.Filled.TaskAlt, "Nothing flagged",

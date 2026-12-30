@@ -141,6 +141,7 @@ import com.promptphotos.app.ui.components.FeedbackSnackbar
 private fun proFeatureOf(vm: AppViewModel, r: Route): ProFeature? = when (r) {
     Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
     Route.Blurred -> ProFeature.BLURRED_PHOTOS
+    is Route.MoreLikeThis -> ProFeature.MORE_LIKE_THIS
     Route.Organise -> ProFeature.PROMPT_ORGANISE
     Route.Insights -> ProFeature.STORAGE_INSIGHTS
     Route.SmartCategories, Route.SmartCategoryManage, is Route.SmartCategoryAssign -> ProFeature.SMART_CATEGORIES

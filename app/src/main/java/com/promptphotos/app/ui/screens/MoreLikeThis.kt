@@ -62,12 +62,12 @@ fun MoreLikeThisStrip(vm: AppViewModel, uri: String) {
     val list = alike.orEmpty()
     if (list.isEmpty()) return
     Column(Modifier.testTag("moreLikeThis")) {
-        SectionTitle("More like this") {
+        SectionTitle("More like this", pro = ProFeature.MORE_LIKE_THIS.isPro) {
             TextButton(onClick = { vm.push(Route.MoreLikeThis(uri)) }, modifier = Modifier.testTag("alikeAll")) { Text("See all ${list.size}") }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list.take(STRIP), key = { it.media.uri }) { p ->
-                Thumb(p, Modifier.size(84.dp)) { vm.push(openRoute(p, list)) }
+                Thumb(p, Modifier.size(84.dp)) { if (vm.proAllows(ProFeature.MORE_LIKE_THIS)) vm.push(openRoute(p, list)) }
             }
         }
     }
@@ -85,7 +85,7 @@ fun MoreLikeThisScreen(vm: AppViewModel, uri: String) {
             if (vm.isSelecting(ALIKE_SCOPE)) SelectionTopBar(
                 vm, list,
                 more = listOf(SelectionAction("Add to album") { vm.push(Route.AddToAlbum(vm.selection)) }),
-            ) else BackTopBar("More like this", { vm.pop() }, subtitle = if (alike == null) null else plural(list.size, "photo"))
+            ) else BackTopBar("More like this", { vm.pop() }, subtitle = if (alike == null) null else plural(list.size, "photo"), pro = ProFeature.MORE_LIKE_THIS.isPro)
         },
     ) { pad ->
         LazyVerticalGrid(

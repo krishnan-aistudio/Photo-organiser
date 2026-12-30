@@ -8,7 +8,7 @@ enum class ProFeature(val title: String) {
     SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart scan"),
     LOCKED_CATEGORIES("Locked categories"), READ_TEXT("Read text in photos"), DOCS("Docs"),
     SIMILAR_PHOTOS("Similar photos"), BLURRED_PHOTOS("Blurred photos"), VIDEO_REVIEW("Video Review Centre"),
-    STORAGE_INSIGHTS("Storage insights");
+    STORAGE_INSIGHTS("Storage insights"), MORE_LIKE_THIS("More like this");
 
     /** True when this feature shows the badge. */
     val isPro: Boolean get() = this in PRO_FEATURES
@@ -26,4 +26,5 @@ val PRO_FEATURES: Set<ProFeature> = setOf(
     ProFeature.BLURRED_PHOTOS,
     ProFeature.VIDEO_REVIEW,
     ProFeature.STORAGE_INSIGHTS,
+    ProFeature.MORE_LIKE_THIS,
 )
