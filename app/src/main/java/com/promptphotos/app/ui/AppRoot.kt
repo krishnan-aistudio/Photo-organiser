@@ -128,6 +128,7 @@ import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
 import com.promptphotos.app.ads.BannerAd
 import com.promptphotos.app.BuildConfig
+import com.promptphotos.app.pro.ProFeature
 import androidx.compose.material.icons.outlined.Description
 import com.promptphotos.app.ui.components.DeleteMediaDialog
 import com.promptphotos.app.ui.components.FeedbackSnackbar
@@ -297,7 +298,7 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
                     // Opened from a photo's page: that page follows, so closing shows the photo swiped to.
                     (vm.stack.last() as? Route.PhotoDetail)?.let { top -> if (top.uri != shown) vm.replaceTop(top.copy(uri = shown)) }
                 },
-                readWords = vm::wordsOn,
+                readWords = vm::wordsOn, selectPro = ProFeature.READ_TEXT.isPro,
             ) { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.

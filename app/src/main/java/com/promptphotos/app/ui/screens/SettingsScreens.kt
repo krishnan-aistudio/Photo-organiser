@@ -95,7 +95,9 @@ import com.promptphotos.app.BuildConfig
 import com.promptphotos.app.Route
 import com.promptphotos.app.ads.Ads
 import com.promptphotos.app.domain.IndicText
+import com.promptphotos.app.pro.ProFeature
 import com.promptphotos.app.ui.components.BackTopBar
+import com.promptphotos.app.ui.components.ProBadge
 import com.promptphotos.app.ui.findActivity
 import com.promptphotos.app.ui.openAppSettings
 
@@ -112,6 +114,7 @@ private class SettingRow(
     val keywords: String = "",
     val value: String? = null,
     val checked: Boolean? = null,
+    val pro: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -138,7 +141,10 @@ private fun SettingsRowView(r: SettingRow) {
     ) {
         Icon(r.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(16.dp))
-        Text(r.title, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(r.title, fontSize = 17.sp, modifier = Modifier.weight(1f, fill = false))
+            if (r.pro) ProBadge(Modifier.padding(start = 8.dp))
+        }
         if (r.value != null) Text(
             r.value, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 8.dp).widthIn(max = 140.dp),
@@ -199,10 +205,10 @@ fun SettingsScreen(vm: AppViewModel) {
             SettingRow(Icons.Outlined.AutoAwesome, "Auto-organise", "set_autoOrganise", "smart categories new photos", checked = vm.autoOrganise) { vm.updateAutoOrganise(!vm.autoOrganise) },
             SettingRow(Icons.Outlined.Insights, "Organisation status", "set_orgStatus", "smart categories redo clear") { vm.push(Route.Organisation) },
             SettingRow(Icons.Outlined.TextFields, "Read text in photos", "set_readText", "ocr receipts",
-                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
+                if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null, pro = ProFeature.READ_TEXT.isPro) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
             // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself.
             SettingRow(Icons.Outlined.ImageSearch, "Smart sorting", "set_visualSort", "better photo picture model ai recognise food scenery sports",
-                checked = vm.visualSort) { vm.updateVisualSort(!vm.visualSort) },
+                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { vm.updateVisualSort(!vm.visualSort) },
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
                 checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
@@ -224,7 +230,7 @@ fun SettingsScreen(vm: AppViewModel) {
         buildList {
             add(SettingRow(Icons.Outlined.Policy, "Privacy policy", "set_privacy", "data") { vm.push(Route.Privacy) })
             add(SettingRow(Icons.Outlined.Lock, "Locked categories", "set_locked", "lock private fingerprint pattern password pin hide",
-                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}") { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
+                if (vm.lockedCategories.isEmpty()) "Off" else "${vm.lockedCategories.size} · ${vm.lockMethod.title}", pro = ProFeature.LOCKED_CATEGORIES.isPro) { vm.push(Route.SettingsPage(SettingsPages.LOCK)) })
             add(SettingRow(Icons.Outlined.PhotoLibrary, "Photo access", "set_access", "permission privacy") { ctx.openAppSettings() })
             if (BuildConfig.ADS_ENABLED && Ads.privacyOptionsRequired.value) add(
                 SettingRow(Icons.Outlined.Campaign, "Ad choices", "set_ads", "privacy consent") { ctx.findActivity()?.let { Ads.showPrivacyOptions(it) } },
@@ -309,7 +315,7 @@ fun SettingsPageScreen(vm: AppViewModel, page: String) {
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { BackTopBar(title, { vm.pop() }) },
+        topBar = { BackTopBar(title, { vm.pop() }, pro = page == SettingsPages.TEXT && ProFeature.READ_TEXT.isPro) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp)) {
             Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {

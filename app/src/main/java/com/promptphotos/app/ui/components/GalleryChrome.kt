@@ -79,16 +79,19 @@ fun RoundButton(
  * round [actions] on the right. Sits below the status bar on every phone.
  */
 @Composable
-fun LargeTitleHeader(title: String, subtitle: String? = null, subtitleTag: String = "", actions: @Composable RowScope.() -> Unit = {}) {
+fun LargeTitleHeader(title: String, subtitle: String? = null, subtitleTag: String = "", pro: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                title, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title, fontSize = 32.sp, lineHeight = 36.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                )
+                if (pro) ProBadge(Modifier.padding(start = 10.dp))
+            }
             if (subtitle != null) Text(
                 subtitle, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = if (subtitleTag.isEmpty()) Modifier else Modifier.testTag(subtitleTag),

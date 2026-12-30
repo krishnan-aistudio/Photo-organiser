@@ -245,7 +245,10 @@ private fun Path.addOutline(first: TextWord, last: TextWord) {
 
 /** The bar at the bottom of the viewer: the "Select text" button, then Copy, Select all, Share and Done. */
 @Composable
-fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (String) -> PhotoText?, modifier: Modifier = Modifier) {
+fun SelectTextBar(
+    state: SelectTextState, uri: String, readWords: suspend (String) -> PhotoText?, modifier: Modifier = Modifier,
+    pro: Boolean = false,
+) {
     val ctx = LocalContext.current
     LaunchedEffect(state.finding, uri) {
         if (state.finding) {
@@ -288,6 +291,7 @@ fun SelectTextBar(state: SelectTextState, uri: String, readWords: suspend (Strin
                 else Icon(Icons.Filled.TextFields, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(if (state.finding) "Finding text…" else state.note ?: "Select text")
+                if (pro) ProBadge(Modifier.padding(start = 8.dp))
             }
         }
     }
