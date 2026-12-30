@@ -200,7 +200,7 @@ class Library private constructor(ctx: Context) {
         dirty += m.uri
     }
 
-    /** True if "Smart sorting" still has to look at this analysed photo (see VisualSort), or looked before its picture vector was kept. */
+    /** True if "Smart scan" still has to look at this analysed photo (see VisualSort), or looked before its picture vector was kept. */
     fun needsVisual(m: MediaItem): Boolean =
         !m.isVideo && !needsIndex(m) && infos[m.uri]?.let { !VisualSort.done(it.visual) || it.picture == null } == true
 

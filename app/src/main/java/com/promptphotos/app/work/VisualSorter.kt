@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  "Smart sorting" on the phone: opens the picture model packed in the app and runs it with TensorFlow Lite
+  "Smart scan" on the phone: opens the picture model packed in the app and runs it with TensorFlow Lite
   on the scan's 720 px thumbnail. Nothing is downloaded and no photo leaves the phone.
 */
 

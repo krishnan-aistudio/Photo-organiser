@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  On-device tests of the first-scan setup: the popup and its choices, Smart sorting being on from the
+  On-device tests of the first-scan setup: the popup and its choices, Smart scan being on from the
   start, a scan that downloads a language pack first, and a scan that still finishes with no connection and offers the download again.
 */
 
@@ -12,6 +12,7 @@ import android.net.ConnectivityManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +32,7 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import com.promptphotos.app.data.Library
 import com.promptphotos.app.data.Prefs
 import com.promptphotos.app.domain.IndicText
+import com.promptphotos.app.smartcat.SmartCategoryStore
 import com.promptphotos.app.work.IndicOcr
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
@@ -142,10 +145,10 @@ class ScanSetupE2ETest {
         assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
     }
 
-    // Test: Smart sorting starts on for new users, keeps the choice of people who used the popup when it was a download, and starts from the app.
+    // Test: Smart scan starts on for new users, keeps the choice of people who used the popup when it was a download, and starts from the app.
     @Test fun smartSortingIsBuiltIn() {
         val raw = ctx.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
-        /** Smart sorting after an app start with no choice stored. */
+        /** Smart scan after an app start with no choice stored. */
         fun settled(done: Boolean, pending: Set<String>): Boolean {
             raw.edit().remove("visualSort").commit()
             prefs.scanSetupDone = done
@@ -169,6 +172,34 @@ class ScanSetupE2ETest {
         matcher!!.close()
     }
 
+    // Test: Settings offers Smart scan and no basic sorting; turning Smart scan off hands over to basic sorting.
+    @Test fun basicSortingTakesOverWhenSmartScanIsOff() {
+        prefs.scanSetupDone = true
+        prefs.visualSort = true
+        assertFalse("not used with Smart scan", prefs.labelSorting)
+        runBlocking { assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()) }
+        val store = SmartCategoryStore.get(ctx).apply { ensureLoaded() }
+        /** True once every sorted test photo was sorted with (or without) basic sorting. */
+        fun sortedWithLabels(on: Boolean): Boolean {
+            val states = media.uris.mapNotNull { store.state(it.toString()) }
+            return states.isNotEmpty() && states.all { it.rulesStamp.endsWith("|nolabels") != on }
+        }
+        rule.waitUntil(60_000) { sortedWithLabels(false) }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            openOrganise()
+            scenario.onActivity { androidx.lifecycle.ViewModelProvider(it)[AppViewModel::class.java].push(Route.Settings) }
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("settingsSearch").fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("settingsSearch").performTextInput("sorting")
+            rule.onNodeWithTag("set_visualSort").assertTextContains("Smart scan")
+            rule.onNodeWithTag("set_labelSorting").assertDoesNotExist()
+            deviceShot("43_smart_scan_setting")
+            rule.onNodeWithTag("set_visualSort").performClick()
+            rule.waitUntil(5_000) { prefs.labelSorting }
+            // Nobody asks for a scan or a re-sort: it starts by itself.
+            rule.waitUntil(60_000) { sortedWithLabels(true) }
+        }
+    }
+
     // Test: With no connection the scan still finishes, and the scan card offers the download again.
     @Test fun offlineScanStillFinishes() {
         val net = ctx.getSystemService(ConnectivityManager::class.java)
@@ -181,7 +212,7 @@ class ScanSetupE2ETest {
             runBlocking { assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()) }
             assertTrue("photos scanned", Library.get(ctx).indexedCount > 0)
             assertEquals(setOf(small), prefs.pendingDownloads)
-            // Smart sorting is part of the app, so it works offline.
+            // Smart scan is part of the app, so it works offline.
             assertTrue("matched offline", media.uris.any { Library.get(ctx)[it.toString()]?.visual.orEmpty().isNotEmpty() })
             ActivityScenario.launch(MainActivity::class.java).use {
                 openOrganise()

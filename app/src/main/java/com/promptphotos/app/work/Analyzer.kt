@@ -5,7 +5,7 @@
   recognition (OCR) is the larger 1600 px text read (deepText), used by the scan for text-like photos
   and by TextReadWorker: ML Kit for English, plus Tesseract for the Indian-language packs the user
   turned on (IndicOcr). words() reads the same way but also says where each word is, for "Select text"
-  in the full-screen viewer. With "Smart sorting" on, the same thumbnail also goes through the
+  in the full-screen viewer. With "Smart scan" on, the same thumbnail also goes through the
   picture model (VisualSorter). Also streaming SHA-256 for copy detection.
 */
 
@@ -55,7 +55,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
-    /** The picture model, if "Smart sorting" is on. Opened on first use. */
+    /** The picture model, if "Smart scan" is on. Opened on first use. */
     private val matcherLazy: Lazy<VisualSorter.Matcher?> = lazy { if (useVisual) VisualSorter.matcher(app) else null }
     private val matcher: VisualSorter.Matcher? by matcherLazy
 
@@ -76,7 +76,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                     labeler.process(image).await().map { it.text to it.confidence }
                 } catch (_: Exception) { emptyList() }
             }
-            /** Picture-model scores ("Smart sorting"), before any text is read. */
+            /** Picture-model scores ("Smart scan"), before any text is read. */
             val seen = if (item.isVideo) null else timer.timed(ScanStep.MODEL) { matcher?.match(bmp) }
             val visual = seen?.scores.orEmpty()
             /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
@@ -103,7 +103,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     }
 
     /**
-     * Only the picture model, for photos analysed before "Smart sorting" was turned on or before its vector was kept.
+     * Only the picture model, for photos analysed before "Smart scan" was turned on or before its vector was kept.
      * Null if the file can't be read or the model isn't available.
      */
     fun visualOnly(item: MediaItem): VisualSorter.Seen? {

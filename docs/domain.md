@@ -212,7 +212,7 @@ or daily while charging if auto-scan is on (off by default). (Confirmed)
 | 7.3 | **In-app update prompt.** Not in the current build. | Confirmed |
 | 7.4 | **Face recognition or grouping by person.** Not present; "People & family" comes from general labels like selfie or smile only. | Confirmed |
 | 7.5 | **Reading QR codes and barcodes.** The QR category is found from surrounding text only; codes are not decoded. | Confirmed |
-| 7.6 | **Search by meaning.** Search matches categories, labels, text, dates and names, and with Smart sorting also what photos show, from a fixed list of about 3,000 words. | Confirmed |
+| 7.6 | **Search by meaning.** Search matches categories, labels, text, dates and names, and with Smart scan also what photos show, from a fixed list of about 3,000 words. | Confirmed |
 | 7.7 | **"Organise with a prompt"** turns a typed request into albums using simple keyword rules on the phone, not an AI model. | Confirmed |
 | 7.8 | **Restoring single items from the recycle bin.** Only "restore all" and "empty bin" exist. | Confirmed |
 | 7.9 | **Automatic deletion.** None; every delete is chosen and confirmed by the owner. | Confirmed |

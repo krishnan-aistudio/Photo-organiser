@@ -149,7 +149,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             val readText = prefs.scanReadsText
             /** Text read before a language pack was added is read again. */
             val readAgainBefore = prefs.textLangsAddedAt
-            /** "Smart sorting": the picture model looks at every photo once (new ones during their analysis). */
+            /** "Smart scan": the picture model looks at every photo once (new ones during their analysis). */
             val visual = prefs.visualSort
             visualOn = visual
             val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }

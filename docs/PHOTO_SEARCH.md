@@ -1,6 +1,6 @@
 # Finding photos by how they look
 
-Smart sorting's picture model ([VISUAL_SORT.md](VISUAL_SORT.md)) turns each photo into 512 numbers. The scan keeps them
+Smart scan's picture model ([VISUAL_SORT.md](VISUAL_SORT.md)) turns each photo into 512 numbers. The scan keeps them
 (one byte each, table `photo_vector`, database version 5), and three features use them, all on the phone:
 
 | Feature | How |
@@ -10,7 +10,7 @@ Smart sorting's picture model ([VISUAL_SORT.md](VISUAL_SORT.md)) turns each phot
 | **Same scene** groups in Similar photos | Shots within 5 minutes that are very close, whatever their angle, zoom, shape or light |
 
 Photos scanned before this version need one more look: the next scan does only the picture model for them.
-With Smart sorting off nothing is stored and search works by keywords as before.
+With Smart scan off nothing is stored and search works by keywords as before.
 
 ## Search
 
@@ -18,7 +18,7 @@ With Smart sorting off nothing is stored and search works by keywords as before.
   computer with the model's text half (`tools/visual/make_search.py`). Words come from `search_words.py` and everyday nouns in WordNet.
 - The words of a search are split into the longest known phrases, and their vectors are added up. Words like "two" and "little" are
   skipped. If any other word is unknown ("ramesh beach"), the look isn't used, and keyword search answers alone.
-- A photo is shown if the description beats 211 competing descriptions (Smart sorting's subjects): score -2 or more.
+- A photo is shown if the description beats 211 competing descriptions (Smart scan's subjects): score -2 or more.
   Matches come first, best first, then what keyword search finds. Dates, "large" and the filter chips apply to both.
 - Searches for videos, screenshots, documents, receipts and social media stay with keywords.
 - Left out on purpose: words for people's ethnicity, religion, health or looks, names of people, nudity and drugs.
