@@ -71,6 +71,17 @@ class StorageAndPolicyTest {
         algo: Int = Detection.ALGORITHM_VERSION, smart: Int = Categoriser.VERSION, deep: Long = 0,
     ) = StoredState(indexed, modified, fp, sharp, bright, algo, smart, deep)
 
+    // Test: After Stop, a new-photo scan only takes files added or changed since.
+    @Test fun stoppedScanLeavesOlderFiles() {
+        val stop = 1_800_000_000_000L
+        val old = Fx.media(1).copy(dateAdded = stop - 60_000, dateModified = stop / 1000 - 60)
+        assertTrue(IndexPolicy.sinceStop(old, 0L))
+        assertFalse(IndexPolicy.sinceStop(old, stop))
+        // Copied to the phone after Stop (keeps its old date), or edited after it.
+        assertTrue(IndexPolicy.sinceStop(old.copy(dateAdded = stop + 5_000), stop))
+        assertTrue(IndexPolicy.sinceStop(old.copy(dateModified = stop / 1000 + 5), stop))
+    }
+
     // Test: New items are processed once.
     @Test fun newItemsAreProcessedOnce() {
         val m = Fx.media(1) // dateModified = 1_700_000_001

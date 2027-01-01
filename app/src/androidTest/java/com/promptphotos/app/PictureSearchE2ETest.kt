@@ -8,6 +8,9 @@
 
 package com.promptphotos.app
 
+import com.promptphotos.app.domain.VisualSort
+import com.promptphotos.app.work.ScanSaver
+import androidx.work.workDataOf
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -92,6 +95,49 @@ class PictureSearchE2ETest {
     }
 
     private fun scan() = runBlocking { assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()) }
+
+    private fun newPhotoScan() = runBlocking {
+        val input = workDataOf(ScanWorker.KEY_TYPE to ScanWorker.TYPE_NEW)
+        assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).setInputData(input).build().doWork())
+    }
+
+    // Test: After Stop, a new photo doesn't restart the rest of that scan, and nothing new means no scan.
+    @Test fun automaticScansOnlyTakeNewPhotos() {
+        fun hasNew() = ScanSaver.hasNew(MediaRepo.query(ctx, includeVideos = true), lib, prefs)
+        try {
+            scan()
+            assertFalse("everything was scanned", hasNew())
+            val old = save("po_cat.jpg", 'd')
+            assertTrue(hasNew())
+            prefs.scanStoppedAt = System.currentTimeMillis() + 2_000
+            assertFalse("left by a stopped scan", hasNew())
+            Thread.sleep(3_000)
+            val new = save("po_coffee.jpg", 'e')
+            assertTrue(hasNew())
+            newPhotoScan()
+            new.forEach { assertTrue(lib[it] != null) }
+            old.forEach { assertTrue(lib[it] == null) }
+            // A scan the user starts takes the rest as well.
+            prefs.scanStoppedAt = 0L
+            scan()
+            old.forEach { assertTrue(lib[it] != null) }
+            assertFalse(hasNew())
+        } finally { prefs.scanStoppedAt = 0L }
+    }
+
+    // Test: After an update to the word tables, scores come from the kept vector, even if the photo can't be opened any more.
+    @Test fun olderScoresAreRenewedWithoutOpeningThePhoto() {
+        val uri = save("po_rocket.jpg", 'f').first()
+        scan()
+        val item = runBlocking { MediaRepo.query(ctx, includeVideos = false) }.first { it.uri == uri }
+        val seen = lib[uri]!!
+        lib.putVisual(item, seen.visual.filter { it.first != VisualSort.DONE }, seen.picture!!)
+        assertTrue(lib.needsVisual(item))
+        scan()
+        assertFalse(lib.needsVisual(item))
+        assertEquals(seen.visual.firstOrNull { it.first != VisualSort.DONE }?.first, lib[uri]!!.visual.firstOrNull { it.first != VisualSort.DONE }?.first)
+        assertTrue("same vector", lib[uri]!!.picture!!.bytes.contentEquals(seen.picture!!.bytes))
+    }
 
     private fun deviceShot(name: String) {
         rule.waitForIdle()

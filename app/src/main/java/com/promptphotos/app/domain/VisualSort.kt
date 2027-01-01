@@ -138,6 +138,10 @@ object VisualSort {
         listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s } +
             listOfNotNull(subject?.let { (k, s) -> "$SUBJECT$k" to s }, home?.let { (k, s) -> "$HOME$k" to s })
 
+    /** Everything stored for one picture, from its [embedding] and the three tables. */
+    fun stored(embedding: FloatArray, prompts: PromptTable, subjects: PromptTable, homes: PromptTable) =
+        toStored(scores(embedding, prompts), subjectOf(embedding, subjects), homeOf(embedding, homes))
+
     /** What one picture mainly shows, out of the subjects table; null if nothing reaches [SUBJECT_KEEP]. */
     fun subjectOf(embedding: FloatArray, subjects: PromptTable): Pair<String, Float>? =
         scores(embedding, subjects).firstOrNull()?.takeIf { it.first != "other" && it.second >= SUBJECT_KEEP }

@@ -56,6 +56,7 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -127,9 +128,15 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             lib.prune(all.mapTo(HashSet()) { it.uri }, MediaAccess.isLimited(ctx))
             /** Only the folders and media types the user chose. */
             val scoped = Scope.filter(all, prefs.allFolders, prefs.folders, prefs.includeVideos)
+            /** What this scan may work on: a new-photo scan leaves alone what a stopped scan left, and unreadable files. */
+            val newPhotos = inputData.getString(KEY_TYPE) == TYPE_NEW
+            val allowed = if (newPhotos) ScanSaver.automatic(scoped, prefs) else scoped
+            val allowedUris = if (allowed.size == scoped.size) null else allowed.mapTo(HashSet()) { it.uri }
+            /** Files that couldn't be read. */
+            val unreadable = ConcurrentHashMap.newKeySet<String>()
 
             // ---- stage 1: exact-copy candidates
-            val toHash = Detection.hashCandidates(scoped).filter { lib.shaFor(it) == null }
+            val toHash = Detection.hashCandidates(scoped).filter { lib.shaFor(it) == null && (allowedUris == null || it.uri in allowedUris) }
             if (toHash.isNotEmpty()) tryForeground("Checking for copies", 0, toHash.size)
             for ((i, m) in toHash.withIndex()) {
                 // Stopping the job (user pressed Stop or Android stopped it) ends the scan cleanly.
@@ -152,11 +159,11 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             /** "Smart scan": the picture model looks at every photo once (new ones during their analysis). */
             val visual = prefs.visualSort
             visualOn = visual
-            val todo = scoped.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
+            val todo = allowed.filter { lib.needsIndex(it) || (readText && lib.needsScanText(it, readAgainBefore)) || (visual && lib.needsVisual(it)) }
             if (todo.isNotEmpty()) {
                 tryForeground("Analysing photos", 0, todo.size)
                 /** Photos are analysed several at a time: decoding, labelling and text reading overlap. */
-                val workers = parallelism(ctx).coerceAtMost(todo.size)
+                val workers = if (todo.size <= ScanSaver.SMALL_SCAN) 1 else parallelism(ctx)
                 workersUsed = workers
                 val analyseStart = System.currentTimeMillis()
                 /** Next photo to hand out, photos finished, failures. */
@@ -169,7 +176,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                     val ticker = launch {
                         var lastSave = System.currentTimeMillis()
                         while (true) {
-                            delay(PROGRESS_EVERY_MS)
+                            // Every update wakes the notification bar and the app: fewer while the app is away.
+                            delay(if (AppOnScreen.state.value == true) PROGRESS_EVERY_MS else PROGRESS_AWAY_MS)
                             val d = done.get()
                             report(STAGE_ANALYSE, d, todo.size)
                             tryForeground("Analysing photos", d, todo.size)
@@ -200,7 +208,11 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                         val full = old == null || lib.needsFullIndex(m)
                                         val info = if (!full) analyzer.addFingerprints(m, old!!)
                                         else analyzer.analyse(m, readTextIf = { labels, vis -> readText && IndexPolicy.quickCheckFirst(m, labels) && !IndexPolicy.plainPhoto(vis) })
-                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else errorCount.incrementAndGet()
+                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else { errorCount.incrementAndGet(); unreadable += ScanSaver.key(m) }
+                                    }
+                                    // Looked at by an older version: new scores from the vector kept then, without opening the photo.
+                                    if (visual && !counted && lib.needsVisual(m)) lib[m.uri]?.picture?.let { p ->
+                                        VisualSorter.rescore(ctx, p)?.let { lib.putVisual(m, it, p); analysedCount.incrementAndGet() }
                                     }
                                     // Photos analysed before the picture model was on: only the model, on a thumbnail decoded at its size.
                                     if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it.scores, it.picture); if (!counted) analysedCount.incrementAndGet() }
@@ -233,11 +245,12 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 // A worker that saw Stop only ends itself; end the scan here too.
                 if (isStopped) throw CancellationException()
                 report(STAGE_ANALYSE, todo.size, todo.size)
+                ScanSaver.remember(prefs, unreadable, fullScan = !newPhotos)
             }
             lib.save()
 
             // ---- stage 3: organise
-            val toOrganise = scoped.filter { lib.needsSmart(it) }
+            val toOrganise = allowed.filter { lib.needsSmart(it) }
             if (toOrganise.isNotEmpty()) {
                 tryForeground("Organising photos", 0, toOrganise.size)
                 // No image is read here, so no ML Kit models are opened.
@@ -381,10 +394,14 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         const val STAGE_DOWNLOAD = 4
         /** Input key: scan type (manual, auto, new-media). */
         const val KEY_TYPE = "type"
+        /** Scan type of a scan started by a new photo or by opening the app. */
+        const val TYPE_NEW = "new-media"
         /** Bytes in a megabyte. */
         const val MB = 1024L * 1024L
         /** How often the analysis stage updates its progress bar. */
         private const val PROGRESS_EVERY_MS = 1_000L
+        /** The same while the app isn't on the screen. */
+        private const val PROGRESS_AWAY_MS = 5_000L
         /** How often the analysis stage writes results to the database. */
         private const val SAVE_EVERY_MS = 15_000L
 
@@ -416,8 +433,8 @@ class AutoScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 /**
  * Wakes up when Android's media library changes (a photo is taken, saved or downloaded),
  * even if the app is closed, and starts an incremental scan so new photos are organised.
- * Uses WorkManager content-URI triggers; Android batches changes, so it runs at most every
- * few seconds to minutes. Only runs if the user has scanned before and kept the setting on.
+ * Uses WorkManager content-URI triggers; changes are batched (a minute of quiet, ten minutes at
+ * most), so a run of photos is one scan. Opening the app scans new photos at once. Only runs if the user has scanned before and kept the setting on.
  */
 class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     /** Runs when the media library changed. */
@@ -428,9 +445,13 @@ class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         val prefs = Prefs(ctx)
         if (!prefs.autoOrganise) return Result.success()
         if (MediaAccess.access(ctx) != Access.NONE) {
-            val lib = Library.get(ctx)
-            withContext(Dispatchers.IO) { lib.ensureLoaded() }
-            if (lib.indexedCount > 0) ScanScheduler.runNow(ctx, "new-media")
+            // Android also wakes this for deleted, moved and favourited photos: no scan without something new.
+            val start = withContext(Dispatchers.IO) {
+                val lib = Library.get(ctx)
+                lib.ensureLoaded()
+                lib.indexedCount > 0 && ScanSaver.hasNew(MediaRepo.query(ctx, includeVideos = true), lib, prefs)
+            }
+            if (start) ScanScheduler.runNow(ctx, ScanWorker.TYPE_NEW)
         }
         // A content trigger fires once; arm it again for the next change.
         ScanScheduler.watchNewMedia(ctx, true, rearm = true)
@@ -450,12 +471,12 @@ object ScanScheduler {
         /** WorkManager instance. */
         val wm = WorkManager.getInstance(ctx)
         if (!enabled) { wm.cancelUniqueWork(WATCH); return }
-        /** Fires when images or videos change, waiting at least 10 s and at most 2 min to batch changes. */
+        /** Fires when images or videos change, after a minute without changes and at most ten minutes, so a run of photos is one scan. */
         val c = Constraints.Builder()
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
-            .setTriggerContentUpdateDelay(Duration.ofSeconds(10))
-            .setTriggerContentMaxDelay(Duration.ofMinutes(2))
+            .setTriggerContentUpdateDelay(Duration.ofMinutes(1))
+            .setTriggerContentMaxDelay(Duration.ofMinutes(10))
             .build()
         /** One-shot job; re-armed by the worker each time it runs. */
         val req = OneTimeWorkRequestBuilder<NewMediaWorker>().setConstraints(c).build()
@@ -465,6 +486,8 @@ object ScanScheduler {
 
     /** Only one scan can run at a time; asking again while one runs does nothing. */
     fun runNow(ctx: Context, type: String = "manual") {
+        // Any scan but a new-photo one goes through everything, also what a stopped scan left.
+        if (type != ScanWorker.TYPE_NEW) Prefs(ctx).scanStoppedAt = 0L
         WorkManager.getInstance(ctx).enqueueUniqueWork(
             ScanWorker.NAME, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<ScanWorker>().setInputData(workDataOf(ScanWorker.KEY_TYPE to type)).build(),

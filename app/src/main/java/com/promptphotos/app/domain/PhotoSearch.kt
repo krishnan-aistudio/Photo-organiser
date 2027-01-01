@@ -23,6 +23,9 @@ class PictureVector(val bytes: ByteArray) {
     /** Length of the stored vector. */
     val length: Float = sqrt(bytes.fold(0f) { a, b -> a + b * b })
 
+    /** The model's output again (length 1), as close as one byte per number allows. */
+    fun embedding(): FloatArray = FloatArray(bytes.size) { if (length == 0f) 0f else bytes[it] / length }
+
     companion object {
         /** Packs the model's output. */
         fun of(embedding: FloatArray): PictureVector {

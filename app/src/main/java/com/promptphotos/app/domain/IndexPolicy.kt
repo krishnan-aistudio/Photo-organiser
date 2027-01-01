@@ -77,6 +77,9 @@ object IndexPolicy {
     /** True if the file was modified since it was analysed. */
     fun changed(s: StoredState, m: MediaItem) = s.dateModified > 0 && s.dateModified != m.dateModified
 
+    /** True if the file was added or changed after the user stopped a scan at [stoppedAt] (ms; 0 = not stopped). */
+    fun sinceStop(m: MediaItem, stoppedAt: Long) = stoppedAt == 0L || maxOf(m.dateAdded, m.dateModified * 1000) >= stoppedAt
+
     /** Needs any image work (labels, text, fingerprints). */
     fun needsIndex(s: StoredState?, m: MediaItem): Boolean {
         if (s == null || s.indexedAt == 0L || changed(s, m)) return true
