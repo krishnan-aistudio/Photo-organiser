@@ -247,7 +247,7 @@ private fun Path.addOutline(first: TextWord, last: TextWord) {
 @Composable
 fun SelectTextBar(
     state: SelectTextState, uri: String, readWords: suspend (String) -> PhotoText?, modifier: Modifier = Modifier,
-    pro: Boolean = false,
+    pro: Boolean = false, use: (() -> Unit) -> Unit = { it() },
 ) {
     val ctx = LocalContext.current
     LaunchedEffect(state.finding, uri) {
@@ -283,7 +283,7 @@ fun SelectTextBar(
                 }
                 BarButton("Done", "textDone") { state.stop() }
             } else TextButton(
-                onClick = { state.start() }, enabled = !state.finding, modifier = Modifier.testTag("selectText"),
+                onClick = { use { state.start() } }, enabled = !state.finding, modifier = Modifier.testTag("selectText"),
                 colors = ButtonDefaults.textButtonColors(contentColor = Color.White, disabledContentColor = Color.White),
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
             ) {

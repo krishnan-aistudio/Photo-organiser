@@ -37,7 +37,7 @@ free space safely.
 | 1.4 | The app deletes a file only after the owner picks it, reviews it, and confirms in Android's own system dialog. | Confirmed |
 | 1.5 | The main business areas are: browsing (photos, videos, albums), automatic sorting (Smart Categories), finding (search and text in photos), storage clean-up (copies, similar, large, blurry, videos), and protecting sensitive photos (ID and medical). | Confirmed |
 | 1.6 | The app is aimed first at users in India: categories and word lists cover Aadhaar, PAN, voter ID, Onam, Vishu, UPI codes and Malayalam words, and optional text reading covers Indian scripts. | Inference |
-| 1.7 | The app earns money from banner ads on two screens only (Albums and Storage insights), after the owner's ad consent choice. No feature is behind an ad or a payment. | Confirmed |
+| 1.7 | The app earns money from ads, after the owner's ad consent choice: a banner under every screen, and a video ad the owner agrees to each time they open a Pro feature (1 Jan 2027). Without a connection Pro features open without an ad. | Confirmed |
 
 ## 2. Roles and identity
 

@@ -49,7 +49,7 @@ Android 10 (API 29) and newer.
 | Settings (tab) | Theme, smart organisation (organise new photos automatically, organisation status), scan preferences (videos, folders, large-file size, auto-scan, scan now, clear scan data), recycle-bin choice, text in photos (OCR on request), privacy policy, ad privacy choices, photo access, help & support, version. |
 | Storage screen | *Clear storage* in the phone's Settings opens this screen (`ManageSpaceActivity`) instead of erasing the app. Albums, categories and settings are kept; only temporary files can be cleared. Uninstalling still removes everything. |
 | **Google Drive backup** | Optional. Settings → Google Drive backup → *Sign in with Google*, then pick Smart Categories and your albums. Their photos are uploaded to **FrameSort/<category>** in your own Drive (one folder per category or album), once a day and on *Back up now*, Wi-Fi only by default, optionally only while charging. New and edited photos only; the app asks only for the `drive.file` permission (it sees only what it creates). Photos only: category lists are not uploaded. *Sign out* stops it and removes access. Needs a Google Cloud OAuth setup, see [docs/GOOGLE_DRIVE_BACKUP.md](docs/GOOGLE_DRIVE_BACKUP.md). |
-| Ads | AdMob banners on Albums and Insights only, after the UMP consent check. Never on clean-up, review, deletion or photo previews. No feature is behind an ad. |
+| Ads | One AdMob banner under every screen, after the UMP consent check. Each time a Pro feature is opened the app asks the user to watch an ad first (*Watch ad* or *Not now*). If no ad can be shown, for example offline, the feature simply opens. |
 
 ## Project structure
 
@@ -98,6 +98,7 @@ app/src/main/java/com/promptphotos/app/
   permissions/MediaAccess.kt  Permissions per Android version; none / limited / full
   organise/                   Prompt organiser (Planner, Organizer) from v1
   ads/Ads.kt                  AdMob + UMP consent + labelled banner
+  ads/RewardedAds.kt          the ad watched to open a Pro feature
   ui/
     AppRoot.kt                Phases (splash → onboarding → permission → app), tabs, routes
     theme/Theme.kt            Design system (colours, shapes, type)
@@ -164,8 +165,10 @@ All ad settings are at the top of `app/build.gradle.kts`:
 val adsEnabled = true
 val admobAppId = "ca-app-pub-2027833420442132~9940231787"     // the app's AdMob app id (release)
 val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500" // the app's banner (release)
+val rewardedAdUnitId = "ca-app-pub-2027833420442132/4266156716" // ad for Pro features (release); "" = none
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST ids (debug)
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
 ```
 
 Release builds show real ads; debug builds and the emulator tests show Google's test ads. Set

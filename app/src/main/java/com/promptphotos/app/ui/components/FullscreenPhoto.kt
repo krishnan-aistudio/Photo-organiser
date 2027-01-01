@@ -60,7 +60,7 @@ import coil.request.ImageRequest
  * the back gesture, or a swipe down. [onPage] tells which photo is showing after a swipe.
  * With [readWords] there is a "Select text" button: hold a word on the photo, drag to select more, and
  * copy or share it. Swiping between photos and swiping down are off meanwhile; Back or Done ends it.
- * [selectPro] shows the PRO badge on that button.
+ * [selectPro] shows the PRO badge on that button; [useSelect] gets each tap on it and runs it when allowed.
  */
 @Composable
 fun FullscreenPhoto(
@@ -70,6 +70,7 @@ fun FullscreenPhoto(
     onPage: (String) -> Unit = {},
     readWords: (suspend (String) -> PhotoText?)? = null,
     selectPro: Boolean = false,
+    useSelect: (() -> Unit) -> Unit = { it() },
     onClose: () -> Unit,
 ) {
     val list = remember(uris, start) { if (start in uris) uris else listOf(start) }
@@ -119,7 +120,7 @@ fun FullscreenPhoto(
             )
             if (readWords != null) SelectTextBar(
                 select, list[pager.currentPage], readWords,
-                pro = selectPro,
+                pro = selectPro, use = useSelect,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 24.dp),
             )
         }

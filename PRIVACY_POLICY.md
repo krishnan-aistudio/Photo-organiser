@@ -1,6 +1,6 @@
 # Privacy Policy: FrameSort – Gallery Organizer
 
-*Last updated: 29 December 2026*
+*Last updated: 1 January 2027*
 
 This policy covers the Android app **FrameSort – Gallery Organizer** ("FrameSort", "the app"),
 published by its developer ("we"). It explains what the app reads, what it keeps, what leaves your
@@ -74,7 +74,8 @@ When you delete a photo, the app also removes the scan results it kept for that 
 The app never sends your photos, videos, file names, text, labels, categories or searches to us or
 to the services below. These parts of the app use the internet:
 
-1. **Ads: Google AdMob.** A banner ad can appear at the bottom of the app's screens. Google's ad
+1. **Ads: Google AdMob.** A banner ad can appear at the bottom of the app's screens, and a
+   full-screen ad plays when you choose *Watch ad* to use a Pro feature. Google's ad
    software automatically collects and shares, for advertising, analytics and fraud prevention:
    - your IP address, which may be used to estimate your general location
    - device identifiers, such as the advertising ID and app set ID

@@ -2,7 +2,7 @@ package com.promptphotos.app.pro
 
 /**
  * Features that are special to this app. The ones in [PRO_FEATURES] show the "PRO" badge.
- * The badge is only a label: every feature works for everyone.
+ * Each time one is opened, the app asks the user to watch an ad first (AppViewModel.usePro).
  */
 enum class ProFeature(val title: String) {
     SMART_CATEGORIES("Smart Categories"), PROMPT_ORGANISE("Organise with a prompt"), VISUAL_SORT("Smart scan"),

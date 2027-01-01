@@ -21,8 +21,15 @@ plugins {
 val adsEnabled = true
 val admobAppId = "ca-app-pub-2027833420442132~9940231787"
 val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500"
+// The ad watched to open a Pro feature. Empty: release builds open Pro features without an ad.
+val rewardedAdUnitId = "ca-app-pub-2027833420442132/4266156716"
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
+
+// -PtestApp: a release build for trying things on a phone. It shows Google's test ads, is called
+// "FrameSort Test" and installs beside the real app. Made by starting "Build APK" by hand on a branch.
+val testApp = project.hasProperty("testApp")
 
 // True for `gradle bundleRelease`, which makes the .aab file Google Play needs (docs/RELEASE_SIGNING.md).
 val buildingBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(":").startsWith("bundle") }
@@ -45,7 +52,7 @@ android {
         // Google Play refuses a version code it has already seen, so CI passes its run number.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 9
         versionName = "2.5.1"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.promptphotos.app.NoRewardedAdsRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
 
@@ -84,12 +91,15 @@ android {
         // Debug: Google's test ads.
         debug {
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerAdUnitId\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$testRewardedAdUnitId\"")
             manifestPlaceholders["admobAppId"] = testAdmobAppId
         }
         release {
-            // Release: the app's real AdMob ids.
-            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
-            manifestPlaceholders["admobAppId"] = admobAppId
+            // Release: the app's real AdMob ids (Google's test ids in the test app).
+            if (testApp) applicationIdSuffix = ".test"
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"${if (testApp) testBannerAdUnitId else bannerAdUnitId}\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"${if (testApp) testRewardedAdUnitId else rewardedAdUnitId}\"")
+            manifestPlaceholders["admobAppId"] = if (testApp) testAdmobAppId else admobAppId
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -98,6 +108,7 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    if (testApp) sourceSets.getByName("release").res.srcDir("src/testApp/res")
     // One APK per phone chip type keeps the download small. No universal APK for release.
     // The emulator tests pass -PuniversalApk: the x86_64 Android 10 emulator can't run ARM-only APKs.
     splits {

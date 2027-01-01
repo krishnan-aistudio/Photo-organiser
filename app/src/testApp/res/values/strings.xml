@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in the test app (-PtestApp): its name on the phone, so it can't be mistaken for the real one. -->
+<resources>
+    <string name="app_name">FrameSort Test</string>
+</resources>

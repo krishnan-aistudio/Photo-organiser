@@ -172,7 +172,7 @@ private fun LibraryGrid(vm: AppViewModel, video: Boolean) {
                 more = listOf(
                     SelectionAction("Add to album", "sel_addAlbum") { vm.push(Route.AddToAlbum(vm.selection)) },
                     SelectionAction("Change categories…", "sel_categories", pro = ProFeature.SMART_CATEGORIES.isPro) { vm.push(Route.SmartCategoryAssign(vm.selection)) },
-                    SelectionAction("Read text (OCR)", "sel_readText", pro = ProFeature.READ_TEXT.isPro) { vm.readText(vm.selection); vm.endSelection() },
+                    SelectionAction("Read text (OCR)", "sel_readText", pro = ProFeature.READ_TEXT.isPro) { vm.usePro(ProFeature.READ_TEXT) { vm.readText(vm.selection); vm.endSelection() } },
                 ),
             ) else LargeTitleHeader(
                 if (video) "Videos" else "Photos",
