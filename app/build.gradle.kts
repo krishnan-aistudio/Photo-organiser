@@ -21,8 +21,12 @@ plugins {
 val adsEnabled = true
 val admobAppId = "ca-app-pub-2027833420442132~9940231787"
 val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500"
+// The ad watched to open a Pro feature. Empty: release builds open Pro features without an ad.
+// Create a "Rewarded" ad unit for this app in AdMob and paste its id here.
+val rewardedAdUnitId = ""
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
+val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
 
 // True for `gradle bundleRelease`, which makes the .aab file Google Play needs (docs/RELEASE_SIGNING.md).
 val buildingBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(":").startsWith("bundle") }
@@ -45,7 +49,7 @@ android {
         // Google Play refuses a version code it has already seen, so CI passes its run number.
         versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 9
         versionName = "2.5.1"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.promptphotos.app.NoRewardedAdsRunner"
 
         buildConfigField("boolean", "ADS_ENABLED", adsEnabled.toString())
 
@@ -84,11 +88,13 @@ android {
         // Debug: Google's test ads.
         debug {
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$testBannerAdUnitId\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$testRewardedAdUnitId\"")
             manifestPlaceholders["admobAppId"] = testAdmobAppId
         }
         release {
             // Release: the app's real AdMob ids.
             buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$rewardedAdUnitId\"")
             manifestPlaceholders["admobAppId"] = admobAppId
             isMinifyEnabled = true
             isShrinkResources = true

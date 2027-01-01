@@ -97,7 +97,7 @@ fun OrganiseTab(vm: AppViewModel, access: AccessActions) {
 @Composable
 private fun PromptBox(vm: AppViewModel) {
     val run: (String) -> Unit = { text ->
-        if (text.isNotBlank() && !vm.organizing && vm.photos.isNotEmpty()) { vm.organize(text); vm.push(Route.Organise) }
+        if (text.isNotBlank() && !vm.organizing && vm.photos.isNotEmpty()) vm.usePro(ProFeature.PROMPT_ORGANISE) { vm.organize(text); vm.push(Route.Organise) }
     }
     Column(Modifier.testTag("organiseEntry"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OutlinedTextField(
@@ -122,7 +122,7 @@ private fun PromptBox(vm: AppViewModel) {
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Results saved earlier come first; they and the ready-made prompts open the result page.
-            items(vm.savedViews) { v -> AssistChip({ vm.openSaved(v); vm.push(Route.Organise) }, { Text(v.prompt, maxLines = 1) }) }
+            items(vm.savedViews) { v -> AssistChip({ vm.usePro(ProFeature.PROMPT_ORGANISE) { vm.openSaved(v); vm.push(Route.Organise) } }, { Text(v.prompt, maxLines = 1) }) }
             items(PRESETS) { p -> AssistChip({ run(p) }, { Text(p) }) }
         }
     }

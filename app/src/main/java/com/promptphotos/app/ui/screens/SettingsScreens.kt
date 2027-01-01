@@ -207,7 +207,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 if (vm.readingText) (if (vm.readTotal > 0) "${vm.readDone}/${vm.readTotal}" else "Reading…") else null, pro = ProFeature.READ_TEXT.isPro) { vm.push(Route.SettingsPage(SettingsPages.TEXT)) },
             // Picture model (packed in the app), so food, scenery, sports, places and events are found from the photo itself. While it is off, basic sorting (ML Kit labels) does the work; that has no setting.
             SettingRow(Icons.Outlined.ImageSearch, "Smart scan", "set_visualSort", "smart basic natural better photo sorting picture model ai recognise food scenery sports",
-                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { vm.updateVisualSort(!vm.visualSort) },
+                checked = vm.visualSort, pro = ProFeature.VISUAL_SORT.isPro) { if (vm.visualSort) vm.updateVisualSort(false) else vm.usePro(ProFeature.VISUAL_SORT) { vm.updateVisualSort(true) } },
             // Categories the scan makes by itself (dogs, cars, jewellery...; they come from the picture model above) and homes for photos that fit none (those need no model).
             SettingRow(Icons.Outlined.CreateNewFolder, "New categories", "set_newCategories", "create automatic scan smart categories dogs cars",
                 checked = vm.newCategories) { vm.updateNewCategories(!vm.newCategories) },
@@ -452,7 +452,7 @@ private const val PRIVACY_EMAIL = "krishnan.aistudio@gmail.com"
  * add Drive backup or documents to both copies.
  */
 val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
-    "Last updated" to "29 December 2026. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
+    "Last updated" to "1 January 2027. This policy covers FrameSort – Gallery Organizer, published by its developer (\"we\"). Privacy contact: $PRIVACY_EMAIL",
     "In short" to "Your photos and videos stay on your phone. The app sorts them on the phone, has no upload feature, and we have no server. A photo leaves the app only when you share or open it in another app yourself. " +
         "Nothing is deleted without your confirmation in Android's own dialog. " +
         "The app shows ads: Google AdMob collects data such as your advertising ID and IP address to show them. Google ML Kit sends Google technical diagnostics, without your images or text. " +
@@ -476,7 +476,7 @@ val PRIVACY_POLICY: List<Pair<String, String>> = listOf(
         "Uninstalling the app removes everything it stored. Clear storage in Android's settings clears only temporary files. " +
         "When you delete a photo, the scan results kept for it are removed too.",
     "What leaves your phone" to "The app never sends your photos, videos, file names, text, labels, categories or searches to us or to the services below.",
-    "Ads (Google AdMob)" to "A banner ad can appear at the bottom of the app's screens. Google's ad software automatically collects and shares, for advertising, analytics and fraud prevention: " +
+    "Ads (Google AdMob)" to "A banner ad can appear at the bottom of the app's screens, and a full-screen ad plays when you choose Watch ad to use a Pro feature. Google's ad software automatically collects and shares, for advertising, analytics and fraud prevention: " +
         "your IP address, which may be used to estimate your general location; device identifiers, such as the advertising ID and app set ID; how you interact with the app and its ads, such as app launches and taps; and diagnostics, such as crash logs and performance. " +
         "Ads may be personalised where you allow it. Where the law requires consent, such as in the EEA and the UK, you are asked before ads load. " +
         "See policies.google.com/technologies/partner-sites",

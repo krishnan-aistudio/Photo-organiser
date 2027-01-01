@@ -302,7 +302,7 @@ private fun PhotoActions(vm: AppViewModel, p: Photo) {
             PhotoAction(Icons.Filled.Category, "Category", "photoCategories", pro = ProFeature.SMART_CATEGORIES.isPro) { vm.push(Route.SmartCategoryAssign(setOf(p.media.uri))) }
             // Text (OCR) is read only when asked: for receipts, screenshot types and text search.
             if (!p.media.isVideo) PhotoAction(Icons.Filled.TextFields, if (vm.readingText) "Reading…" else "Read text", "readText", enabled = !vm.readingText, pro = ProFeature.READ_TEXT.isPro) {
-                vm.readText(listOf(p.media.uri))
+                vm.usePro(ProFeature.READ_TEXT) { vm.readText(listOf(p.media.uri)) }
             }
             PhotoAction(Icons.AutoMirrored.Filled.OpenInNew, "Open with", "openGallery") {
                 val i = Intent(Intent.ACTION_VIEW).setDataAndType(uri, p.media.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

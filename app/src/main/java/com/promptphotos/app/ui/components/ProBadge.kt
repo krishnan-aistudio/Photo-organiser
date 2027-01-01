@@ -1,6 +1,6 @@
 /*
   FILE OVERVIEW
-  The small "PRO" badge shown next to the features listed in pro/ProFeature.kt. It is only a label.
+  The small "PRO" badge shown next to the features listed in pro/ProFeature.kt.
 */
 
 package com.promptphotos.app.ui.components

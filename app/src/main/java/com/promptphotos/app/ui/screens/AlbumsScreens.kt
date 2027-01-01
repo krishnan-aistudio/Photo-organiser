@@ -556,10 +556,10 @@ fun OrganiseScreen(vm: AppViewModel) {
                         shape = RoundedCornerShape(16.dp),
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PRESETS.forEach { p -> SuggestionChip(onClick = { vm.organize(p) }, label = { Text(p) }) }
+                        PRESETS.forEach { p -> SuggestionChip(onClick = { vm.usePro(ProFeature.PROMPT_ORGANISE) { vm.organize(p) } }, label = { Text(p) }) }
                     }
                     Button(
-                        onClick = { vm.organize() },
+                        onClick = { vm.usePro(ProFeature.PROMPT_ORGANISE) { vm.organize() } },
                         enabled = !vm.organizing && vm.prompt.isNotBlank() && vm.photos.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(26.dp),
@@ -581,7 +581,7 @@ fun OrganiseScreen(vm: AppViewModel) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             vm.savedViews.forEach { v ->
                                 AssistChip(
-                                    onClick = { vm.openSaved(v) },
+                                    onClick = { vm.usePro(ProFeature.PROMPT_ORGANISE) { vm.openSaved(v) } },
                                     label = { Text(v.prompt, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     trailingIcon = {
                                         Icon(

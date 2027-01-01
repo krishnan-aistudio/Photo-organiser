@@ -8,7 +8,12 @@
 
 package com.promptphotos.app
 
+import android.app.Activity
 import android.app.Application
+import com.promptphotos.app.ads.AdEnd
+import com.promptphotos.app.ads.RewardedAds
+import com.promptphotos.app.pro.ProFeature
+import com.promptphotos.app.ui.screens.SettingsPages
 import android.content.IntentSender
 import android.database.ContentObserver
 import android.net.Uri
@@ -91,6 +96,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The Pro feature a screen belongs to, or null. "Organise with a prompt" asks when it is run, not for its screen. */
+val Route.proFeature: ProFeature?
+    get() = when (this) {
+        Route.Similar, is Route.Compare -> ProFeature.SIMILAR_PHOTOS
+        Route.Blurred -> ProFeature.BLURRED_PHOTOS
+        Route.Insights -> ProFeature.STORAGE_INSIGHTS
+        is Route.MoreLikeThis -> ProFeature.MORE_LIKE_THIS
+        Route.SmartCategories, Route.SmartCategoryManage, is Route.SmartCategoryDetail, is Route.SmartCategoryAssign -> ProFeature.SMART_CATEGORIES
+        Route.VideoReview, is Route.VideoReviewList -> ProFeature.VIDEO_REVIEW
+        is Route.DocCategory, is Route.DocFile -> ProFeature.DOCS
+        // The Read text settings stay free: they are where it is turned off.
+        is Route.SettingsPage -> if (page == SettingsPages.LOCK) ProFeature.LOCKED_CATEGORIES else null
+        else -> null
+    }
 
 /** Screens reachable from the main tabs. Kept in the view model so rotation keeps your place. */
 sealed interface Route {
@@ -268,8 +288,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Switches the bottom tab (and leaves selection mode). */
     fun selectTab(i: Int) { if (i != tab) endSelection(); tab = i }
 
-    /** Opens a screen on top. */
-    fun push(r: Route) { stack = stack + r }
+    /** Opens a screen on top; a Pro screen asks for an ad first ([usePro]). */
+    fun push(r: Route) {
+        val feature = r.proFeature
+        if (feature == null) stack = stack + r else usePro(feature) { stack = stack + r }
+    }
+
+    // ---------- an ad for each use of a Pro feature ----------
+
+    /** What waits for the user's answer to "Watch an ad". */
+    class AdAsk(val feature: ProFeature, val action: () -> Unit)
+
+    /** The question being shown (ProAdDialog), or null. */
+    var adAsk by mutableStateOf<AdAsk?>(null)
+
+    /**
+     * Runs [action], which uses [feature]. For a Pro feature it runs after an ad the user agreed to, every time
+     * the feature is opened; moving around inside it doesn't ask again. When no ad can be shown (no connection,
+     * no consent, none available) it runs straight away, so the app stays usable.
+     */
+    fun usePro(feature: ProFeature, action: () -> Unit) {
+        if (!feature.isPro || !RewardedAds.available || stack.any { it.proFeature == feature }) action()
+        else adAsk = AdAsk(feature, action)
+    }
+
+    /** The user agreed: plays the ad for [adAsk], then does what was asked. */
+    fun watchAd(activity: Activity) {
+        val ask = adAsk ?: return
+        RewardedAds.watch(activity) { end ->
+            adAsk = null
+            if (end == AdEnd.CLOSED_EARLY) showFeedback("The ad was closed early, so ${ask.feature.title} didn't open") else ask.action()
+        }
+    }
 
     /** True once the user unlocked the locked categories; reset when the app goes to the background. */
     var idUnlocked by mutableStateOf(false)

@@ -123,6 +123,7 @@ import com.promptphotos.app.ui.screens.SplashScreen
 import com.promptphotos.app.ui.screens.PhotosTab
 import com.promptphotos.app.ui.screens.VideosTab
 import com.promptphotos.app.ui.screens.ScanSetupDialog
+import com.promptphotos.app.ui.components.ProAdDialog
 import com.promptphotos.app.ui.screens.DocCategoryScreen
 import com.promptphotos.app.ui.screens.DocFileScreen
 import com.promptphotos.app.ui.screens.DocsTab
@@ -299,6 +300,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
                     (vm.stack.last() as? Route.PhotoDetail)?.let { top -> if (top.uri != shown) vm.replaceTop(top.copy(uri = shown)) }
                 },
                 readWords = vm::wordsOn, selectPro = ProFeature.READ_TEXT.isPro,
+                // Not on a private photo: the ad would lock it again, and the selection would be lost.
+                useSelect = { start -> if (privatePhoto) start() else vm.usePro(ProFeature.READ_TEXT, start) },
             ) { vm.viewing = null }
         }
         // Shared by every screen: result messages above the bottom navigation.
@@ -317,6 +320,8 @@ private fun MainApp(vm: AppViewModel, access: AccessActions) {
     DeleteMediaDialog(vm)
     // Shown instead of the first scan the user starts (any screen).
     ScanSetupDialog(vm)
+    // "Watch an ad" before a Pro feature opens (any screen).
+    ProAdDialog(vm)
 }
 
 /**

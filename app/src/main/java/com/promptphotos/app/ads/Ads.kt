@@ -40,7 +40,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * All advertising lives here, away from the app's logic. Ad ids come from build.gradle.kts.
  *
- * One banner under every screen; no ad ever blocks a feature.
+ * One banner under every screen. Opening a Pro feature also asks the user to watch an ad (RewardedAds.kt).
  */
 object Ads {
     /** Makes sure the SDK is initialised only once. */
