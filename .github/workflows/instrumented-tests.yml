@@ -63,7 +63,7 @@ jobs:
       # Show failing test messages in the log.
       - name: Print test failures
         if: failure()
-        run: find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -A12 '<failure' {} + | head -150 || true
+        run: find app/build/outputs/androidTest-results -name '*.xml' -exec grep -h -A60 '<failure' {} + | head -300 || true
       # Test report artifact.
       - uses: actions/upload-artifact@v4
         if: always()

@@ -54,6 +54,8 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.util.concurrent.ConcurrentHashMap
@@ -87,7 +89,9 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo("Getting ready…", 0, 0)
 
     /** The scan itself, on a background (IO) thread. */
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result = running.withLock { scan() }
+
+    private suspend fun scan(): Result = withContext(Dispatchers.IO) {
         /** Application context. */
         val ctx = applicationContext
         /** The shared index of scan results. */
@@ -386,6 +390,8 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
 
     /** Names and keys shared with the UI. */
     companion object {
+        /** A stopped scan may still be finishing its last photos when the next one starts: that one waits for it. */
+        private val running = Mutex()
         /** Unique work name: only one scan at a time. */
         const val NAME = "photo_scan"
         /** Progress key: current stage. */

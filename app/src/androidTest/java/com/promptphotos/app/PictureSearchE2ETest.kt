@@ -75,6 +75,7 @@ class PictureSearchE2ETest {
         prefs.onboarded = true
         prefs.scanSetupDone = true
         prefs.visualSort = true
+        prefs.autoOrganise = false // the tests start their scans themselves
         lib.ensureLoaded()
     }
 
@@ -84,6 +85,7 @@ class PictureSearchE2ETest {
         media.deleteAll()
         lib.forget(uris)
         prefs.visualSort = false
+        prefs.autoOrganise = true
     }
 
     /** Four different framings of one photo, saved as po_look_[letter]1 to 4. */
@@ -155,23 +157,29 @@ class PictureSearchE2ETest {
         assertEquals("the picture model ran once", 1L, models)
     }
 
-    // Test: A photo taken while the app is open is scanned and sorted within seconds, without a tap.
+    // Test: A new photo is scanned and sorted within seconds, without a tap.
     @Test fun aNewPhotoIsSortedRightAway() {
         save("po_cat.jpg", 'h')
         scan()
-        val before = prefs.autoOrganise
         prefs.autoOrganise = true
+        val store = SmartCategoryStore.get(ctx)
+        fun waitForSorting(uri: String, where: String) {
+            val start = System.currentTimeMillis()
+            while (System.currentTimeMillis() - start < 60_000 && !store.isProcessed(uri)) Thread.sleep(250)
+            assertTrue("scanned, $where", lib[uri] != null)
+            assertTrue("sorted, $where", store.isProcessed(uri))
+        }
         try {
             ActivityScenario.launch(MainActivity::class.java).use {
                 Thread.sleep(6_000)
-                val new = save("po_rocket.jpg", 'i').last()
-                val store = SmartCategoryStore.get(ctx)
-                val start = System.currentTimeMillis()
-                while (System.currentTimeMillis() - start < 60_000 && !store.isProcessed(new)) Thread.sleep(250)
-                assertTrue("scanned", lib[new] != null)
-                assertTrue("sorted", store.isProcessed(new))
+                waitForSorting(save("po_rocket.jpg", 'i').last(), "app open")
             }
-        } finally { prefs.autoOrganise = before }
+            // The same with no screen open, through Android's new-photo signal.
+            ScanScheduler.watchNewMedia(ctx, false)
+            ScanScheduler.watchNewMedia(ctx, true)
+            Thread.sleep(3_000)
+            waitForSorting(save("po_coffee.jpg", 'j').last(), "app closed")
+        } finally { prefs.autoOrganise = false }
     }
 
     private fun deviceShot(name: String) {
