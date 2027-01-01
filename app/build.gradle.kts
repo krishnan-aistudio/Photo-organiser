@@ -22,8 +22,7 @@ val adsEnabled = true
 val admobAppId = "ca-app-pub-2027833420442132~9940231787"
 val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500"
 // The ad watched to open a Pro feature. Empty: release builds open Pro features without an ad.
-// Create a "Rewarded" ad unit for this app in AdMob and paste its id here.
-val rewardedAdUnitId = ""
+val rewardedAdUnitId = "ca-app-pub-2027833420442132/4266156716"
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"

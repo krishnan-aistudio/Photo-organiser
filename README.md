@@ -165,7 +165,7 @@ All ad settings are at the top of `app/build.gradle.kts`:
 val adsEnabled = true
 val admobAppId = "ca-app-pub-2027833420442132~9940231787"     // the app's AdMob app id (release)
 val bannerAdUnitId = "ca-app-pub-2027833420442132/6578058500" // the app's banner (release)
-val rewardedAdUnitId = ""                                     // ad for Pro features; empty = none in release builds
+val rewardedAdUnitId = "ca-app-pub-2027833420442132/4266156716" // ad for Pro features (release); "" = none
 val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"     // Google TEST ids (debug)
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
