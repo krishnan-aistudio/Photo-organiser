@@ -75,6 +75,16 @@ class Prefs(ctx: Context) {
         get() = p.getBoolean("autoOrganise", true)
         set(v) = p.edit().putBoolean("autoOrganise", v).apply()
 
+    /** When the user pressed Stop on a scan (ms); 0 once they scan again. New-photo scans leave the rest of that scan alone. */
+    var scanStoppedAt: Long
+        get() = p.getLong("scanStoppedAt", 0L)
+        set(v) = p.edit().putLong("scanStoppedAt", v).apply()
+
+    /** Files the last scans couldn't read (ScanSaver.key), so new-photo scans don't try them every time. */
+    var unreadable: Set<String>
+        get() = p.getStringSet("unreadable", emptySet())?.toSet() ?: emptySet()
+        set(v) = p.edit().putStringSet("unreadable", v).apply()
+
     /** The scan reads text in screenshots and pictures likely to carry it (bills, tickets, IDs, news). */
     var scanReadsText: Boolean
         get() = p.getBoolean("scanReadsText", true)

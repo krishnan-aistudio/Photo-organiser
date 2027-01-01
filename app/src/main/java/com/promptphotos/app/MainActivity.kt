@@ -19,6 +19,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.promptphotos.app.ui.AppRoot
 import com.promptphotos.app.ui.theme.AppTheme
+import com.promptphotos.app.work.AppOnScreen
 
 /**
  * The main Activity. It hosts the Compose UI and owns the shared AppViewModel. A FragmentActivity
@@ -45,8 +46,9 @@ class MainActivity : FragmentActivity() {
             override fun onResume(owner: LifecycleOwner) {
                 if (vm.phase != Phase.SPLASH) vm.recheckAccess()
             }
+            override fun onStart(owner: LifecycleOwner) { AppOnScreen.state.value = true }
             // Leaving the app locks ID & Personal Documents again.
-            override fun onStop(owner: LifecycleOwner) { vm.idUnlocked = false }
+            override fun onStop(owner: LifecycleOwner) { vm.idUnlocked = false; AppOnScreen.state.value = false }
         })
     }
 

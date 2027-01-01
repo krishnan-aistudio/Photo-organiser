@@ -67,6 +67,19 @@ object VisualSorter {
         }
     }
 
+    /**
+     * The scores again from the vector kept for a photo, when only the word tables changed in an update:
+     * the photo isn't opened and the model isn't run. Null if the tables can't be read. A new model file
+     * makes kept vectors useless: clear them (photo_vectors) in the same update.
+     */
+    fun rescore(ctx: Context, picture: PictureVector): List<Pair<String, Float>>? {
+        val table = prompts ?: table(ctx, VisualSort.PROMPTS_ASSET)?.also { prompts = it } ?: return null
+        val subj = subjects ?: table(ctx, VisualSort.SUBJECTS_ASSET)?.also { subjects = it } ?: return null
+        val home = homes ?: table(ctx, VisualSort.HOMES_ASSET)?.also { homes = it } ?: return null
+        if (picture.bytes.size != table.dim) return null
+        return VisualSort.stored(picture.embedding(), table, subj, home)
+    }
+
     /** What the model saw in one picture: the scores to store ([VisualSort.toStored]) and the picture's vector. */
     class Seen(val scores: List<Pair<String, Float>>, val picture: PictureVector)
 
@@ -97,7 +110,7 @@ object VisualSorter {
             tflite.run(input, output)
             val picture = VisualSort.normalise(output[0])
             Seen(
-                VisualSort.toStored(VisualSort.scores(picture, table), VisualSort.subjectOf(picture, subjects), VisualSort.homeOf(picture, homes)),
+                VisualSort.stored(picture, table, subjects, homes),
                 PictureVector.of(picture),
             )
         } catch (_: Throwable) {

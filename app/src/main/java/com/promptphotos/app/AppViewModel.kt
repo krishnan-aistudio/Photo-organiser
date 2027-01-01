@@ -76,6 +76,8 @@ import com.promptphotos.app.video.VideoScheduler
 import com.promptphotos.app.video.VideoStore
 import com.promptphotos.app.work.Analyzer
 import com.promptphotos.app.work.IndicOcr
+import com.promptphotos.app.work.AppOnScreen
+import com.promptphotos.app.work.ScanSaver
 import com.promptphotos.app.work.ScanScheduler
 import com.promptphotos.app.work.ScanWorker
 import com.promptphotos.app.work.TextReadWorker
@@ -89,6 +91,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -521,9 +524,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         /** Debounced: refresh 1.5 s after the last change. */
         override fun onChange(selfChange: Boolean) {
-            // Photos were added or removed by another app: refresh shortly after (debounced).
+            // Photos were added or removed by another app: refresh and sort new ones shortly after (debounced).
             refreshJob?.cancel()
-            refreshJob = viewModelScope.launch { delay(1500); refreshMedia() }
+            refreshJob = viewModelScope.launch { delay(1500); refreshMedia(autoScan = prefs.autoOrganise) }
         }
     }
 
@@ -653,7 +656,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             invalidate()
             // New photos are picked up automatically once the user has scanned before.
             // After the first scan, new or changed items are scanned automatically.
-            if (autoScan && lib.indexedCount > 0 && items.any { lib.needsIndex(it) }) startScan("new-media")
+            if (autoScan && lib.indexedCount > 0 && withContext(Dispatchers.Default) { ScanSaver.hasNew(items, lib, prefs) }) startScan("new-media")
         }
     }
 
@@ -673,6 +676,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     @OptIn(FlowPreview::class)
     private suspend fun recomputeLoop() {
         recompute.debounce(250).collectLatest {
+            // Nobody sees it while the app is away (a scan saves every few seconds): done once, on return.
+            AppOnScreen.state.first { it != false }
             val m = media
             val all = allFolders; val folders = selectedFolders; val videos = includeVideos
             val threshold = largeThresholdMb * ScanWorker.MB
@@ -805,7 +810,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Privacy control: forgets labels, text, automatic categories and document details. Keeps copy fingerprints and your own edits. */
     fun clearDerived() {
-        stopScan()
+        ScanScheduler.stop(getApplication())
         viewModelScope.launch(Dispatchers.IO) { lib.clearDerived(); clearSmartCategories(); refreshDevice() }
     }
 
@@ -898,7 +903,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Removes the app's own scan data. Your photos are not touched. */
     fun clearIndex() {
-        stopScan()
+        ScanScheduler.stop(getApplication())
         viewModelScope.launch(Dispatchers.IO) { lib.clearScans(); clearSmartCategories(); refreshDevice() }
     }
 
@@ -947,7 +952,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Stops a running scan. */
-    fun stopScan() = ScanScheduler.stop(getApplication())
+    fun stopScan() {
+        // New photos are still scanned by themselves; the rest waits until the user scans again.
+        prefs.scanStoppedAt = System.currentTimeMillis()
+        ScanScheduler.stop(getApplication())
+    }
 
     // ---------- reading text (OCR), only on request ----------
 

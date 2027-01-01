@@ -1,0 +1,13 @@
+FILE: app/src/main/java/com/promptphotos/app/work/ScanSaver.kt
+================================================================
+
+PURPOSE
+Keeps scans from using battery for nothing.
+
+CONTENTS
+- AppOnScreen: whether the app is on the screen (set by MainActivity).
+- ScanSaver: what a new-photo scan may work on, whether there is anything new, and the files that
+  couldn't be read.
+
+USED BY
+ScanWorker, NewMediaWorker, AppViewModel, MainActivity.

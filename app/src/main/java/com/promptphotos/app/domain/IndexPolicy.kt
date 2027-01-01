@@ -56,8 +56,7 @@ object IndexPolicy {
 
     /**
      * Folders where most pictures are ordinary photos (WhatsApp, Telegram, Downloads). A picture that is
-     * there for no other reason gets a quick text check on its small thumbnail first, and the slow large
-     * read only if that finds some text.
+     * there for no other reason gets the slow language packs only if the first reader finds some text.
      */
     val WEAK_TEXT_PLACES = setOf("whatsapp", "telegram", "download")
 
@@ -71,11 +70,14 @@ object IndexPolicy {
         return TEXT_PLACES.none { it !in WEAK_TEXT_PLACES && where.contains(it) } && WEAK_TEXT_PLACES.any { where.contains(it) }
     }
 
-    /** True if the quick text check found enough text to be worth the large read. */
+    /** True if the first reader found enough text to be worth reading further (the language packs). */
     fun quickTextFound(quickText: String): Boolean = quickText.count { it.isLetterOrDigit() } >= DEEP_TEXT_MIN_CHARS
 
     /** True if the file was modified since it was analysed. */
     fun changed(s: StoredState, m: MediaItem) = s.dateModified > 0 && s.dateModified != m.dateModified
+
+    /** True if the file was added or changed after the user stopped a scan at [stoppedAt] (ms; 0 = not stopped). */
+    fun sinceStop(m: MediaItem, stoppedAt: Long) = stoppedAt == 0L || maxOf(m.dateAdded, m.dateModified * 1000) >= stoppedAt
 
     /** Needs any image work (labels, text, fingerprints). */
     fun needsIndex(s: StoredState?, m: MediaItem): Boolean {
@@ -109,10 +111,7 @@ object IndexPolicy {
      * named like a document. Camera photos of people and places are skipped. Once per file version,
      * and once more after the user adds a text language ([readAgainBefore], the time it was added).
      */
-    fun needsScanText(
-        s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L,
-        visual: List<Pair<String, Float>> = emptyList(),
-    ): Boolean {
+    fun needsScanText(s: StoredState?, m: MediaItem, labels: Collection<String>, readAgainBefore: Long = 0L): Boolean {
         // Read already, unless a language pack was added since (then it is read again with it).
         if (m.isVideo || s == null || s.indexedAt == 0L || (s.deepTextAt > 0 && s.deepTextAt >= readAgainBefore) || changed(s, m)) return false
         // Any photo whose text was read before the pack was added (also one read on request) is read again.
@@ -120,14 +119,12 @@ object IndexPolicy {
         if (ScreenshotIntel.confidence(m, "") >= 0.5f) return true
         if (labels.any { it.lowercase() in TEXT_LABELS }) return true
         val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
-        if (TEXT_PLACES.any { it !in WEAK_TEXT_PLACES && where.contains(it) }) return true
-        // In a chat or download folder only: skipped when the picture model is sure it is a plain photo.
-        return TEXT_PLACES.any { where.contains(it) } && !plainPhoto(visual)
+        // Every picture in a chat or download folder too, also one that looks like an ordinary photo (user rule 2027-01-01).
+        return TEXT_PLACES.any { where.contains(it) }
     }
 
     /**
-     * Picture-model groups of photos that need no text read (user rule 2026-12-19: text is read for the
-     * categories that depend on it, such as bills, ID cards, tickets and documents, not for all).
+     * Picture-model groups of photos that are about what they show, not about words on them.
      */
     val PICTURE_GROUPS = setOf("food", "nature", "sports", "religious", "events", "travel", "selfies", "tech", "wallpapers")
 

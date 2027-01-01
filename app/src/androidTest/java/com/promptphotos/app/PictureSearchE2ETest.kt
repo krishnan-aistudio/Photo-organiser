@@ -8,6 +8,13 @@
 
 package com.promptphotos.app
 
+import kotlinx.coroutines.flow.first
+import com.promptphotos.app.smartcat.SmartCategoryStore
+import com.promptphotos.app.work.ScanStep
+import com.promptphotos.app.work.ScanTimingReport
+import com.promptphotos.app.domain.VisualSort
+import com.promptphotos.app.work.ScanSaver
+import androidx.work.workDataOf
 import android.Manifest
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -68,6 +75,7 @@ class PictureSearchE2ETest {
         prefs.onboarded = true
         prefs.scanSetupDone = true
         prefs.visualSort = true
+        prefs.autoOrganise = false // the tests start their scans themselves
         lib.ensureLoaded()
     }
 
@@ -77,6 +85,7 @@ class PictureSearchE2ETest {
         media.deleteAll()
         lib.forget(uris)
         prefs.visualSort = false
+        prefs.autoOrganise = true
     }
 
     /** Four different framings of one photo, saved as po_look_[letter]1 to 4. */
@@ -92,6 +101,86 @@ class PictureSearchE2ETest {
     }
 
     private fun scan() = runBlocking { assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).build().doWork()) }
+
+    private fun newPhotoScan() = runBlocking {
+        val input = workDataOf(ScanWorker.KEY_TYPE to ScanWorker.TYPE_NEW)
+        assertEquals(ListenableWorker.Result.success(), TestListenableWorkerBuilder<ScanWorker>(ctx).setInputData(input).build().doWork())
+    }
+
+    // Test: After Stop, a new photo doesn't restart the rest of that scan, and nothing new means no scan.
+    @Test fun automaticScansOnlyTakeNewPhotos() {
+        fun hasNew() = ScanSaver.hasNew(MediaRepo.query(ctx, includeVideos = true), lib, prefs)
+        try {
+            scan()
+            assertFalse("everything was scanned", hasNew())
+            val old = save("po_cat.jpg", 'd')
+            assertTrue(hasNew())
+            prefs.scanStoppedAt = System.currentTimeMillis() + 2_000
+            assertFalse("left by a stopped scan", hasNew())
+            Thread.sleep(3_000)
+            val new = save("po_coffee.jpg", 'e')
+            assertTrue(hasNew())
+            newPhotoScan()
+            new.forEach { assertTrue(lib[it] != null) }
+            old.forEach { assertTrue(lib[it] == null) }
+            // A scan the user starts takes the rest as well.
+            prefs.scanStoppedAt = 0L
+            scan()
+            old.forEach { assertTrue(lib[it] != null) }
+            assertFalse(hasNew())
+        } finally { prefs.scanStoppedAt = 0L }
+    }
+
+    // Test: After an update to the word tables, scores come from the kept vector, even if the photo can't be opened any more.
+    @Test fun olderScoresAreRenewedWithoutOpeningThePhoto() {
+        val uri = save("po_rocket.jpg", 'f').first()
+        scan()
+        val item = runBlocking { MediaRepo.query(ctx, includeVideos = false) }.first { it.uri == uri }
+        val seen = lib[uri]!!
+        lib.putVisual(item, seen.visual.filter { it.first != VisualSort.DONE }, seen.picture!!)
+        assertTrue(lib.needsVisual(item))
+        scan()
+        assertFalse(lib.needsVisual(item))
+        assertEquals(seen.visual.firstOrNull { it.first != VisualSort.DONE }?.first, lib[uri]!!.visual.firstOrNull { it.first != VisualSort.DONE }?.first)
+        assertTrue("same vector", lib[uri]!!.picture!!.bytes.contentEquals(seen.picture!!.bytes))
+    }
+
+    // Test: An exact copy gets the same results without being opened.
+    @Test fun exactCopiesAreAnalysedOnce() {
+        val bytes = inst.context.assets.open("po_coffee.jpg").use { it.readBytes() }
+        val uris = (1..3).map { media.saveBytes("po_look_g$it.jpg", "Pictures/PO-Test/", bytes, "image/jpeg").toString() }
+        scan()
+        val found = uris.map { lib[it]!! }
+        found.forEach { assertEquals(found[0].labels, it.labels); assertEquals(found[0].visual, it.visual); assertEquals(found[0].dhash, it.dhash) }
+        val id = runBlocking { AppDatabase.get(ctx).history().observeScans(1).first().first().id }
+        val models = ScanTimingReport.load(ctx, id)!!.steps.first { it.first == ScanStep.MODEL }.third
+        assertEquals("the picture model ran once", 1L, models)
+    }
+
+    // Test: A new photo is scanned and sorted within seconds, without a tap.
+    @Test fun aNewPhotoIsSortedRightAway() {
+        save("po_cat.jpg", 'h')
+        scan()
+        prefs.autoOrganise = true
+        val store = SmartCategoryStore.get(ctx)
+        fun waitForSorting(uri: String, where: String) {
+            val start = System.currentTimeMillis()
+            while (System.currentTimeMillis() - start < 60_000 && !store.isProcessed(uri)) Thread.sleep(250)
+            assertTrue("scanned, $where", lib[uri] != null)
+            assertTrue("sorted, $where", store.isProcessed(uri))
+        }
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                Thread.sleep(6_000)
+                waitForSorting(save("po_rocket.jpg", 'i').last(), "app open")
+            }
+            // The same with no screen open, through Android's new-photo signal.
+            ScanScheduler.watchNewMedia(ctx, false)
+            ScanScheduler.watchNewMedia(ctx, true)
+            Thread.sleep(3_000)
+            waitForSorting(save("po_coffee.jpg", 'j').last(), "app closed")
+        } finally { prefs.autoOrganise = false }
+    }
 
     private fun deviceShot(name: String) {
         rule.waitForIdle()

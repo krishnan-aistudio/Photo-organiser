@@ -1,0 +1,9 @@
+FILE: app/src/main/java/com/promptphotos/app/work/GentleThread.kt
+================================================================
+
+PURPOSE
+The threads the scan analyses photos on. Background priority while the app is away and the phone
+isn't charging (for scans of more than 12 photos), normal priority otherwise.
+
+USED BY
+ScanWorker (one for each worker and one for its ML Kit readers).

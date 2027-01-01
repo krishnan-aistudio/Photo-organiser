@@ -17,7 +17,6 @@ import com.promptphotos.app.domain.Photo
 import com.promptphotos.app.domain.QualityScore
 import com.promptphotos.app.domain.StorageInsights
 import com.promptphotos.app.domain.StoredState
-import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.brightness
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,6 +69,17 @@ class StorageAndPolicyTest {
         indexed: Long = 5, modified: Long = 1_700_000_001, fp: Boolean = true, sharp: Boolean = true, bright: Boolean = true,
         algo: Int = Detection.ALGORITHM_VERSION, smart: Int = Categoriser.VERSION, deep: Long = 0,
     ) = StoredState(indexed, modified, fp, sharp, bright, algo, smart, deep)
+
+    // Test: After Stop, a new-photo scan only takes files added or changed since.
+    @Test fun stoppedScanLeavesOlderFiles() {
+        val stop = 1_800_000_000_000L
+        val old = Fx.media(1).copy(dateAdded = stop - 60_000, dateModified = stop / 1000 - 60)
+        assertTrue(IndexPolicy.sinceStop(old, 0L))
+        assertFalse(IndexPolicy.sinceStop(old, stop))
+        // Copied to the phone after Stop (keeps its old date), or edited after it.
+        assertTrue(IndexPolicy.sinceStop(old.copy(dateAdded = stop + 5_000), stop))
+        assertTrue(IndexPolicy.sinceStop(old.copy(dateModified = stop / 1000 + 5), stop))
+    }
 
     // Test: New items are processed once.
     @Test fun newItemsAreProcessedOnce() {
@@ -140,26 +150,15 @@ class StorageAndPolicyTest {
         assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, mime = "video/mp4", path = "Pictures/Screenshots/"), emptyList()))
     }
 
-    // Test: With Smart scan, a WhatsApp or Download picture the model is sure is a plain photo (food,
-    // scenery, a selfie) isn't read (user rule 2026-12-19); bills, papers, cards and memes still are, and so are
-    // screenshots, paper-like labels and document names, whatever the model says.
-    @Test fun plainPhotosInChatFoldersAreNotRead() {
-        val wa = Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/")
-        val food = VisualSort.toStored(listOf("food" to 0.9f))
-        assertFalse(IndexPolicy.needsScanText(state(), wa, emptyList(), visual = food))
-        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Download/"), emptyList(), visual = VisualSort.toStored(listOf("nature" to 0.8f))))
-        // Not sure enough, or a picture with text by nature: read.
-        assertTrue(IndexPolicy.needsScanText(state(), wa, emptyList(), visual = VisualSort.toStored(listOf("food" to 0.6f))))
-        for (g in listOf("bills", "documents", "id_cards", "medical", "memes", "wishes", "qr_codes", "other"))
-            assertTrue(g, IndexPolicy.needsScanText(state(), wa, emptyList(), visual = VisualSort.toStored(listOf(g to 0.9f))))
-        // A bill on a dinner table: the paper label still has it read.
-        assertTrue(IndexPolicy.needsScanText(state(), wa, listOf("Receipt"), visual = food))
-        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Pictures/Screenshots/"), emptyList(), visual = food))
-        assertTrue(IndexPolicy.needsScanText(state(), Fx.media(1, path = "Download/", name = "invoice_march.jpg"), emptyList(), visual = food))
+    // Test: Every picture in a WhatsApp, Telegram or Download folder is read (user rule 2027-01-01); camera photos aren't.
+    @Test fun chatAndDownloadPicturesAreAllRead() {
+        for (path in listOf("WhatsApp/Media/WhatsApp Images/", "Pictures/Telegram/", "Download/"))
+            assertTrue(path, IndexPolicy.needsScanText(state(), Fx.media(1, path = path), emptyList()))
+        assertFalse(IndexPolicy.needsScanText(state(), Fx.media(1), emptyList()))
     }
 
-    // Test: Pictures that are only in a WhatsApp/Telegram/Download folder get a quick text check first.
-    @Test fun folderOnlyPicturesGetAQuickTextCheckFirst() {
+    // Test: Pictures that are only in a WhatsApp/Telegram/Download folder may have no text: the language packs run only if some is found.
+    @Test fun folderOnlyPicturesMayHaveNoText() {
         assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/"), emptyList()))
         assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "Download/"), listOf("Smile")))
         // Screenshots, paper-like labels and document words in the name or folder always get the large read.

@@ -138,6 +138,10 @@ object VisualSort {
         listOf(DONE to 1f) + scores.map { (g, s) -> "$PREFIX$g" to s } +
             listOfNotNull(subject?.let { (k, s) -> "$SUBJECT$k" to s }, home?.let { (k, s) -> "$HOME$k" to s })
 
+    /** Everything stored for one picture, from its [embedding] and the three tables. */
+    fun stored(embedding: FloatArray, prompts: PromptTable, subjects: PromptTable, homes: PromptTable) =
+        toStored(scores(embedding, prompts), subjectOf(embedding, subjects), homeOf(embedding, homes))
+
     /** What one picture mainly shows, out of the subjects table; null if nothing reaches [SUBJECT_KEEP]. */
     fun subjectOf(embedding: FloatArray, subjects: PromptTable): Pair<String, Float>? =
         scores(embedding, subjects).firstOrNull()?.takeIf { it.first != "other" && it.second >= SUBJECT_KEEP }
@@ -168,8 +172,11 @@ object VisualSort {
     fun share(visual: List<Pair<String, Float>>, group: String): Float =
         visual.firstOrNull { it.first == "$PREFIX$group" }?.second ?: 0f
 
+    /** True for a stored group score (not the done mark, a subject or a home). */
+    private fun isGroup(key: String) = key.startsWith(PREFIX) && !key.startsWith(MARK) && !key.startsWith(SUBJECT) && !key.startsWith(HOME)
+
     /** The best group other than "other", with its share, or null. */
     fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
-        visual.filter { it.first.startsWith(PREFIX) && !it.first.startsWith(MARK) && !it.first.startsWith(SUBJECT) && !it.first.startsWith(HOME) }.maxByOrNull { it.second }
+        visual.filter { isGroup(it.first) }.maxByOrNull { it.second }
             ?.let { it.first.removePrefix(PREFIX) to it.second }?.takeIf { it.first != "other" }
 }

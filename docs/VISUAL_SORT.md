@@ -62,16 +62,19 @@ Model sizes compared (same photos, threshold 0.6):
 | **ViT-40M/32 (used)** | 40 M | 96% | 73% | 48 ms (int8 TFLite: 9 to 27 ms) |
 | ViT-61M/32 | 61 M | 96% | 70% | 81 ms |
 
-## Less text reading
+## Text reading
 
-Text is read during scans for the categories that depend on it (bills, ID cards, tickets, documents),
-not for every picture (user rule 2026-12-19). Once the model has looked, a picture in a WhatsApp,
-Telegram or Download folder that is plainly a photo is not read. Plainly a photo means food, scenery,
-sports, a temple, an event, a place, a selfie, a gadget or a wallpaper, at share 0.7 or more
-(`IndexPolicy.plainPhoto`). These are still read, whatever the model says:
+Scans read the text of these pictures (camera photos are read on request):
+- every picture in a WhatsApp, Telegram or Download folder, also when it looks like an ordinary photo
+  (user rule 2027-01-01: people mostly want their downloaded pictures grouped; before, the model's
+  "plain photo" answer skipped them);
 - screenshots;
 - pictures ML Kit labels as paper, a receipt, a poster or a newspaper;
 - pictures with a document word in their folder or name (bill, invoice, ticket, Aadhaar, scan).
+
+Each is read once, at 1600 px. An earlier version checked the 720 px thumbnail first, but on an
+Android 14 emulator that check cost as much as the read itself (about 3.2 s each on a photo, against 28 ms for
+the labels and 102 ms for the picture model; a phone is much faster, but text is the costly step there too).
 
 A paper bill on a dinner table is still read through its "Receipt" label. Reading text on request is unchanged.
 

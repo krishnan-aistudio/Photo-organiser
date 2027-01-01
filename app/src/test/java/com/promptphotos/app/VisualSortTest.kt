@@ -13,6 +13,7 @@ import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Homes
 import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Photo
+import com.promptphotos.app.domain.PictureVector
 import com.promptphotos.app.domain.PromptTable
 import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.smartcat.SmartCatalog
@@ -314,5 +315,18 @@ class VisualSortTest {
         assertTrue("outside $outside", outside.count { it == "outdoors" } >= 0.8 * outside.size)
         val graphics = found.filter { (n, h) -> h != null && listOf("greet_", "xray_", "shot_").any(n::startsWith) }
         assertTrue("graphics $graphics", graphics.size <= 3)
+    }
+
+    /** Scores worked out again from the kept vector (after an update) sort the photos like the model's own output. */
+    @Test fun keptVectorGivesTheSameSorting() {
+        var same = 0
+        for (p in labelled) {
+            val full = VisualSort.stored(p.embedding, table, subjects, homes)
+            val kept = VisualSort.stored(PictureVector.of(p.embedding).embedding(), table, subjects, homes)
+            fun sure(v: List<Pair<String, Float>>) = VisualSort.best(v)?.takeIf { it.second >= 0.7f }?.first
+            if (sure(full) == sure(kept) && VisualSort.subject(full)?.first == VisualSort.subject(kept)?.first) same++
+        }
+        println("Same sorting from the kept vector: $same of ${labelled.size}")
+        assertTrue("$same of ${labelled.size}", same >= labelled.size * 0.98)
     }
 }
