@@ -132,6 +132,24 @@ jobs:
           name: FrameSort-apk
           path: FrameSort*.apk
 
+      # "FrameSort Test" (-PtestApp): test ads, installs beside the real app. Made when the workflow is
+      # started by hand on a branch, and put on the throwaway branch test-app, where a phone can download it.
+      - name: Test app
+        if: env.RELEASE_KEYSTORE_FILE != '' && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gradle assembleRelease -PtestApp --stacktrace
+          apk=app/build/outputs/apk/release/app-arm64-v8a-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|^application-label:"
+          "$tools/aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -A1 "gms.ads.APPLICATION_ID"
+          mkdir /tmp/test-app && cp "$apk" /tmp/test-app/FrameSort-Test.apk && cd /tmp/test-app
+          git init -q && git checkout -q -b test-app
+          git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "FrameSort Test from ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}" HEAD
+
       # Only builds from main go to the Releases page you download from on your phone.
       # Only builds from main replace the "latest" release.
       - name: Publish to Releases

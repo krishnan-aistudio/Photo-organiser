@@ -27,6 +27,10 @@ val testAdmobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testBannerAdUnitId = "ca-app-pub-3940256099942544/9214589741"
 val testRewardedAdUnitId = "ca-app-pub-3940256099942544/5224354917"
 
+// -PtestApp: a release build for trying things on a phone. It shows Google's test ads, is called
+// "FrameSort Test" and installs beside the real app. Made by starting "Build APK" by hand on a branch.
+val testApp = project.hasProperty("testApp")
+
 // True for `gradle bundleRelease`, which makes the .aab file Google Play needs (docs/RELEASE_SIGNING.md).
 val buildingBundle = gradle.startParameter.taskNames.any { it.substringAfterLast(":").startsWith("bundle") }
 
@@ -91,10 +95,11 @@ android {
             manifestPlaceholders["admobAppId"] = testAdmobAppId
         }
         release {
-            // Release: the app's real AdMob ids.
-            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"$bannerAdUnitId\"")
-            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"$rewardedAdUnitId\"")
-            manifestPlaceholders["admobAppId"] = admobAppId
+            // Release: the app's real AdMob ids (Google's test ids in the test app).
+            if (testApp) applicationIdSuffix = ".test"
+            buildConfigField("String", "BANNER_AD_UNIT_ID", "\"${if (testApp) testBannerAdUnitId else bannerAdUnitId}\"")
+            buildConfigField("String", "REWARDED_AD_UNIT_ID", "\"${if (testApp) testRewardedAdUnitId else rewardedAdUnitId}\"")
+            manifestPlaceholders["admobAppId"] = if (testApp) testAdmobAppId else admobAppId
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -103,6 +108,7 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
     }
+    if (testApp) sourceSets.getByName("release").res.srcDir("src/testApp/res")
     // One APK per phone chip type keeps the download small. No universal APK for release.
     // The emulator tests pass -PuniversalApk: the x86_64 Android 10 emulator can't run ARM-only APKs.
     splits {
