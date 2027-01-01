@@ -47,8 +47,8 @@ class BenchTmp {
                 val c = Canvas(b); c.drawColor(Color.WHITE); val p = Paint().apply { textSize = 38f; isAntiAlias = true }
                 for (i in 0 until 40) c.drawText("Line $i total amount paid Rs ${i * 137} to shop", 40f, 80f + i * 56, p)
             }
-            val photos = (0 until 12).map { media.save("bench_$it.jpg", "Pictures/PO-Test/", big[it % 3], png = false) }
-            val shotUri = media.save("bench_shot.jpg", "Pictures/PO-Test/", shot, png = false)
+            val photos = (0 until 12).map { media.save("bench_$it.jpg", "Pictures/PO-Test/", big[it % 3].copy(Bitmap.Config.ARGB_8888, false), png = false) }
+            val shotUri = media.save("bench_shot.jpg", "Pictures/PO-Test/", shot.copy(Bitmap.Config.ARGB_8888, false), png = false)
             val r = ctx.contentResolver
             m("thumb first time (made by Android)", 12) { r.loadThumbnail(photos[it], Size(720, 720), null) }
             m("thumb again", 12) { r.loadThumbnail(photos[it], Size(720, 720), null) }
