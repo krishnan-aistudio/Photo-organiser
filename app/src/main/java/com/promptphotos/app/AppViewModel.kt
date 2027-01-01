@@ -524,9 +524,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         /** Debounced: refresh 1.5 s after the last change. */
         override fun onChange(selfChange: Boolean) {
-            // Photos were added or removed by another app: refresh shortly after (debounced).
+            // Photos were added or removed by another app: refresh and sort new ones shortly after (debounced).
             refreshJob?.cancel()
-            refreshJob = viewModelScope.launch { delay(1500); refreshMedia() }
+            refreshJob = viewModelScope.launch { delay(1500); refreshMedia(autoScan = prefs.autoOrganise) }
         }
     }
 

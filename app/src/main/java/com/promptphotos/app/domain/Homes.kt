@@ -28,6 +28,10 @@ object Homes {
             listOf("rooms", "kitchens", "bathrooms").associateWith { "rooms" } +
             listOf("bridges", "snow").associateWith { "outdoors" }
 
+    /** True if the picture model sees people, animals, vehicles, rooms or outdoors in a photo. */
+    fun everyday(visual: List<Pair<String, Float>>): Boolean =
+        VisualSort.home(visual) != null || VisualSort.subject(visual)?.first in OF_SUBJECT
+
     /** Homes by source, by album key ([DeviceAlbums.keyOf]). */
     private val SOURCES = mapOf(
         "camera" to Subject("from_camera", "Camera photos", "PhotoCamera"),

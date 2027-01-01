@@ -27,6 +27,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.ImageQuality
+import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.IndexInfo
 import com.promptphotos.app.domain.MediaItem
@@ -37,21 +38,24 @@ import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.domain.brightness
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
+import java.util.concurrent.Executor
 
 /**
  * Looks at each photo on the phone itself, using one 720 px thumbnail from Android
  * (never the full-size file): ML Kit labels and text (offline, free), a look-alike
- * fingerprint and a sharpness estimate. Photos never leave the phone.
+ * fingerprint and a sharpness estimate. Photos never leave the phone. ML Kit works on [threads] if given.
  */
-class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: ScanTimer? = null) {
+class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: ScanTimer? = null, threads: Executor? = null) {
     /** Application context for the content resolver. */
     private val app = ctx.applicationContext
     /** ML Kit image labeller (offline model), keeping labels with at least 50% confidence. */
     private val labeler = ImageLabeling.getClient(
-        ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).build()
+        ImageLabelerOptions.Builder().setConfidenceThreshold(0.5f).apply { if (threads != null) setExecutor(threads) }.build()
     )
     /** ML Kit text recogniser for Latin script (offline). */
-    private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+    private val textRecognizer = TextRecognition.getClient(
+        if (threads == null) TextRecognizerOptions.DEFAULT_OPTIONS else TextRecognizerOptions.Builder().setExecutor(threads).build()
+    )
     /** Tesseract with the Indian-language packs the user downloaded; null if none. Opened on first use. */
     private val indicLazy = lazy { IndicOcr.reader(app) }
     private val indic by indicLazy
@@ -63,10 +67,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
      * Full analysis. Text is read only when [readText] is true (the scan leaves it to the user's
      * "Read text" request). Returns null if the file could not be read (deleted, corrupt, no access).
      */
-    suspend fun analyse(
-        item: MediaItem, readText: Boolean = false,
-        readTextIf: (labels: List<String>, visual: List<Pair<String, Float>>) -> Boolean = { _, _ -> false },
-    ): IndexInfo? {
+    suspend fun analyse(item: MediaItem, readText: Boolean = false): IndexInfo? {
         /** Thumbnail first; unreadable files return null and are counted as errors. */
         val bmp = loadThumbnail(item) ?: return null
         return try {
@@ -76,12 +77,10 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
                     labeler.process(image).await().map { it.text to it.confidence }
                 } catch (_: Exception) { emptyList() }
             }
-            /** Picture-model scores ("Smart scan"), before any text is read. */
+            /** Picture-model scores ("Smart scan"). */
             val seen = if (item.isVideo) null else timer.timed(ScanStep.MODEL) { matcher?.match(bmp) }
             val visual = seen?.scores.orEmpty()
-            /** [readTextIf] decides from the labels (confidence 50% or more) and the picture model, on the same thumbnail. */
-            val wantText = readText || readTextIf(labels.filter { it.second >= 0.5f }.map { it.first }, visual)
-            val text = if (item.isVideo || !wantText) "" else timer.timed(ScanStep.QUICK_TEXT) {
+            val text = if (item.isVideo || !readText) "" else timer.timed(ScanStep.QUICK_TEXT) {
                 try {
                     cleanText(textRecognizer.process(image).await().text)
                 } catch (_: Exception) { "" }
@@ -127,27 +126,12 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
     }
 
     /**
-     * Quick text check on the small thumbnail, to decide whether the slow large read is worth it.
-     * Null if the file or the reader failed (then the large read is done as before).
-     */
-    suspend fun quickText(item: MediaItem): String? {
-        if (item.isVideo) return null
-        val bmp = loadThumbnail(item) ?: return null
-        return try {
-            timer.timed(ScanStep.QUICK_TEXT) { cleanText(textRecognizer.process(InputImage.fromBitmap(bmp, 0)).await().text) }
-        } catch (_: Exception) {
-            null
-        } finally {
-            bmp.recycle()
-        }
-    }
-
-    /**
      * Reads the text again from a larger copy (about 1600 px on the long side), so the small
      * print on screenshots, bills and tickets is legible. Still never the full-size photo.
-     * Returns null if the file can't be read.
+     * Returns null if the file can't be read. With [likelyPlain] (a picture that is here only for its folder)
+     * the slow language packs are left out when the first reader found next to no text.
      */
-    suspend fun deepText(item: MediaItem): String? {
+    suspend fun deepText(item: MediaItem, likelyPlain: Boolean = false): String? {
         if (item.isVideo) return null
         /** Larger copy for a better text read. */
         val bmp = timer.timed(ScanStep.LARGE_PICTURE) { loadLarge(item) } ?: return null
@@ -158,7 +142,7 @@ class Analyzer(ctx: Context, useVisual: Boolean = false, private val timer: Scan
             // the slowest step by far, so it only runs when ML Kit saw a line it couldn't read clearly
             // (ML Kit marks lines of any script, and Indian scripts get a low confidence).
             val lines = read.textBlocks.flatMap { b -> b.lines.map { it.text to it.confidence } }
-            val packs = if (indic == null || !IndicText.worthPackRead(lines)) "" else timer.timed(ScanStep.INDIAN_TEXT) { indic?.read(bmp).orEmpty() }
+            val packs = if (likelyPlain && !IndexPolicy.quickTextFound(read.text)) "" else if (indic == null || !IndicText.worthPackRead(lines)) "" else timer.timed(ScanStep.INDIAN_TEXT) { indic?.read(bmp).orEmpty() }
             cleanText(IndicText.merge(read.text, packs))
         } catch (_: Exception) {
             null

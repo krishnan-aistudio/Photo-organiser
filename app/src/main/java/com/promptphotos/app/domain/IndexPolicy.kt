@@ -56,8 +56,8 @@ object IndexPolicy {
 
     /**
      * Folders where most pictures are ordinary photos (WhatsApp, Telegram, Downloads). A picture that is
-     * there for no other reason gets a quick text check on its small thumbnail first, and the slow large
-     * read only if that finds some text.
+     * there for no other reason isn't read when the picture model sees an ordinary photo ([noTextLikely]),
+     * and gets the slow language packs only if the first reader finds some text.
      */
     val WEAK_TEXT_PLACES = setOf("whatsapp", "telegram", "download")
 
@@ -71,7 +71,7 @@ object IndexPolicy {
         return TEXT_PLACES.none { it !in WEAK_TEXT_PLACES && where.contains(it) } && WEAK_TEXT_PLACES.any { where.contains(it) }
     }
 
-    /** True if the quick text check found enough text to be worth the large read. */
+    /** True if the first reader found enough text to be worth reading further (the language packs). */
     fun quickTextFound(quickText: String): Boolean = quickText.count { it.isLetterOrDigit() } >= DEEP_TEXT_MIN_CHARS
 
     /** True if the file was modified since it was analysed. */
@@ -125,7 +125,7 @@ object IndexPolicy {
         val where = (m.relPath + "/" + m.bucket + "/" + m.name).lowercase().replace('_', ' ').replace('-', ' ')
         if (TEXT_PLACES.any { it !in WEAK_TEXT_PLACES && where.contains(it) }) return true
         // In a chat or download folder only: skipped when the picture model is sure it is a plain photo.
-        return TEXT_PLACES.any { where.contains(it) } && !plainPhoto(visual)
+        return TEXT_PLACES.any { where.contains(it) } && !noTextLikely(visual)
     }
 
     /**
@@ -137,6 +137,13 @@ object IndexPolicy {
     /** True if "Smart scan" is sure (share 0.7 or more) this is a plain photo, not paper, a card or a meme. */
     fun plainPhoto(visual: List<Pair<String, Float>>): Boolean =
         VisualSort.best(visual)?.let { (group, share) -> group in PICTURE_GROUPS && share >= PLAIN_PHOTO_AT } == true
+
+    /**
+     * True if "Smart scan" sees an ordinary photo that needs no text read: a [plainPhoto], or people, animals,
+     * vehicles, rooms or outdoors with no sign of a card, bill, document, meme or other text group.
+     */
+    fun noTextLikely(visual: List<Pair<String, Float>>): Boolean =
+        plainPhoto(visual) || (Homes.everyday(visual) && VisualSort.groups(visual).all { it in PICTURE_GROUPS || it == "other" })
 
     /** Picture-model share above which a photo counts as plain (99% right on the test photos, docs/VISUAL_SORT.md). */
     const val PLAIN_PHOTO_AT = 0.7f

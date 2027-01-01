@@ -36,7 +36,6 @@ import com.promptphotos.app.domain.Detection
 import com.promptphotos.app.domain.Categoriser
 import com.promptphotos.app.domain.DocInfo
 import com.promptphotos.app.domain.DocumentIntel
-import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.IndicText
 import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.ScanSetup
@@ -51,6 +50,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -118,12 +118,15 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         var analyseMs = 0L
         var workersUsed = 0
         var visualOn = false
+        /** The files this scan knows about. */
+        val seen = HashSet<String>()
         try {
             // ---- chosen downloads (not on automatic scans, which may run on mobile data unnoticed)
             if ((inputData.getString(KEY_TYPE) ?: "manual") == "manual") downloadChosen(prefs)
 
             /** Every item MediaStore reports. */
             val all = MediaRepo.query(ctx, includeVideos = true)
+            all.mapTo(seen) { ScanSaver.key(it) }
             // Forget files deleted elsewhere (never on an empty list or limited access).
             lib.prune(all.mapTo(HashSet()) { it.uri }, MediaAccess.isLimited(ctx))
             /** Only the folders and media types the user chose. */
@@ -166,6 +169,10 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 val workers = if (todo.size <= ScanSaver.SMALL_SCAN) 1 else parallelism(ctx)
                 workersUsed = workers
                 val analyseStart = System.currentTimeMillis()
+                /** Exact copies by fingerprint (stage 1): what was found in one holds for the others, so those aren't opened. */
+                val copies = scoped.mapNotNull { m -> lib.shaFor(m)?.let { it to m } }.groupBy({ it.first }, { it.second }).filterValues { it.size > 1 }
+                /** An exact copy of [m] that was analysed already. */
+                fun twin(m: MediaItem) = lib.shaFor(m)?.let { copies[it] }?.firstOrNull { it.uri != m.uri && !lib.needsIndex(it) && !(visual && lib.needsVisual(it)) }
                 /** Next photo to hand out, photos finished, failures. */
                 val next = AtomicInteger(0)
                 val done = AtomicInteger(0)
@@ -187,28 +194,32 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                         }
                     }
                     (1..workers).map {
-                        launch {
+                        // Each worker and its ML Kit readers work on their own two threads, which slow down while nobody waits.
+                        // A few new photos are done at full speed, so they are sorted right away.
+                        val gentle = { todo.size > ScanSaver.SMALL_SCAN && GentleThread.gentleNow(ctx) }
+                        val thread = GentleThread(gentle)
+                        val readers = GentleThread(gentle)
+                        launch(thread.asCoroutineDispatcher()) {
                             /** Each worker has its own ML Kit clients and Tesseract reader (Tesseract isn't thread-safe). */
-                            val analyzer = Analyzer(ctx, visual, timer)
+                            val analyzer = Analyzer(ctx, visual, timer, readers)
                             try {
                                 while (true) {
                                     if (isStopped) throw CancellationException()
                                     val i = next.getAndIncrement()
                                     if (i >= todo.size) break
                                     val m = todo[i]
-                                    /** True once this run has fully analysed the picture (its thumbnail text is current). */
-                                    var fresh = false
                                     /** True once this photo is in the scan history's count. */
                                     var counted = false
                                     if (lib.needsIndex(m)) {
                                         counted = true
                                         /** Items with old results only need the new fingerprints; new/changed items get full analysis. */
                                         val old = lib[m.uri]
-                                        // Pictures in WhatsApp/Download folders get the quick text check on this same thumbnail.
                                         val full = old == null || lib.needsFullIndex(m)
-                                        val info = if (!full) analyzer.addFingerprints(m, old!!)
-                                        else analyzer.analyse(m, readTextIf = { labels, vis -> readText && IndexPolicy.quickCheckFirst(m, labels) && !IndexPolicy.plainPhoto(vis) })
-                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet(); fresh = full } else { errorCount.incrementAndGet(); unreadable += ScanSaver.key(m) }
+                                        val copy = if (full) twin(m)?.let { lib[it.uri] } else null
+                                        val info = if (copy != null) copy.copy(text = "", indexedAt = System.currentTimeMillis())
+                                        else if (!full) analyzer.addFingerprints(m, old!!)
+                                        else analyzer.analyse(m)
+                                        if (info != null) { lib.putIndex(m, info); analysedCount.incrementAndGet() } else { errorCount.incrementAndGet(); unreadable += ScanSaver.key(m) }
                                     }
                                     // Looked at by an older version: new scores from the vector kept then, without opening the photo.
                                     if (visual && !counted && lib.needsVisual(m)) lib[m.uri]?.picture?.let { p ->
@@ -217,17 +228,12 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                                     // Photos analysed before the picture model was on: only the model, on a thumbnail decoded at its size.
                                     if (visual && lib.needsVisual(m)) analyzer.visualOnly(m)?.let { lib.putVisual(m, it.scores, it.picture); if (!counted) analysedCount.incrementAndGet() }
                                     if (readText && lib.needsScanText(m, readAgainBefore)) {
-                                        /** Text from the quick check, if this picture is only here for its folder. */
-                                        val quick = if (!lib.quickCheckFirst(m)) null
-                                            else lib[m.uri]?.text?.takeIf { fresh } ?: analyzer.quickText(m)
-                                        if (quick != null && !IndexPolicy.quickTextFound(quick)) {
-                                            // No text on the thumbnail: an ordinary photo, so the slow large read is skipped.
-                                            lib.putDeepText(m, quick)
-                                        } else {
-                                            // If the read fails, keep what was there and don't try again for this file version.
-                                            val text = analyzer.deepText(m)
-                                            lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
-                                        }
+                                        /** Text already read in an exact copy. */
+                                        val copied = twin(m)?.takeIf { lib.textRead(it.uri) && !lib.needsScanText(it, readAgainBefore) }?.let { lib[it.uri]?.text }
+                                        // One read per picture: a check on the thumbnail first cost as much as the read itself (docs/VISUAL_SORT.md).
+                                        // If the read fails, keep what was there and don't try again for this file version.
+                                        val text = copied ?: analyzer.deepText(m, likelyPlain = lib.quickCheckFirst(m))
+                                        lib.putDeepText(m, text ?: lib[m.uri]?.text.orEmpty())
                                         timer.time(ScanStep.ORGANISE) { organiseItem(lib, m) }
                                     }
                                     done.incrementAndGet()
@@ -295,6 +301,10 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 } catch (_: Exception) { /* speed details are optional */ }
             }
         }
+        // Photos that arrived while this scan ran: asking for a scan does nothing while one runs, so start theirs now.
+        if (status == "COMPLETED" && prefs.autoOrganise) try {
+            if (ScanSaver.hasNew(MediaRepo.query(ctx, includeVideos = true).filter { ScanSaver.key(it) !in seen }, lib, prefs)) ScanScheduler.runNext(ctx)
+        } catch (_: Exception) {}
         // Smart Categories build on this scan's labels and text; sort any new or changed images next.
         if (status == "COMPLETED") try { SmartCategoryScheduler.runSoon(ctx) } catch (_: Exception) {}
         // Videos: metadata and video categories for new or changed videos.
@@ -433,8 +443,8 @@ class AutoScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 /**
  * Wakes up when Android's media library changes (a photo is taken, saved or downloaded),
  * even if the app is closed, and starts an incremental scan so new photos are organised.
- * Uses WorkManager content-URI triggers; changes are batched (a minute of quiet, ten minutes at
- * most), so a run of photos is one scan. Opening the app scans new photos at once. Only runs if the user has scanned before and kept the setting on.
+ * Uses WorkManager content-URI triggers; a second of quiet (ten at most) is enough, so new
+ * photos are sorted right away and a burst is one scan. Only runs if the user has scanned before and kept the setting on.
  */
 class NewMediaWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     /** Runs when the media library changed. */
@@ -471,12 +481,12 @@ object ScanScheduler {
         /** WorkManager instance. */
         val wm = WorkManager.getInstance(ctx)
         if (!enabled) { wm.cancelUniqueWork(WATCH); return }
-        /** Fires when images or videos change, after a minute without changes and at most ten minutes, so a run of photos is one scan. */
+        /** Fires when images or videos change, a second after the last change and ten seconds at most, so a new photo is sorted right away and a burst is one scan. */
         val c = Constraints.Builder()
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
-            .setTriggerContentUpdateDelay(Duration.ofMinutes(1))
-            .setTriggerContentMaxDelay(Duration.ofMinutes(10))
+            .setTriggerContentUpdateDelay(Duration.ofSeconds(1))
+            .setTriggerContentMaxDelay(Duration.ofSeconds(10))
             .build()
         /** One-shot job; re-armed by the worker each time it runs. */
         val req = OneTimeWorkRequestBuilder<NewMediaWorker>().setConstraints(c).build()
@@ -491,6 +501,14 @@ object ScanScheduler {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
             ScanWorker.NAME, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<ScanWorker>().setInputData(workDataOf(ScanWorker.KEY_TYPE to type)).build(),
+        )
+    }
+
+    /** From inside a scan: one more for new photos, right after it. */
+    fun runNext(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            ScanWorker.NAME, ExistingWorkPolicy.APPEND_OR_REPLACE,
+            OneTimeWorkRequestBuilder<ScanWorker>().setInputData(workDataOf(ScanWorker.KEY_TYPE to ScanWorker.TYPE_NEW)).build(),
         )
     }
 

@@ -184,7 +184,9 @@ flowchart TD
   app start when new items exist.
 - **Battery** (`work/ScanSaver.kt`): a deleted, moved or favourited photo starts no scan; a new-photo
   scan leaves alone what a stopped scan left (until the user scans again) and files that can't be
-  read; up to 12 photos use one worker, so the models are opened once. While the app is away,
+  read; up to 12 photos use one worker, so the models are opened once. Exact copies are analysed once.
+  While the app is away and the phone isn't charging, a longer scan runs at background priority
+  (`work/GentleThread.kt`). While the app is away,
   progress is updated every 5 s and the screens are rebuilt once, on return. When an update only
   changes the picture model's word tables, scores come from the kept vectors and no photo is opened.
 
@@ -364,7 +366,7 @@ puts the photos that show it first, best match first, before the keyword results
 |---|---|---|---|
 | `ScanWorker` | `photo_scan` | Scan button, app start (new items), auto-scan, new-photo trigger | none (foreground notification, data sync type on every Android version) |
 | `AutoScanWorker` | `photo_scan_auto` | Settings → Auto-scan | charging, battery not low, every 24 h |
-| `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (1 – 10 min) |
+| `NewMediaWorker` | `photo_new_media_watch` | App start (if auto-organise on) | MediaStore content trigger (1 – 10 s) |
 | `SmartCategoryWorker` | `smart_categories` | Completed scan, Smart Categories screen, rescan | battery not low |
 | `VideoWorker` | `video_index` | Completed scan, Gallery, Video Review Centre | battery not low |
 

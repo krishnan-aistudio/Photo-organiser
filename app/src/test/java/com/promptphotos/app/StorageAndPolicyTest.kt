@@ -170,7 +170,7 @@ class StorageAndPolicyTest {
     }
 
     // Test: Pictures that are only in a WhatsApp/Telegram/Download folder get a quick text check first.
-    @Test fun folderOnlyPicturesGetAQuickTextCheckFirst() {
+    @Test fun folderOnlyPicturesMayHaveNoText() {
         assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "WhatsApp/Media/WhatsApp Images/"), emptyList()))
         assertTrue(IndexPolicy.quickCheckFirst(Fx.media(1, path = "Download/"), listOf("Smile")))
         // Screenshots, paper-like labels and document words in the name or folder always get the large read.

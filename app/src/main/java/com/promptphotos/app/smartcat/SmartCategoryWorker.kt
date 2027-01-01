@@ -110,6 +110,12 @@ class SmartCategoryWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 setProgress(workDataOf(DONE to done, TOTAL to todo.size))
                 tryForeground(done, todo.size)
             }
+            // A scan that finished meanwhile asked for a run while this one was busy: sort its photos next.
+            if (!isStopped) {
+                val handled = todo.mapTo(HashSet()) { it.uri }
+                val now = Scope.filter(MediaRepo.query(ctx, includeVideos = false), prefs.allFolders, prefs.folders, false)
+                if (now.any { it.uri !in handled && needs(lib, store, it, rules) }) SmartCategoryScheduler.runNext(ctx)
+            }
             if (prefs.newCategories && !isStopped) makeHomes(lib, store, scoped, prefs.deletedFound)
             try { ScanTimingReport.addToLatest(ctx, timer) } catch (_: Exception) { /* optional */ }
             Result.success()
@@ -232,6 +238,16 @@ object SmartCategoryScheduler {
     fun runSoon(ctx: Context, restart: Boolean = false) {
         WorkManager.getInstance(ctx).enqueueUniqueWork(
             SmartCategoryWorker.NAME, if (restart) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<SmartCategoryWorker>()
+                .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
+                .build(),
+        )
+    }
+
+    /** From inside a run: one more, right after it. */
+    fun runNext(ctx: Context) {
+        WorkManager.getInstance(ctx).enqueueUniqueWork(
+            SmartCategoryWorker.NAME, ExistingWorkPolicy.APPEND_OR_REPLACE,
             OneTimeWorkRequestBuilder<SmartCategoryWorker>()
                 .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
                 .build(),

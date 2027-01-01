@@ -166,7 +166,7 @@ class Library private constructor(ctx: Context) {
         infos[m.uri]?.visual.orEmpty(),
     )
 
-    /** True if the scan should check the thumbnail for text before the large read (see IndexPolicy.quickCheckFirst). */
+    /** True if the picture is read only for its folder, so it may well have no text (see IndexPolicy.quickCheckFirst). */
     fun quickCheckFirst(m: MediaItem): Boolean =
         IndexPolicy.quickCheckFirst(m, infos[m.uri]?.labels.orEmpty().filter { it.second >= 0.5f }.map { it.first })
 

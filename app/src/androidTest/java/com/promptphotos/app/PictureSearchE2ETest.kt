@@ -8,6 +8,10 @@
 
 package com.promptphotos.app
 
+import kotlinx.coroutines.flow.first
+import com.promptphotos.app.smartcat.SmartCategoryStore
+import com.promptphotos.app.work.ScanStep
+import com.promptphotos.app.work.ScanTimingReport
 import com.promptphotos.app.domain.VisualSort
 import com.promptphotos.app.work.ScanSaver
 import androidx.work.workDataOf
@@ -137,6 +141,37 @@ class PictureSearchE2ETest {
         assertFalse(lib.needsVisual(item))
         assertEquals(seen.visual.firstOrNull { it.first != VisualSort.DONE }?.first, lib[uri]!!.visual.firstOrNull { it.first != VisualSort.DONE }?.first)
         assertTrue("same vector", lib[uri]!!.picture!!.bytes.contentEquals(seen.picture!!.bytes))
+    }
+
+    // Test: An exact copy gets the same results without being opened.
+    @Test fun exactCopiesAreAnalysedOnce() {
+        val bytes = inst.context.assets.open("po_coffee.jpg").use { it.readBytes() }
+        val uris = (1..3).map { media.saveBytes("po_look_g$it.jpg", "Pictures/PO-Test/", bytes, "image/jpeg").toString() }
+        scan()
+        val found = uris.map { lib[it]!! }
+        found.forEach { assertEquals(found[0].labels, it.labels); assertEquals(found[0].visual, it.visual); assertEquals(found[0].dhash, it.dhash) }
+        val id = runBlocking { AppDatabase.get(ctx).history().observeScans(1).first().first().id }
+        val models = ScanTimingReport.load(ctx, id)!!.steps.first { it.first == ScanStep.MODEL }.third
+        assertEquals("the picture model ran once", 1L, models)
+    }
+
+    // Test: A photo taken while the app is open is scanned and sorted within seconds, without a tap.
+    @Test fun aNewPhotoIsSortedRightAway() {
+        save("po_cat.jpg", 'h')
+        scan()
+        val before = prefs.autoOrganise
+        prefs.autoOrganise = true
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                Thread.sleep(6_000)
+                val new = save("po_rocket.jpg", 'i').last()
+                val store = SmartCategoryStore.get(ctx)
+                val start = System.currentTimeMillis()
+                while (System.currentTimeMillis() - start < 60_000 && !store.isProcessed(new)) Thread.sleep(250)
+                assertTrue("scanned", lib[new] != null)
+                assertTrue("sorted", store.isProcessed(new))
+            }
+        } finally { prefs.autoOrganise = before }
     }
 
     private fun deviceShot(name: String) {
