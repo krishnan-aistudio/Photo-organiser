@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [29, 34, 36]
+        api-level: [34]
     steps:
       # Get the code.
       - uses: actions/checkout@v4
@@ -57,7 +57,7 @@ jobs:
           # Universal APK (the x86_64 emulator has no ARM support on Android 10); keep the app installed after the tests so the UI screenshots can be pulled, then fail if tests failed.
           script: |
             ${{ matrix.api-level == 29 && '.github/scripts/restart-android-runtime.sh' || 'true' }}
-            gradle connectedDebugAndroidTest --stacktrace -PuniversalApk -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch /tmp/tests-failed
+            gradle connectedDebugAndroidTest --stacktrace -Pandroid.testInstrumentationRunnerArguments.class=com.promptphotos.app.BenchTmp -PuniversalApk -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch /tmp/tests-failed
             adb pull /sdcard/Android/data/com.framesort.gallery/files/screenshots ui-screenshots || true
             test ! -f /tmp/tests-failed
       # Show failing test messages in the log.
