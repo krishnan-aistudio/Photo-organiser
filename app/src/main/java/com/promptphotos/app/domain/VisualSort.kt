@@ -175,9 +175,6 @@ object VisualSort {
     /** True for a stored group score (not the done mark, a subject or a home). */
     private fun isGroup(key: String) = key.startsWith(PREFIX) && !key.startsWith(MARK) && !key.startsWith(SUBJECT) && !key.startsWith(HOME)
 
-    /** Every group kept for a photo ("food", "other"). */
-    fun groups(visual: List<Pair<String, Float>>): List<String> = visual.map { it.first }.filter(::isGroup).map { it.removePrefix(PREFIX) }
-
     /** The best group other than "other", with its share, or null. */
     fun best(visual: List<Pair<String, Float>>): Pair<String, Float>? =
         visual.filter { isGroup(it.first) }.maxByOrNull { it.second }

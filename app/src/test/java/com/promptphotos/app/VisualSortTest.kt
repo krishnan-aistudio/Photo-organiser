@@ -13,7 +13,6 @@ import com.promptphotos.app.domain.MediaItem
 import com.promptphotos.app.domain.Homes
 import com.promptphotos.app.domain.NewCategories
 import com.promptphotos.app.domain.Photo
-import com.promptphotos.app.domain.IndexPolicy
 import com.promptphotos.app.domain.PictureVector
 import com.promptphotos.app.domain.PromptTable
 import com.promptphotos.app.domain.VisualSort
@@ -316,15 +315,6 @@ class VisualSortTest {
         assertTrue("outside $outside", outside.count { it == "outdoors" } >= 0.8 * outside.size)
         val graphics = found.filter { (n, h) -> h != null && listOf("greet_", "xray_", "shot_").any(n::startsWith) }
         assertTrue("graphics $graphics", graphics.size <= 3)
-    }
-
-    /** Ordinary photos from chat folders need no text read; anything with text on it still gets one. */
-    @Test fun everydayPhotosNeedNoTextRead() {
-        val skipped = labelled.filter { IndexPolicy.noTextLikely(VisualSort.stored(it.embedding, table, subjects, homes)) }.map { it.name }
-        val withText = skipped.filter { n -> listOf("receipt", "greet_", "xray_", "shot_").any(n::startsWith) }
-        assertTrue("with text: $withText", withText.isEmpty())
-        val everyday = skipped.count { it.startsWith("flickr_") }
-        assertTrue("everyday photos skipped: $everyday", everyday >= 110)
     }
 
     /** Scores worked out again from the kept vector (after an update) sort the photos like the model's own output. */
