@@ -6,6 +6,8 @@
 
 package com.promptphotos.app.ui.screens
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +55,10 @@ private const val STRIP = 12
 /** Photos like [uri], worked out in the background again when the library or the lock changes; null while working. */
 @Composable
 private fun alikeState(vm: AppViewModel, uri: String): State<List<Photo>?> =
-    produceState<List<Photo>?>(null, uri, vm.photos, vm.idUnlocked, vm.privateUris) { value = vm.alike(uri) }
+    produceState<List<Photo>?>(null, uri, vm.photos, vm.idUnlocked, vm.privateUris) {
+        // Back on the main thread before the screen changes (the UI tests would otherwise go on in the background one).
+        value = withContext(Dispatchers.Main.immediate) { vm.alike(uri) }
+    }
 
 /** The strip under an open photo; nothing if no photo looks like it. */
 @Composable
